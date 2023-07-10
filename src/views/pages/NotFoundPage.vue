@@ -1,5 +1,7 @@
 <script setup lang="ts"></script>
 
 <template>
-	<h1>NotFound</h1>
+	<RegularLayout class="flex flex-col gap-6">
+		<h1 class="text-black">Ooops! You weren't supposed to see this!</h1>
+	</RegularLayout>
 </template>
