@@ -1,25 +1,29 @@
-FROM node:26.13.1-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS build
+# syntax=docker/dockerfile:1
+
+FROM node:26.13.1-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS deps
 
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /usr/src/app
 
-# Copy only package files first for better layer caching
-COPY package*.json .npmrc ./
+COPY package.json package-lock.json .npmrc ./
 
 # Install all dependencies including dev for build tools, then rebuild native modules
-RUN npm install --global "$(node -p 'require("./package.json").packageManager')" --ignore-scripts --no-audit --no-fund && \
+RUN --mount=type=cache,target=/root/.npm \
+    npm install --global "$(node -p 'require("./package.json").packageManager')" --ignore-scripts --no-audit --no-fund && \
     npm ci --no-audit --no-fund && \
     npm rebuild bcrypt better-sqlite3 esbuild --ignore-scripts=false
 
-# Copy only TypeScript config first (changes less frequently)
-COPY tsconfig*.json ./
+# Keep pruning independent of application changes.
+FROM deps AS prod-deps
+RUN npm prune --omit=dev --no-audit --no-fund
 
-# Copy source files
-COPY src ./src
-COPY public ./public
-COPY scripts ./scripts
-COPY README.md ./
+FROM deps AS build
+COPY --link tsconfig*.json ./
+COPY --link scripts ./scripts
+COPY --link README.md ./
+COPY --link public ./public
+COPY --link src ./src
 
 # Build with TypeScript incremental compilation (excluding tests) and minify
 RUN node --run build:prod && \
@@ -32,8 +36,7 @@ RUN node --run build:prod && \
     rm -f dist/src/type.js && \
     rm -rf vitest.config.* && \
     rm -rf eslint.config.* && \
-    rm -rf playwright.config.* && \
-    npm prune --omit=dev --no-audit --no-fund
+    rm -rf playwright.config.*
 
 FROM node:26.13.1-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5
 
@@ -46,15 +49,14 @@ RUN apt-get update && \
 
 WORKDIR /usr/src/app
 
-# Copy only production dependencies and built files
-COPY --chown=node:node package*.json .npmrc ./
-COPY --chown=node:node --from=build /usr/src/app/node_modules ./node_modules
+# Copy production dependencies before application files so code edits reuse this layer.
+COPY --chown=node:node package.json package-lock.json .npmrc ./
+COPY --chown=node:node --from=prod-deps /usr/src/app/node_modules ./node_modules
 
-# Copy built application
-COPY --chown=node:node --from=build /usr/src/app/dist ./dist
+COPY --chown=node:node README.md ./
 COPY --chown=node:node --from=build /usr/src/app/public ./public
 COPY --chown=node:node --from=build /usr/src/app/src/routes ./src/routes
-COPY --chown=node:node --from=build /usr/src/app/README.md ./
+COPY --chown=node:node --from=build /usr/src/app/dist ./dist
 
 USER node
 
