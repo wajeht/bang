@@ -5,6 +5,9 @@ export function createNotesRouter(ctx: AppContext) {
     const router = ctx.libs.express.Router();
     const NOTE_CONTENT_PREVIEW_LENGTH = 200;
     const NOTE_CONTENT_PREVIEW_SOURCE_LIMIT = 4000;
+    const NOTE_RENDER_CACHE_SIZE = 4;
+    const NOTE_RENDER_CACHE_ENTRY_LIMIT = 512 * 1024;
+    const renderedNotes = new Map<number, { source: string; html: string }>();
 
     const noteRenderer = new ctx.libs.Renderer();
     noteRenderer.code = function ({ text, lang }) {
@@ -179,8 +182,9 @@ export function createNotesRouter(ctx: AppContext) {
 
     async function getNoteHandler(req: Request, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
+        const noteId = parseInt(String(req.params.id ?? ''));
 
-        let note = await ctx.models.notes.read(parseInt(String(req.params.id ?? '')), user.id);
+        let note = await ctx.models.notes.read(noteId, user.id);
 
         if (!note) {
             throw new ctx.errors.NotFoundError('Note not found');
@@ -255,16 +259,34 @@ export function createNotesRouter(ctx: AppContext) {
             return;
         }
 
-        let content: string = '';
+        const cached = note.hidden ? undefined : renderedNotes.get(noteId);
+        let content = '';
 
         try {
-            const escapedContent = note.content
-                .replace(/<script/g, '&lt;script')
-                .replace(/<\/script>/g, '&lt;/script&gt;')
-                .replace(/<template/g, '&lt;template')
-                .replace(/<\/template>/g, '&lt;/template&gt;');
+            if (cached?.source === note.content) {
+                content = cached.html;
+            } else {
+                const escapedContent = note.content
+                    .replace(/<script/g, '&lt;script')
+                    .replace(/<\/script>/g, '&lt;/script&gt;')
+                    .replace(/<template/g, '&lt;template')
+                    .replace(/<\/template>/g, '&lt;/template&gt;');
 
-            content = sharedMarked.parse(escapedContent, { async: false });
+                content = sharedMarked.parse(escapedContent, { async: false });
+
+                if (
+                    !note.hidden &&
+                    note.content.length + content.length <= NOTE_RENDER_CACHE_ENTRY_LIMIT
+                ) {
+                    renderedNotes.set(noteId, { source: note.content, html: content });
+
+                    if (renderedNotes.size > NOTE_RENDER_CACHE_SIZE) {
+                        const oldest = renderedNotes.keys().next().value;
+
+                        if (oldest != null) renderedNotes.delete(oldest);
+                    }
+                }
+            }
         } catch (_error) {
             content = '';
             ctx.logger.error(`cannot parse content into markdown`, { error: _error });
