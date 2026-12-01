@@ -221,12 +221,12 @@ export function createUtil(context: AppContext) {
 
         parseColumnPreferences<T>(raw: T): ColumnPreferences {
             let parsed;
-            const serialized = z.string().safeParse(raw);
 
             try {
-                parsed = columnPreferencesSchema.parse(
-                    serialized.success ? JSON.parse(serialized.data) : raw,
-                );
+                // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Sessions store objects and SQLite stores JSON strings.
+                const preferences = typeof raw === 'string' ? JSON.parse(raw) : raw;
+
+                parsed = columnPreferencesSchema.parse(preferences);
             } catch {
                 parsed = columnPreferencesSchema.parse({});
             }
@@ -321,35 +321,25 @@ export function createUtil(context: AppContext) {
         },
 
         getFaviconUrl(url: string): string {
-            try {
-                return `https://favicon.jaw.dev/?url=${encodeURIComponent(new URL(url).hostname)}`;
-            } catch {
-                const withHttps = url.startsWith('http') ? url : `https://${url}`;
+            let parsed = URL.parse(url);
 
-                try {
-                    return `https://favicon.jaw.dev/?url=${encodeURIComponent(new URL(withHttps).hostname)}`;
-                } catch {
-                    return `https://favicon.jaw.dev/?url=${encodeURIComponent(url)}`;
-                }
+            if (!parsed && !url.startsWith('http')) {
+                parsed = URL.parse(`https://${url}`);
             }
+
+            return `https://favicon.jaw.dev/?url=${encodeURIComponent(parsed?.hostname ?? url)}`;
         },
 
         getScreenshotUrl(url: string): string {
-            try {
-                new URL(url);
+            let screenshotUrl = url;
 
-                return `https://screenshot.jaw.dev?url=${encodeURIComponent(url)}`;
-            } catch {
-                const withHttps = url.startsWith('http') ? url : `https://${url}`;
+            if (!URL.canParse(url) && !url.startsWith('http')) {
+                const withHttps = `https://${url}`;
 
-                try {
-                    new URL(withHttps);
-
-                    return `https://screenshot.jaw.dev?url=${encodeURIComponent(withHttps)}`;
-                } catch {
-                    return `https://screenshot.jaw.dev?url=${encodeURIComponent(url)}`;
-                }
+                if (URL.canParse(withHttps)) screenshotUrl = withHttps;
             }
+
+            return `https://screenshot.jaw.dev?url=${encodeURIComponent(screenshotUrl)}`;
         },
 
         prefetchAssets(url: string): void {

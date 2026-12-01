@@ -5,14 +5,18 @@ export function createSearchRouter(ctx: AppContext) {
     const router = ctx.libs.express.Router();
     const NOTE_PREVIEW_LENGTH = 100;
 
+    const querySchema = ctx.libs.z.string().catch('');
+
+    const searchTypeSchema = ctx.libs.z.string().catch('global');
+
     router.post('/search', async (req: Request, res: Response) => {
         await ctx.utils.search.search({ res, req });
     });
 
     router.get('/search', ctx.middleware.authentication, async (req: Request, res: Response) => {
         const user = ctx.utils.request.requireUser(req.user);
-        const searchQuery = ctx.libs.z.string().catch('').parse(req.query.q).trim();
-        const searchType = ctx.libs.z.string().catch('global').parse(req.query.type);
+        const searchQuery = querySchema.parse(req.query.q).trim();
+        const searchType = searchTypeSchema.parse(req.query.type);
 
         if (!searchQuery) {
             return res.render('search/search-results.html', {
