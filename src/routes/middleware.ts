@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
+import { isDeepStrictEqual } from 'node:util';
 import type { LayoutOptions, User, AppContext } from '../type.js';
 import { ConnectSessionKnexStore } from 'connect-session-knex';
 
@@ -496,8 +497,14 @@ export function createAuthenticationMiddleware(ctx: AppContext) {
 
             req.user = parsedUser;
 
-            // Only update session if we refreshed from DB
-            if (req.session && needsRefresh) {
+            // API keys still verify against the database. Identical, recent sessions only need expiry touches.
+            if (
+                req.session &&
+                needsRefresh &&
+                (!apiKey ||
+                    Date.now() - (req.session.userCachedAt ?? 0) > USER_CACHE_TTL ||
+                    !isDeepStrictEqual(req.session.user, parsedUser))
+            ) {
                 req.session.user = parsedUser;
                 req.session.userCachedAt = Date.now();
                 req.session.save();

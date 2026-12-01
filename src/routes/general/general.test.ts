@@ -178,7 +178,7 @@ describe('General Routes', () => {
         }
     });
 
-    it('should verify the API user and save its new session once', async () => {
+    it('should verify the API user and reuse an unchanged session', async () => {
         const { agent } = await authenticateApiAgent(app);
         const queries: string[] = [];
 
@@ -200,6 +200,23 @@ describe('General Routes', () => {
 
             const cookie = response.headers['set-cookie']?.[0]?.split(';')[0];
             expect(cookie).toMatch(/^connect\.sid=/);
+
+            const start = queries.length;
+
+            await agent.get('/api/notes').set('Cookie', cookie).expect(200);
+
+            const repeat = queries.slice(start);
+
+            expect(
+                repeat.filter((sql) => sql.startsWith('select') && sql.includes(' from users')),
+            ).toHaveLength(1);
+            expect(
+                repeat.some((sql) => sql.startsWith('insert') && sql.includes(' into sessions')),
+            ).toBe(false);
+            expect(
+                repeat.filter((sql) => sql.startsWith('update sessions set expired')),
+            ).toHaveLength(1);
+
             await request(app).get('/notes').set('Cookie', cookie).expect(200);
         } finally {
             db.off('query', recordQuery);
