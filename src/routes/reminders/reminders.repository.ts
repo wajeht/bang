@@ -43,10 +43,7 @@ export function createRemindersRepository(ctx: AppContext): Reminders {
                 if (ftsQuery) {
                     query.whereIn(
                         'id',
-                        ctx.db
-                            .select('rowid')
-                            .from('reminders_fts')
-                            .whereRaw('reminders_fts MATCH ?', [ftsQuery]),
+                        ctx.database.findIndexedIds('reminders', user.id, ftsQuery),
                     );
                 } else {
                     // Split search into terms and escape SQL wildcards
