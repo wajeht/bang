@@ -225,6 +225,17 @@ export function createDatabase(ctx: { config: Config; logger: Logger; libs: Libs
         }
     }
 
+    async function countVisibleRows(table: 'bookmarks' | 'notes', userId: number) {
+        // Count the two disjoint index ranges without deduplicating their row IDs.
+        const [row] = await db.raw<Array<{ total: number }>>(
+            `SELECT (SELECT COUNT(*) FROM ?? WHERE user_id = ? AND hidden = 0)
+                  + (SELECT COUNT(*) FROM ?? WHERE user_id = ? AND hidden IS NULL) AS total`,
+            [table, userId, table, userId],
+        );
+
+        return row?.total ?? 0;
+    }
+
     const collectionSizes = new Map<
         keyof typeof SEARCH_FIELDS,
         { checkedAt: number; large: boolean }
@@ -340,6 +351,7 @@ WHERE scope.row_count > 0 AND (scope.row_count > 512 OR scope.total_bytes > 6553
     return {
         instance: db,
         paginate: paginateQuery,
+        countVisibleRows,
         findIndexedIds,
         optimizeDatabase,
         inittializeDatabase,

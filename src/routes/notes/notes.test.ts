@@ -92,16 +92,24 @@ describe('Notes Routes', () => {
         it('should report the total on full, partial, and out-of-range pages', async () => {
             const { agent, user } = await authenticateApiAgent(app);
 
+            const other = await createTestUser('other-notes@example.com');
+            const note = { content: 'Note content' };
+
             await db('notes').insert([
-                { user_id: user.id, title: 'First', content: 'Note content' },
-                { user_id: user.id, title: 'Second', content: 'Note content' },
-                { user_id: user.id, title: 'Third', content: 'Note content' },
+                { ...note, user_id: user.id, title: 'First' },
+                { ...note, user_id: user.id, title: 'Second', hidden: null },
+                { ...note, user_id: user.id, title: 'Third' },
+                { ...note, user_id: user.id, title: 'Second private', hidden: true },
+                { ...note, user_id: other.id, title: 'Second' },
             ]);
 
             const first = await agent.get('/api/notes?per_page=2').expect(200);
             const last = await agent.get('/api/notes?per_page=2&page=2').expect(200);
             const pastEnd = await agent.get('/api/notes?per_page=2&page=3').expect(200);
 
+            const filtered = await agent.get('/api/notes?per_page=1&search=second').expect(200);
+
+            expect(filtered.body.pagination.total).toBe(1);
             expect(first.body.pagination).toMatchObject({ total: 3, lastPage: 2, hasNext: true });
             expect(last.body.pagination).toMatchObject({ total: 3, lastPage: 2, hasNext: false });
             expect(pastEnd.body.data).toHaveLength(0);
