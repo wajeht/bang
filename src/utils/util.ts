@@ -64,7 +64,6 @@ export function createUtil(context: AppContext) {
                     pinned: z.boolean().optional(),
                     hidden: z.boolean().optional(),
                 })
-                .partial()
                 .catch({}),
             actions: z
                 .object({
@@ -78,7 +77,6 @@ export function createUtil(context: AppContext) {
                     last_read_at: z.boolean().optional(),
                     hidden: z.boolean().optional(),
                 })
-                .partial()
                 .catch({}),
             notes: z
                 .object({
@@ -90,7 +88,6 @@ export function createUtil(context: AppContext) {
                     view_type: z.enum(['table', 'card']).optional(),
                     hidden: z.boolean().optional(),
                 })
-                .partial()
                 .catch({}),
             tabs: z
                 .object({
@@ -100,7 +97,6 @@ export function createUtil(context: AppContext) {
                     default_per_page: z.number().optional(),
                     created_at: z.boolean().optional(),
                 })
-                .partial()
                 .catch({}),
             reminders: z
                 .object({
@@ -114,7 +110,6 @@ export function createUtil(context: AppContext) {
                     default_reminder_timing: z.string().optional(),
                     default_reminder_time: z.string().optional(),
                 })
-                .partial()
                 .catch({}),
             users: z
                 .object({
@@ -125,7 +120,6 @@ export function createUtil(context: AppContext) {
                     created_at: z.boolean().optional(),
                     default_per_page: z.number().optional(),
                 })
-                .partial()
                 .catch({}),
         })
         .partial()
