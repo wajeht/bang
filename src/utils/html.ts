@@ -13,7 +13,12 @@ export function createHtml() {
     const REGEX_NL2BR = /(?:\r\n|\r|\n|\t| )/g;
     const REGEX_SCRIPT_UNSAFE = /[<>&\u2028\u2029]/g;
     const REGEX_HTML_CHARS = /[&<>"']/g;
+    const REGEX_HTML_AMPERSAND = /&/g;
+    const REGEX_HTML_LT = /</g;
+    const REGEX_HTML_GT = />/g;
+    const REGEX_HTML_QUOTES = /["']/g;
     const REGEX_ESCAPE_SENSITIVE_SEARCH = /[&<>"';]/;
+    const LARGE_HTML_TEXT_LENGTH = 64 * 1024;
 
     const HTML_ENTITIES = new Map(
         Object.entries({
@@ -37,8 +42,23 @@ export function createHtml() {
         }),
     );
 
+    function getHtmlEntity(char: string): string {
+        return HTML_ENTITIES.get(char) ?? char;
+    }
+
     function escapeHtml(text: string): string {
-        return text.replace(REGEX_HTML_CHARS, (char) => HTML_ENTITIES.get(char) ?? char);
+        if (text.length < LARGE_HTML_TEXT_LENGTH) {
+            return text.replace(REGEX_HTML_CHARS, getHtmlEntity);
+        }
+
+        if (text.search(REGEX_HTML_CHARS) === -1) return text;
+
+        // Literal replacements avoid a JavaScript callback for common markup characters.
+        return text
+            .replace(REGEX_HTML_AMPERSAND, getHtmlEntity('&'))
+            .replace(REGEX_HTML_LT, getHtmlEntity('<'))
+            .replace(REGEX_HTML_GT, getHtmlEntity('>'))
+            .replace(REGEX_HTML_QUOTES, getHtmlEntity);
     }
 
     function buildSearchPattern(searchTerm: string | null | undefined) {

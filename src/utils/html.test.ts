@@ -18,6 +18,13 @@ describe('HtmlUtils', () => {
         it('should escape single quotes', () => {
             expect(htmlUtils.escapeHtml("it's")).toBe('it&#39;s');
         });
+
+        it('should escape every character exactly once in long text', () => {
+            const source = `<b title="日誌">'&amp;'</b>🌧️`.repeat(4_000);
+            const expected = '&lt;b title=&quot;日誌&quot;&gt;&#39;&amp;amp;&#39;&lt;/b&gt;🌧️';
+
+            expect(htmlUtils.escapeHtml(source)).toBe(expected.repeat(4_000));
+        });
     });
 
     describe('highlightSearchTerm', () => {
