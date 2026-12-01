@@ -44,6 +44,30 @@ describe('General Routes', () => {
                 db.off('query', recordQuery);
             }
         });
+
+        it.each([
+            ['release checklist', 'https://duckduckgo.com/?q=release%20checklist'],
+            ['!g rust', 'https://www.google.com/search?q=rust'],
+        ])(
+            'should reuse the session token for %s without rewriting the session',
+            async (q, url) => {
+                const { agent } = await authenticateAgent(app);
+                const writes: string[] = [];
+
+                function recordWrite({ sql }: { sql: string }) {
+                    if (sql.startsWith('insert into `sessions`')) writes.push(sql);
+                }
+
+                db.on('query', recordWrite);
+
+                try {
+                    await agent.get('/').query({ q }).expect(302).expect('Location', url);
+                    expect(writes).toEqual([]);
+                } finally {
+                    db.off('query', recordWrite);
+                }
+            },
+        );
     });
 
     describe('GET /healthz', () => {
