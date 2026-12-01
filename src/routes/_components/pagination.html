@@ -5,6 +5,7 @@
 <% } %>
 
 <% if (Number(pagination.total) > Number(pagination.perPage)) { %>
+    <% const hasManyPages = pagination.lastPage > 200; %>
     <nav aria-label="Pagination navigation" style="display: flex; justify-content: center; gap: 10px; align-items: center;">
         <!-- View All -->
         <% if (Number(pagination.perPage) !== Number(pagination.total)) { %>
@@ -19,13 +20,25 @@
 
         <!-- Current Page and Jump to Pages -->
         <details style="position: relative;">
-            <summary aria-label="Current page: <%= pagination.currentPage %>. Click to view all pages">📄 Page <%= pagination.currentPage %></summary>
-            <div style="bottom: 30px; right: 0px; position: absolute; padding: 10px; width: max-content; display: flex; flex-direction: column; background-color: var(--background-color); border: solid 1px var(--summary-content-border-color); border-radius: 4px;" role="menu">
-                <% for (let i = 1; i <= pagination.lastPage; i++) { %>
-                    <% if (i === pagination.currentPage) { %>
-                        <span aria-current="page" style="font-weight: bold; text-decoration: underline;">Page <%= i %></span>
-                    <% } else { %>
-                        <a href="<%= path %>?page=<%= i %>&per_page=<%= pagination.perPage %>&sort_key=<%= sortKey %>&direction=<%= direction %>&search=<%= search %>" role="menuitem" aria-label="Go to page <%= i %>">Page <%= i %></a>
+            <summary aria-label="Current page: <%= pagination.currentPage %>. <%= hasManyPages ? 'Jump to a page' : 'Click to view all pages' %>">📄 Page <%= pagination.currentPage %></summary>
+            <div style="bottom: 30px; right: 0px; position: absolute; padding: 10px; width: max-content; display: flex; flex-direction: column; background-color: var(--background-color); border: solid 1px var(--summary-content-border-color); border-radius: 4px;"<% if (!hasManyPages) { %> role="menu"<% } %>>
+                <% if (hasManyPages) { %>
+                    <form method="GET" action="<%= path %>" style="display: flex; gap: 6px; align-items: center;">
+                        <label>Page <input type="number" name="page" min="1" max="<%= pagination.lastPage %>" value="<%= Math.min(pagination.currentPage, pagination.lastPage) %>" required style="width: 8ch;"></label>
+                        <span>of <%= pagination.lastPage %></span>
+                        <input type="hidden" name="per_page" value="<%= pagination.perPage %>">
+                        <input type="hidden" name="sort_key" value="<%= sortKey %>">
+                        <input type="hidden" name="direction" value="<%= direction %>">
+                        <input type="hidden" name="search" value="<%= search %>">
+                        <button type="submit">Go</button>
+                    </form>
+                <% } else { %>
+                    <% for (let i = 1; i <= pagination.lastPage; i++) { %>
+                        <% if (i === pagination.currentPage) { %>
+                            <span aria-current="page" style="font-weight: bold; text-decoration: underline;">Page <%= i %></span>
+                        <% } else { %>
+                            <a href="<%= path %>?page=<%= i %>&per_page=<%= pagination.perPage %>&sort_key=<%= sortKey %>&direction=<%= direction %>&search=<%= search %>" role="menuitem" aria-label="Go to page <%= i %>">Page <%= i %></a>
+                        <% } %>
                     <% } %>
                 <% } %>
             </div>
