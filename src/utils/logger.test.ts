@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { Log, createLogger } from './logger.js';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vite-plus/test';
 
@@ -85,6 +87,39 @@ describe('Logger', () => {
     });
 
     describe('log levels', () => {
+        it.skipIf(process.platform === 'win32')(
+            'should flush batched stdout in order',
+            async () => {
+                const moduleUrl = new URL('./logger.ts', import.meta.url);
+
+                const { stdout } = await promisify(execFile)(
+                    process.execPath,
+                    [
+                        '--import',
+                        'tsx',
+                        '--input-type=module',
+                        '--eval',
+                        `import { createLogger, flushStdoutLogs } from ${JSON.stringify(moduleUrl.href)};
+                    const logger = createLogger();
+                    logger.info('first');
+                    process.stdout.write('between\\n');
+                    logger.info('last');
+                    if (!process.stdout.writableCorked) throw new Error('Expected a stdout batch');
+                    await flushStdoutLogs();
+                    if (process.stdout.writableCorked || process.stdout.writableLength) throw new Error('Expected stdout to drain');
+                    process.exit(0);`,
+                    ],
+                    { env: { ...process.env, APP_ENV: 'production', FORCE_COLOR: '0' } },
+                );
+
+                expect(stdout.trimEnd().split('\n')).toEqual([
+                    expect.stringMatching(/INFO first$/),
+                    'between',
+                    expect.stringMatching(/INFO last$/),
+                ]);
+            },
+        );
+
         it('should log INFO messages', () => {
             const logger = Log.create();
             logger.info('info message');
