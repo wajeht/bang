@@ -5,8 +5,10 @@ export function createNotesRouter(ctx: AppContext) {
     const router = ctx.libs.express.Router();
     const NOTE_CONTENT_PREVIEW_LENGTH = 200;
     const NOTE_CONTENT_PREVIEW_SOURCE_LIMIT = 4000;
+    const NOTE_PREVIEW_CACHE_SIZE = 32;
     const NOTE_RENDER_CACHE_SIZE = 4;
     const NOTE_RENDER_CACHE_ENTRY_LIMIT = 512 * 1024;
+    const notePreviews = new Map<number, { source: string; text: string }>();
     const renderedNotes = new Map<number, { source: string; html: string }>();
 
     const noteRenderer = new ctx.libs.Renderer();
@@ -93,10 +95,26 @@ export function createNotesRouter(ctx: AppContext) {
                 const content = String(d.content ?? '');
                 const isSourceTruncated = content.length > NOTE_CONTENT_PREVIEW_SOURCE_LIMIT;
 
-                let preview = await ctx.utils.util.convertMarkdownToPlainText(
-                    content.slice(0, NOTE_CONTENT_PREVIEW_SOURCE_LIMIT),
-                    NOTE_CONTENT_PREVIEW_LENGTH,
-                );
+                const source = content.slice(0, NOTE_CONTENT_PREVIEW_SOURCE_LIMIT);
+                const cached = d.hidden ? undefined : notePreviews.get(d.id);
+                let preview = cached?.source === source ? cached.text : undefined;
+
+                if (preview === undefined) {
+                    preview = await ctx.utils.util.convertMarkdownToPlainText(
+                        source,
+                        NOTE_CONTENT_PREVIEW_LENGTH,
+                    );
+
+                    if (!d.hidden && preview) {
+                        notePreviews.set(d.id, { source, text: preview });
+
+                        if (notePreviews.size > NOTE_PREVIEW_CACHE_SIZE) {
+                            const oldest = notePreviews.keys().next().value;
+
+                            if (oldest != null) notePreviews.delete(oldest);
+                        }
+                    }
+                }
 
                 if (isSourceTruncated && preview && !preview.endsWith('...')) {
                     preview = `${preview}...`;

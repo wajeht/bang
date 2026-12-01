@@ -27,6 +27,27 @@ describe('Notes Routes', () => {
             expect(response.text).toContain('Notes');
         });
 
+        it('should show an edited preview when the note timestamp stays the same', async () => {
+            const { agent, user } = await authenticateAgent(app);
+
+            const [{ id }] = await db('notes')
+                .insert({
+                    user_id: user.id,
+                    title: 'Edited note',
+                    content: '**Original preview**',
+                })
+                .returning('id');
+
+            const first = await agent.get('/notes').expect(200);
+            expect(first.text).toContain('Original preview');
+
+            await db('notes').where({ id }).update({ content: '*Replacement preview*' });
+
+            const updated = await agent.get('/notes').expect(200);
+            expect(updated.text).toContain('Replacement preview');
+            expect(updated.text).not.toContain('Original preview');
+        });
+
         it('should preview long notes and sort them by the full content', async () => {
             const { agent, user } = await authenticateAgent(app);
             const prefix = 'Preview text'.padEnd(17_000, ' ');
