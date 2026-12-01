@@ -1760,10 +1760,10 @@ export function createSearch(context: AppContext) {
                 }
             }
 
-            const { bangTriggers, tabTriggers } = await this.loadCachedTriggers(user.id);
+            const triggers = trigger ? await this.loadCachedTriggers(user.id) : undefined;
 
             // Process user-defined bang commands
-            if (commandType === 'bang' && trigger && bangTriggers[trigger]) {
+            if (commandType === 'bang' && trigger && triggers?.bangTriggers[trigger]) {
                 let customBang;
 
                 try {
@@ -1905,7 +1905,7 @@ export function createSearch(context: AppContext) {
                 }
             }
 
-            if (trigger && tabTriggers[trigger]) {
+            if (trigger && triggers?.tabTriggers[trigger]) {
                 let tab;
 
                 try {
