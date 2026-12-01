@@ -3,6 +3,7 @@ import type { AppContext } from '../../type.js';
 
 export function createSearchRouter(ctx: AppContext) {
     const router = ctx.libs.express.Router();
+    const NOTE_PREVIEW_LENGTH = 100;
 
     router.post('/search', async (req: Request, res: Response) => {
         await ctx.utils.search.search({ res, req });
@@ -49,6 +50,10 @@ export function createSearchRouter(ctx: AppContext) {
             });
         }
 
+        const isApi = ctx.utils.request.isApiRequest(req);
+        // Include matches that cross the preview boundary, with up to four bytes per character.
+        const notePreviewBytes = isApi ? undefined : (NOTE_PREVIEW_LENGTH + searchQuery.length) * 4;
+
         const [bookmarksResult, actionsResult, notesResult, tabsResult, remindersResult] =
             await Promise.all([
                 ctx.models.bookmarks.all({
@@ -82,6 +87,7 @@ export function createSearchRouter(ctx: AppContext) {
                     direction: 'desc',
                     excludeHidden: true,
                     isLengthAware: false,
+                    contentPreviewBytes: notePreviewBytes,
                 }),
 
                 ctx.models.tabs.all({
@@ -122,7 +128,7 @@ export function createSearchRouter(ctx: AppContext) {
             }
         }
 
-        if (ctx.utils.request.isApiRequest(req)) {
+        if (isApi) {
             res.json({
                 searchQuery,
                 searchType,
@@ -145,6 +151,7 @@ export function createSearchRouter(ctx: AppContext) {
             layout: '_layouts/auth.html',
             searchQuery,
             searchType,
+            notePreviewLength: NOTE_PREVIEW_LENGTH,
             results: {
                 bookmarks: bookmarksResult,
                 actions: actionsResult,
