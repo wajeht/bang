@@ -41,6 +41,27 @@ describe('General Routes', () => {
         });
     });
 
+    it('should serve public assets without database queries for signed-in users', async () => {
+        const { agent } = await authenticateAgent(app);
+        const queries: string[] = [];
+
+        function recordQuery(query: { sql: string }) {
+            queries.push(query.sql);
+        }
+
+        db.on('query', recordQuery);
+
+        try {
+            await agent
+                .get('/style.css')
+                .expect(200)
+                .expect('Cache-Control', 'public, max-age=31536000, immutable');
+            expect(queries).toEqual([]);
+        } finally {
+            db.off('query', recordQuery);
+        }
+    });
+
     describe('GET /bangs', () => {
         it('should preserve search ordering after browsing by rank', async () => {
             const { agent } = await authenticateAgent(app);
