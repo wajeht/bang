@@ -1,102 +1,70 @@
 <script>
-    async function renderMarkdown(content) {
-        const response = await fetch('/api/notes/render-markdown', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ content: content }),
-        });
-
-        const data = await response.json();
-        return data.content;
-    };
-
-    async function toggleContent() {
-        const content = document.getElementById('content');
-        const preview = document.getElementById('content-preview');
-
-        if (content.style.display === 'none') {
-            content.style.display = 'block';
-            preview.style.display = 'none';
-            document.getElementById('toggle-content-btn').innerHTML = 'Preview';
-        } else {
-            content.style.display = 'none';
-            preview.style.display = 'block';
-            preview.style.padding = '15px';
-            preview.style.borderRadius = '5px';
-            preview.style.borderStyle = 'solid';
-            preview.style.borderColor = 'var(--pre-border)';
-            preview.style.borderWidth = '1px';
-            preview.style.minHeight = '100px';
-            preview.style.maxHeight = '400px';
-            preview.style.overflowY = 'auto';
-            document.getElementById('toggle-content-btn').innerHTML = 'Edit';
-        }
-    }
-
     document.addEventListener('DOMContentLoaded', () => {
-        const toggleContentBtn = document.getElementById('toggle-content-btn');
+        const previewButton = document.getElementById('toggle-content-btn');
         const content = document.getElementById('content');
         const preview = document.getElementById('content-preview');
-        let fetchedContent = '';
-        let lastFetchedContentValue = '';
+        let currentPreview;
 
-        if (toggleContentBtn) {
-            // fetch when user mouse is hover on top
-            toggleContentBtn.addEventListener('mouseenter', async () => {
-                if (toggleContentBtn.innerHTML === 'Preview' && content.value !== '' && content.value !== lastFetchedContentValue) {
-                    try {
-                        fetchedContent = await renderMarkdown(content.value);
-                        preview.innerHTML = fetchedContent;
-                        lastFetchedContentValue = content.value;
-                    } catch (error) {
-                        console.error('Error rendering markdown:', error);
-                        preview.innerHTML = 'Error rendering preview';
-                    }
-                }
-            });
+        async function loadPreview() {
+            const source = content.value;
+            if (currentPreview?.source === source) return;
 
-            toggleContentBtn.addEventListener('click', async () => {
-                if (toggleContentBtn.innerHTML === 'Preview') {
-                    if (content.value !== '') {
-                        try {
-                            if (!fetchedContent || content.value !== lastFetchedContentValue) {
-                                fetchedContent = await renderMarkdown(content.value);
-                                lastFetchedContentValue = content.value;
-                            }
-                            preview.innerHTML = fetchedContent;
-                        } catch (error) {
-                            console.error('Error rendering markdown:', error);
-                            preview.innerHTML = 'Error rendering preview';
-                        }
-                    } else {
-                        preview.innerHTML = 'Nothing to preview';
-                    }
-                }
-            });
+            const pending = { source };
+            currentPreview = pending;
+            preview.textContent = source ? '' : 'Nothing to preview';
+            if (!source) return;
 
-            // fetch when user navigates with keyboard and lands on it
-            toggleContentBtn.addEventListener('focus', async () => {
-                if (toggleContentBtn.innerHTML === 'Preview' && content.value !== '' && content.value !== lastFetchedContentValue) {
-                    try {
-                        fetchedContent = await renderMarkdown(content.value);
-                        preview.innerHTML = fetchedContent;
-                        lastFetchedContentValue = content.value;
-                    } catch (error) {
-                        console.error('Error rendering markdown:', error);
-                        preview.innerHTML = 'Error rendering preview';
-                    }
+            try {
+                const response = await fetch('/api/notes/render-markdown', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content: source }),
+                });
+                if (!response.ok) throw new Error('Could not fetch preview');
+
+                const data = await response.json();
+                if (currentPreview !== pending) return;
+
+                if (content.value === source) {
+                    preview.innerHTML = data.content;
+                } else {
+                    currentPreview = undefined;
                 }
-            });
+            } catch (error) {
+                if (currentPreview !== pending) return;
+
+                currentPreview = undefined;
+                if (content.value === source) {
+                    console.error('Error rendering markdown:', error);
+                    preview.textContent = 'Error rendering preview';
+                }
+            }
         }
+
+        function preloadPreview() {
+            if (content.style.display !== 'none' && content.value) void loadPreview();
+        }
+
+        previewButton.addEventListener('mouseenter', preloadPreview);
+        previewButton.addEventListener('focus', preloadPreview);
+        previewButton.addEventListener('click', () => {
+            const showPreview = content.style.display !== 'none';
+
+            content.style.display = showPreview ? 'none' : 'block';
+            preview.style.display = showPreview ? 'block' : 'none';
+            previewButton.textContent = showPreview ? 'Edit' : 'Preview';
+
+            if (showPreview) void loadPreview();
+        });
     });
 </script>
 
 <div style="display: flex; flex-direction: column; gap: 5px; margin-bottom: 15px;">
     <div style="display: flex; gap: 10px; align-items: center;">
         <label for="<%= id %>"><%= label %><% if (typeof required !== 'undefined' && required) { %> <abbr style="color: red;" title="Required">*</abbr><% } %></label>
-        <button type="button" id="toggle-content-btn" onclick="toggleContent()" style="background: none; border: none; padding: 0; font: inherit; cursor: pointer; text-decoration: underline; color: inherit;">Preview</button>
+        <button type="button" id="toggle-content-btn" style="background: none; border: none; padding: 0; font: inherit; cursor: pointer; text-decoration: underline; color: inherit;">Preview</button>
     </div>
-    <div class="content" id="content-preview" style="display: none;"></div>
+    <div class="content" id="content-preview" style="display: none; padding: 15px; border: 1px solid var(--pre-border); border-radius: 5px; min-height: 100px; max-height: 400px; overflow-y: auto;"></div>
     <textarea
         id="<%= id %>"
         name="<%= name %>"

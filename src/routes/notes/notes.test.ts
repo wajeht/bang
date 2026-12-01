@@ -221,6 +221,23 @@ describe('Notes Routes', () => {
             expect(response.text).toContain('Test content');
         });
 
+        it('should render changed content after a note has been viewed', async () => {
+            const { agent, user } = await authenticateAgent(app);
+
+            const [{ id }] = await db('notes')
+                .insert({ user_id: user.id, title: 'Test Note', content: '**Before edit**' })
+                .returning('id');
+
+            const original = await agent.get(`/notes/${id}`).expect(200);
+            expect(original.text).toContain('<strong>Before edit</strong>');
+
+            await db('notes').where({ id }).update({ content: '**After edit**' });
+
+            const updated = await agent.get(`/notes/${id}`).expect(200);
+            expect(updated.text).toContain('<strong>After edit</strong>');
+            expect(updated.text).not.toContain('Before edit');
+        });
+
         it('should not allow viewing notes from other users', async () => {
             const { agent } = await authenticateAgent(app);
 
