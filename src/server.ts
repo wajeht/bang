@@ -1,4 +1,4 @@
-import { createLogger } from './utils/logger.js';
+import { createLogger, flushStdoutLogs } from './utils/logger.js';
 import { createServer, closeServer } from './app.js';
 
 const logger = createLogger({ service: 'server' });
@@ -14,13 +14,17 @@ async function gracefulShutdown(
         process.exit(1);
     }, 10000).unref();
 
+    let exitCode = 0;
+
     try {
         await closeServer(serverInfo);
-        process.exit(0);
     } catch (error) {
         logger.error('Error during shutdown', { error });
-        process.exit(1);
+        exitCode = 1;
     }
+
+    await flushStdoutLogs();
+    process.exit(exitCode);
 }
 
 function handleWarning(warning: any) {
