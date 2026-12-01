@@ -23,6 +23,7 @@ describe('General Routes', () => {
             ctx.utils.search.invalidateTriggerCache(user.id);
 
             const queries: string[] = [];
+            const triggerQuery = /\bfrom\s+[`"]?(?:bangs|tabs)\b/i;
 
             function recordQuery(query: { sql: string }) {
                 queries.push(query.sql);
@@ -35,11 +36,7 @@ describe('General Routes', () => {
                     .get('/?q=release+checklist')
                     .expect(302)
                     .expect('Location', 'https://duckduckgo.com/?q=release%20checklist');
-                expect(
-                    queries.filter(
-                        (sql) => sql.includes('from `bangs`') || sql.includes('from `tabs`'),
-                    ),
-                ).toEqual([]);
+                expect(queries.filter((sql) => triggerQuery.test(sql))).toEqual([]);
             } finally {
                 db.off('query', recordQuery);
             }
