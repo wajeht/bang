@@ -114,7 +114,7 @@ function createResponseCache<T>(
     };
 }
 
-function reusePreparedHtml(response: Response) {
+function reusePreparedHtml(response: Response, preparedBytes: WeakSet<Buffer>) {
     const preparedPages = createResponseCache<PreparedHtml | null>(
         PREPARED_HTML_CACHE_LIMIT,
         (page) => (page ? page.bytes.length + page.text.length * 2 : 0),
@@ -160,7 +160,10 @@ function reusePreparedHtml(response: Response) {
 
             page = { text: body, bytes, etag: defaultEtag(bytes) };
 
-            if (bytes.length <= BUFFERED_RESPONSE_LIMIT) preparedPages.set(key, page);
+            if (bytes.length <= BUFFERED_RESPONSE_LIMIT) {
+                preparedBytes.add(bytes);
+                preparedPages.set(key, page);
+            }
         }
 
         this.type('html');
@@ -170,7 +173,7 @@ function reusePreparedHtml(response: Response) {
     };
 }
 
-function createBufferedCompression(response: Response) {
+function createBufferedCompression(response: Response, preparedBytes: WeakSet<Buffer>) {
     let pending = 0;
 
     const cachedHtml = createResponseCache<CachedBody>(
@@ -191,6 +194,11 @@ function createBufferedCompression(response: Response) {
     const capturedChunks = new WeakMap<Response, Buffer[]>();
 
     const capturing = new Set<string>();
+
+    function retainBody(body: Buffer) {
+        // Prepared HTML bytes are app-owned. Other buffers can be mutated by their callers.
+        return preparedBytes.has(body) ? body : Buffer.from(body);
+    }
 
     function capture(
         res: Response,
@@ -368,7 +376,7 @@ function createBufferedCompression(response: Response) {
 
                     if (key) {
                         cachedHtml.set(key, {
-                            body: match?.body ?? Buffer.from(input),
+                            body: match?.body ?? retainBody(input),
                             compressed: encoding === 'br' || level === 6 ? compressed : undefined,
                         });
                     }
@@ -414,7 +422,7 @@ function createBufferedCompression(response: Response) {
                         !largeJobs.has(key) &&
                         capturing.size < captureLimit
                     ) {
-                        capture(res, key, encoding, match?.body ?? Buffer.from(input), cache);
+                        capture(res, key, encoding, match?.body ?? retainBody(input), cache);
                     }
                 }
             }
@@ -432,9 +440,10 @@ export async function createApp() {
     const ctx = await createContext();
 
     const app = ctx.libs.express();
-    const bufferedResponses = createBufferedCompression(app.response);
+    const preparedBytes = new WeakSet<Buffer>();
+    const bufferedResponses = createBufferedCompression(app.response, preparedBytes);
 
-    reusePreparedHtml(app.response);
+    reusePreparedHtml(app.response, preparedBytes);
 
     if (ctx.config.app.env === 'production') {
         app.enable('view cache');
