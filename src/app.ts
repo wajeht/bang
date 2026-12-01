@@ -12,20 +12,22 @@ export const activeSockets = new Set<Socket>();
 
 const LARGE_RESPONSE_BYTES = 1024 * 1024;
 
-const BUFFERED_HTML_LIMIT = 128 * 1024;
+const BUFFERED_RESPONSE_LIMIT = 128 * 1024;
 
 const BUFFERED_HTML_GZIP_LEVEL_THRESHOLD = 96 * 1024;
 
 const BUFFERED_HTML_MAX_PENDING_REQUESTS = 6;
 
-const BUFFERED_HTML_CACHE_LIMIT = 64;
+const RESPONSE_CACHE_LIMIT = 64;
+
+const JSON_CACHE_LIMIT = 16;
 
 const REGEX_NO_TRANSFORM = /(?:^|,)\s*no-transform\s*(?:,|$)/i;
 
 const REGEX_NO_STORE = /(?:^|,)\s*no-store\s*(?:,|$)/i;
 
 // Leave weighted and uncommon Accept-Encoding values to compression's negotiation.
-const BUFFERED_HTML_ENCODINGS = new Map([
+const BUFFERED_ENCODINGS = new Map([
     ['gzip', 'gzip'],
     ['gzip, deflate', 'gzip'],
     ['br', 'br'],
@@ -37,7 +39,7 @@ type ResponseBody = Uint8Array | string | (() => void) | null;
 
 type WriteCallback = (error: Error | null | undefined) => void;
 
-interface CachedHtml {
+interface CachedBody {
     body?: Buffer;
     compressed?: Buffer;
 }
@@ -48,8 +50,13 @@ interface PreparedHtml {
     etag: string;
 }
 
-function rememberHtml<T>(entries: Map<string, T>, key: string, entry: T) {
-    if (!entries.has(key) && entries.size >= BUFFERED_HTML_CACHE_LIMIT) {
+function rememberResponse<T>(
+    entries: Map<string, T>,
+    key: string,
+    entry: T,
+    limit = RESPONSE_CACHE_LIMIT,
+) {
+    if (!entries.has(key) && entries.size >= limit) {
         const oldest = entries.keys().next().value;
 
         if (oldest !== undefined) entries.delete(oldest);
@@ -70,7 +77,7 @@ function reusePreparedHtml(response: Response) {
             // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Express send() accepts strings and non-HTML bodies.
             typeof body !== 'string' ||
             body.length < 1024 ||
-            body.length > BUFFERED_HTML_LIMIT ||
+            body.length > BUFFERED_RESPONSE_LIMIT ||
             req.method !== 'GET' ||
             !req.sessionID ||
             this.statusCode !== 200 ||
@@ -89,7 +96,7 @@ function reusePreparedHtml(response: Response) {
         let page = preparedPages.get(key);
 
         if (page === undefined) {
-            rememberHtml(preparedPages, key, null);
+            rememberResponse(preparedPages, key, null);
 
             return send.call(this, body);
         }
@@ -99,7 +106,7 @@ function reusePreparedHtml(response: Response) {
 
             page = { text: body, bytes, etag: defaultEtag(bytes) };
 
-            if (bytes.length <= BUFFERED_HTML_LIMIT) rememberHtml(preparedPages, key, page);
+            if (bytes.length <= BUFFERED_RESPONSE_LIMIT) rememberResponse(preparedPages, key, page);
         }
 
         this.type('html');
@@ -109,16 +116,24 @@ function reusePreparedHtml(response: Response) {
     };
 }
 
-function createBufferedHtmlCompression(response: Response) {
+function createBufferedCompression(response: Response) {
     let pending = 0;
 
-    const cachedHtml = new Map<string, CachedHtml>();
+    const cachedHtml = new Map<string, CachedBody>();
+    const cachedJson = new Map<string, CachedBody>();
 
     const capturedChunks = new WeakMap<Response, Buffer[]>();
 
     const capturing = new Set<string>();
 
-    function capture(res: Response, key: string, encoding: string, body: Buffer) {
+    function capture(
+        res: Response,
+        key: string,
+        encoding: string,
+        body: Buffer,
+        cache: Map<string, CachedBody>,
+        limit: number,
+    ) {
         const chunks: Buffer[] = [];
 
         capturing.add(key);
@@ -126,7 +141,7 @@ function createBufferedHtmlCompression(response: Response) {
 
         res.once('finish', () => {
             if (chunks.length && res.get('Content-Encoding') === encoding) {
-                rememberHtml(cachedHtml, key, { body, compressed: Buffer.concat(chunks) });
+                rememberResponse(cache, key, { body, compressed: Buffer.concat(chunks) }, limit);
             }
         });
         res.once('close', () => {
@@ -138,7 +153,7 @@ function createBufferedHtmlCompression(response: Response) {
     // compression streams its encoded output through the original write method.
     const write = response.write;
 
-    response.write = function writeCompressedHtml(
+    response.write = function writeCompressedBody(
         ...args: [
             chunk: Uint8Array | string,
             encoding?: BufferEncoding | WriteCallback,
@@ -164,28 +179,36 @@ function createBufferedHtmlCompression(response: Response) {
     }
 
     function compress(req: Request, res: Response, next: NextFunction) {
-        const encoding = BUFFERED_HTML_ENCODINGS.get(req.get('Accept-Encoding') ?? '');
+        const encoding = BUFFERED_ENCODINGS.get(req.get('Accept-Encoding') ?? '');
 
         if (req.method !== 'GET' || !encoding) return next();
 
         const end = res.end.bind(res);
 
-        res.end = function endBufferedHtml(
+        res.end = function endBufferedBody(
             body?: ResponseBody,
             bodyEncoding?: BufferEncoding | (() => void),
             callback?: () => void,
         ) {
-            if (
+            const input = body;
+
+            const isBuffered =
                 !res.headersSent &&
                 res.statusCode === 200 &&
-                Buffer.isBuffer(body) &&
-                body.length >= 1024 &&
-                body.length <= BUFFERED_HTML_LIMIT &&
-                res.get('Content-Type')?.startsWith('text/html;') &&
+                Buffer.isBuffer(input) &&
+                input.length >= 1024 &&
+                input.length <= BUFFERED_RESPONSE_LIMIT;
+
+            const type = isBuffered ? res.get('Content-Type') : undefined;
+            const isHtml = type?.startsWith('text/html;');
+
+            if (
+                isBuffered &&
+                (isHtml || type?.startsWith('application/json;')) &&
                 !res.hasHeader('Content-Encoding') &&
                 !res.hasHeader('Content-Disposition') &&
                 !res.hasHeader('Content-Range') &&
-                Number(res.getHeader('Content-Length')) === body.length &&
+                Number(res.getHeader('Content-Length')) === input.length &&
                 !REGEX_NO_TRANSFORM.test(res.get('Cache-Control') ?? '')
             ) {
                 const etag = res.get('ETag');
@@ -195,29 +218,30 @@ function createBufferedHtmlCompression(response: Response) {
                         ? `${encoding}:${req.sessionID}:${etag}`
                         : undefined;
 
-                const cached = key ? cachedHtml.get(key) : undefined;
-                const match = cached?.body?.equals(body) ? cached : undefined;
+                const cache = isHtml ? cachedHtml : cachedJson;
+                const cached = key ? cache.get(key) : undefined;
+                const match = cached?.body?.equals(input) ? cached : undefined;
                 let compressed = match?.compressed;
 
-                if (!compressed && pending <= BUFFERED_HTML_MAX_PENDING_REQUESTS) {
-                    let level = body.length >= BUFFERED_HTML_GZIP_LEVEL_THRESHOLD ? 5 : 1;
+                if (!compressed && isHtml && pending <= BUFFERED_HTML_MAX_PENDING_REQUESTS) {
+                    let level = input.length >= BUFFERED_HTML_GZIP_LEVEL_THRESHOLD ? 5 : 1;
 
                     // On a repeat gzip response, use the streaming level so the bytes suit busy requests too.
                     if (match) level = 6;
 
                     compressed =
                         encoding === 'gzip'
-                            ? gzipSync(body, { level })
-                            : brotliCompressSync(body, {
+                            ? gzipSync(input, { level })
+                            : brotliCompressSync(input, {
                                   params: {
                                       [constants.BROTLI_PARAM_QUALITY]: 4,
-                                      [constants.BROTLI_PARAM_SIZE_HINT]: body.length,
+                                      [constants.BROTLI_PARAM_SIZE_HINT]: input.length,
                                   },
                               });
 
                     if (key) {
-                        rememberHtml(cachedHtml, key, {
-                            body: match?.body ?? Buffer.from(body),
+                        rememberResponse(cachedHtml, key, {
+                            body: match?.body ?? Buffer.from(input),
                             compressed: encoding === 'br' || level === 6 ? compressed : undefined,
                         });
                     }
@@ -228,11 +252,20 @@ function createBufferedHtmlCompression(response: Response) {
                     res.removeHeader('Content-Length');
                     body = compressed;
                 } else if (key && !res.destroyed) {
+                    const limit = isHtml ? RESPONSE_CACHE_LIMIT : JSON_CACHE_LIMIT;
+
                     // A second visit justifies holding the response and stream output.
                     if (!cached) {
-                        rememberHtml(cachedHtml, key, {});
-                    } else if (!capturing.has(key) && capturing.size < BUFFERED_HTML_CACHE_LIMIT) {
-                        capture(res, key, encoding, match?.body ?? Buffer.from(body));
+                        rememberResponse(cache, key, {}, limit);
+                    } else if (!capturing.has(key) && capturing.size < RESPONSE_CACHE_LIMIT) {
+                        capture(
+                            res,
+                            key,
+                            encoding,
+                            match?.body ?? Buffer.from(input),
+                            cache,
+                            limit,
+                        );
                     }
                 }
             }
@@ -253,7 +286,7 @@ export async function createApp() {
     const ctx = await createContext();
 
     const app = ctx.libs.express();
-    const bufferedHtml = createBufferedHtmlCompression(app.response);
+    const bufferedResponses = createBufferedCompression(app.response);
 
     reusePreparedHtml(app.response);
 
@@ -286,7 +319,7 @@ export async function createApp() {
 
     app.set('trust proxy', 1)
         .use(ctx.middleware.requestLogger)
-        .use(bufferedHtml.track)
+        .use(bufferedResponses.track)
         .use((req, res, next) =>
             ctx.libs.compression({
                 get level() {
@@ -303,7 +336,7 @@ export async function createApp() {
         .use(ctx.middleware.rateLimit)
         .use(ctx.middleware.staticAssets)
         .use(ctx.middleware.session)
-        .use(bufferedHtml.compress)
+        .use(bufferedResponses.compress)
         .use(ctx.libs.flash())
         .use(ctx.libs.express.json({ limit: '10mb' }))
         .use(ctx.libs.express.urlencoded({ extended: true, limit: '10mb' }))
