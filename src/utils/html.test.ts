@@ -62,6 +62,14 @@ describe('HtmlUtils', () => {
             );
         });
 
+        it('should highlight the original characters of a literal markup query', () => {
+            expect(htmlUtils.highlightSearchTerm('&lt; <', '<')).toBe('&amp;lt; <mark>&lt;</mark>');
+            expect(htmlUtils.highlightSearchTerm('&quot; "', '"')).toBe(
+                '&amp;quot; <mark>&quot;</mark>',
+            );
+            expect(htmlUtils.highlightSearchTerm('&gt; >', '&')).toBe('<mark>&amp;</mark>gt; &gt;');
+        });
+
         it('should match terms against the original text when escaping creates a match', () => {
             expect(htmlUtils.highlightSearchTerm('& amp <tag> 39', 'amp 39')).toBe(
                 '&amp; <mark>amp</mark> &lt;tag&gt; <mark>39</mark>',
