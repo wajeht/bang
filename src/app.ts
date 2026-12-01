@@ -8,6 +8,8 @@ import { expressJSDocSwaggerHandler } from './utils/swagger.js';
 
 export const activeSockets = new Set<Socket>();
 
+const LARGE_RESPONSE_BYTES = 1024 * 1024;
+
 export async function createApp() {
     const ctx = await createContext();
 
@@ -40,7 +42,16 @@ export async function createApp() {
 
     app.set('trust proxy', 1)
         .use(ctx.middleware.requestLogger)
-        .use(ctx.libs.compression())
+        .use((req, res, next) =>
+            ctx.libs.compression({
+                get level() {
+                    // zlib reads the level when the response length is known.
+                    return Number(res.getHeader('Content-Length')) >= LARGE_RESPONSE_BYTES
+                        ? 4
+                        : undefined;
+                },
+            })(req, res, next),
+        )
         .use(ctx.libs.cors())
         .use(ctx.middleware.helmet)
         .use(ctx.middleware.speculationRules)
