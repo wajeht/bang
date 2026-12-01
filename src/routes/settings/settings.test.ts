@@ -531,6 +531,48 @@ describe('Settings Routes', () => {
             expect(actions[0].name).toBe('Existing Action');
         });
 
+        it.each([false, true])(
+            'should import actions across batches (invalid: %s)',
+            async (invalid) => {
+                const { agent, user } = await authenticateAgent(app);
+
+                const actions = Array.from({ length: 501 }, (_, index) => ({
+                    trigger: `!import${index}`,
+                    name: `Shortcut ${index}`,
+                    url: 'https://example.com',
+                    action_type: 'redirect',
+                }));
+
+                await agent
+                    .post('/settings/data/import')
+                    .send({
+                        config: JSON.stringify({
+                            version: '1.0',
+                            bookmarks: [{ title: 'Saved link', url: 'https://example.com' }],
+                            actions: [
+                                ...actions,
+                                { ...actions[0], name: null },
+                                ...(invalid
+                                    ? [{ trigger: '!invalid', action_type: 'redirect' }]
+                                    : []),
+                            ],
+                        }),
+                    })
+                    .expect(302);
+
+                const imported = await db('bangs').where({ user_id: user.id }).orderBy('id');
+                const bookmarks = await db('bookmarks').where({ user_id: user.id });
+
+                expect(imported).toHaveLength(invalid ? 0 : 501);
+                expect(bookmarks).toHaveLength(invalid ? 0 : 1);
+
+                if (!invalid) {
+                    expect(imported[0]?.name).toBe('Shortcut 0');
+                    expect(imported.at(-1)?.name).toBe('Shortcut 500');
+                }
+            },
+        );
+
         it('should import hidden items when user has global password', async () => {
             const { agent, user } = await authenticateAgent(app);
 
