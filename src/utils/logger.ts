@@ -61,6 +61,20 @@ const colors = {
     SILENT: 'dim',
 } as const;
 
+const logTime = { second: -Infinity, timestamp: '' };
+
+function getLogTimestamp() {
+    const now = Date.now();
+    const second = Math.floor(now / 1000);
+
+    if (second !== logTime.second) {
+        logTime.timestamp = new Date(now).toISOString().slice(0, 19);
+        logTime.second = second;
+    }
+
+    return logTime.timestamp;
+}
+
 export const Log = {
     state,
     priority: { DEBUG: 0, INFO: 1, WARN: 2, ERROR: 3, SILENT: 4 },
@@ -153,7 +167,7 @@ export const Log = {
         }
 
         function build(level: LogLevel, message: string, args: any[]): string {
-            const timestamp = styleText('dim', new Date().toISOString().slice(0, 19));
+            const timestamp = styleText('dim', getLogTimestamp());
             const levelLabel = styleText(colors[level], level.padStart(5));
 
             let msg = message;
@@ -235,7 +249,7 @@ export const Log = {
 
             table(tabularData: any, properties?: readonly string[]) {
                 if (state.globalLevel === 'SILENT') return;
-                const timestamp = styleText('dim', new Date().toISOString().slice(0, 19));
+                const timestamp = styleText('dim', getLogTimestamp());
                 console.log(timestamp + ' ' + styleText('cyan', 'TABLE:'));
                 console.table(tabularData, properties ? [...properties] : undefined);
             },
