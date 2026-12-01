@@ -5,7 +5,8 @@ import { reuseSqliteStatements } from './reuse-sqlite-statements.js';
 import type { Libs } from '../libs.js';
 import type { Config, Logger } from '../type.js';
 
-const REGEX_SCOPED_PREFIX = /^owner:"(\uE000n?[0-9]+)" AND -owner:\("([a-z0-9]{4,64})"\*\)$/i;
+const REGEX_SCOPED_PREFIX =
+    /^owner:"(\uE000n?[0-9]+)" AND -owner:\(("[A-Za-z0-9]{2,64}"\*(?: AND "[A-Za-z0-9]{2,64}"\*){0,3})\)$/;
 
 const SEARCH_FIELDS = {
     bookmarks: [
@@ -262,9 +263,9 @@ export function createDatabase(ctx: { config: Config; logger: Logger; libs: Libs
         const index = `${table}_fts`;
         const prefix = REGEX_SCOPED_PREFIX.exec(match);
         const owner = prefix?.[1];
-        const term = prefix?.[2]?.toLowerCase();
+        const terms = prefix?.[2]?.slice(1, -2).split('"* AND "');
 
-        if (owner && term && hasLargeIndex(table)) {
+        if (owner && terms?.some((term) => term.length >= 4) && hasLargeIndex(table)) {
             const fields = SEARCH_FIELDS[table];
             const lengths: string[] = [];
             const document: string[] = [];
@@ -274,29 +275,51 @@ export function createDatabase(ctx: { config: Config; logger: Logger; libs: Libs
                 document.push(`COALESCE(f.${indexed}, '')`);
             }
 
+            const tokens = `SELECT 1 FROM temp.search_tokens WHERE input = ${document.join(" || ' ' || ")}`;
+            const compound = terms.length > 1;
+
+            const matches = compound
+                ? `NOT EXISTS (
+    SELECT 1 FROM json_each(:prefix) AS word
+    WHERE NOT EXISTS (${tokens} AND token GLOB word.value)
+)`
+                : `EXISTS (${tokens} AND token GLOB :prefix)`;
+
+            const globs: string[] = [];
+            const shorter: string[] = [];
+
+            for (const term of terms) {
+                const lower = term.toLowerCase();
+                globs.push(`${lower}*`);
+                shorter.push(`"${lower.slice(0, 3)}"*`);
+            }
+
+            const glob = compound ? JSON.stringify(globs) : (globs[0] ?? '');
+            const shortlist = `owner:"${owner}" AND -owner:(${shorter.join(' AND ')})`;
+
             // Keep the small collection on the outside of each primary-key join.
             return db.select('rowid').from(
                 db.raw(
                     `
 (WITH owned(id) AS MATERIALIZED (
-    SELECT id FROM :table: WHERE user_id = :userId LIMIT 257
+    SELECT candidate.rowid
+    FROM (SELECT 1 FROM :table: WHERE user_id = :userId LIMIT 1)
+    CROSS JOIN :index: AS candidate
+    WHERE :index: MATCH :shortlist LIMIT 513
 ), scope(row_count, total_bytes) AS MATERIALIZED (
     SELECT count(*), sum(${lengths.join(' + ')})
     FROM owned CROSS JOIN :table: AS doc USING (id)
 )
 SELECT owned.id AS rowid FROM scope CROSS JOIN owned
 CROSS JOIN :index: AS f ON f.rowid = owned.id
-WHERE scope.row_count BETWEEN 1 AND 256 AND scope.total_bytes <= 32768
-    AND f.owner = :owner AND EXISTS (
-    SELECT 1 FROM temp.search_tokens WHERE input = ${document.join(" || ' ' || ")}
-        AND token GLOB :prefix
-)
+WHERE scope.row_count BETWEEN 1 AND 512 AND scope.total_bytes <= 65536
+    AND f.owner = :owner AND ${matches}
 UNION ALL
 SELECT f.rowid FROM scope CROSS JOIN :index: AS f
-WHERE scope.row_count > 0 AND (scope.row_count > 256 OR scope.total_bytes > 32768)
+WHERE scope.row_count > 0 AND (scope.row_count > 512 OR scope.total_bytes > 65536)
     AND :index: MATCH :match)
                 `,
-                    { table, index, userId, owner, prefix: `${term}*`, match },
+                    { table, index, userId, owner, prefix: glob, shortlist, match },
                 ),
             );
         }
