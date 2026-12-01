@@ -6,6 +6,7 @@ declare module 'express-session' {
         user: User | null;
         input: Record<string, import('zod').core.util.JSONType> | null;
         errors: Record<string, string> | null;
+        flash?: Record<string, string[]>;
         /** The number of searches performed during the session. */
         searchCount: number;
         /** The total cumulative delay time (in milliseconds) encountered during the session. */
