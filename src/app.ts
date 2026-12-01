@@ -35,15 +35,66 @@ const BUFFERED_HTML_ENCODINGS = new Map([
 
 type ResponseBody = Uint8Array | string | (() => void) | null;
 
+type WriteCallback = (error: Error | null | undefined) => void;
+
 interface CachedHtml {
     body: Buffer;
     compressed?: Buffer;
 }
 
-function createBufferedHtmlCompression() {
+function createBufferedHtmlCompression(response: Response) {
     let pending = 0;
 
     const cachedHtml = new Map<string, CachedHtml>();
+
+    const capturedChunks = new WeakMap<Response, Buffer[]>();
+
+    const capturing = new Set<string>();
+
+    function remember(key: string, entry: CachedHtml) {
+        if (!cachedHtml.has(key) && cachedHtml.size >= BUFFERED_HTML_CACHE_LIMIT) {
+            const oldest = cachedHtml.keys().next().value;
+
+            if (oldest !== undefined) cachedHtml.delete(oldest);
+        }
+
+        cachedHtml.set(key, entry);
+    }
+
+    function capture(res: Response, key: string, encoding: string, body: Buffer) {
+        const chunks: Buffer[] = [];
+
+        capturing.add(key);
+        capturedChunks.set(res, chunks);
+
+        res.once('finish', () => {
+            if (chunks.length && res.get('Content-Encoding') === encoding) {
+                remember(key, { body, compressed: Buffer.concat(chunks) });
+            }
+        });
+        res.once('close', () => {
+            capturedChunks.delete(res);
+            capturing.delete(key);
+        });
+    }
+
+    // compression streams its encoded output through the original write method.
+    const write = response.write;
+
+    response.write = function writeCompressedHtml(
+        ...args: [
+            chunk: Uint8Array | string,
+            encoding?: BufferEncoding | WriteCallback,
+            callback?: WriteCallback,
+        ]
+    ) {
+        const chunks = capturedChunks.get(this);
+
+        if (chunks && Buffer.isBuffer(args[0])) chunks.push(args[0]);
+
+        // oxlint-disable-next-line anti-slop/no-reflect-apply -- Forward Node's overloaded write() unchanged.
+        return Reflect.apply(write, this, args);
+    };
 
     function track(_req: Request, res: Response, next: NextFunction) {
         pending++;
@@ -108,13 +159,7 @@ function createBufferedHtmlCompression() {
                               });
 
                     if (key) {
-                        if (!cached && cachedHtml.size >= BUFFERED_HTML_CACHE_LIMIT) {
-                            const oldest = cachedHtml.keys().next().value;
-
-                            if (oldest !== undefined) cachedHtml.delete(oldest);
-                        }
-
-                        cachedHtml.set(key, {
+                        remember(key, {
                             body: match?.body ?? Buffer.from(body),
                             compressed: encoding === 'br' || level === 6 ? compressed : undefined,
                         });
@@ -125,6 +170,13 @@ function createBufferedHtmlCompression() {
                     res.setHeader('Content-Encoding', encoding);
                     res.removeHeader('Content-Length');
                     body = compressed;
+                } else if (
+                    key &&
+                    !res.destroyed &&
+                    !capturing.has(key) &&
+                    capturing.size < BUFFERED_HTML_CACHE_LIMIT
+                ) {
+                    capture(res, key, encoding, match?.body ?? Buffer.from(body));
                 }
             }
 
@@ -144,7 +196,7 @@ export async function createApp() {
     const ctx = await createContext();
 
     const app = ctx.libs.express();
-    const bufferedHtml = createBufferedHtmlCompression();
+    const bufferedHtml = createBufferedHtmlCompression(app.response);
 
     if (ctx.config.app.env === 'production') {
         app.enable('view cache');
