@@ -3,7 +3,7 @@ import type { Tab, Tabs, TabsQueryParams, AppContext } from '../../type.js';
 
 const TAB_SEARCH_RANGE_LIMIT = 128;
 
-const TAB_ITEM_SEARCH_RANGE_WIDTH = 4096;
+const TAB_ITEM_SEARCH_RANGE_WIDTH = 16384;
 
 export function createTabsRepository(ctx: AppContext): Tabs {
     const REGEX_WHITESPACE = /\s+/;
@@ -138,7 +138,6 @@ export function createTabsRepository(ctx: AppContext): Tabs {
             if (includeItems && result.data.length > 0) {
                 // Collect all tab IDs for batch query
                 const tabIds: number[] = [];
-                let itemCount = 0;
 
                 for (let i = 0; i < result.data.length; i++) {
                     const tab = result.data[i];
@@ -146,7 +145,6 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                     if (tab?.id == null) continue;
 
                     tabIds.push(tab.id);
-                    itemCount += tab.items_count ?? 0;
                 }
 
                 let itemsQuery = ctx.db
@@ -165,19 +163,16 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                     if (ftsQuery) {
                         itemsQuery.whereRaw('tab_items_fts MATCH ?', [ftsQuery]);
 
-                        if (
-                            tabIds.length <= TAB_SEARCH_RANGE_LIMIT &&
-                            itemCount <= TAB_SEARCH_RANGE_LIMIT
-                        ) {
+                        if (tabIds.length <= TAB_SEARCH_RANGE_LIMIT) {
+                            // Each group can look up its first and last link through the tab ID index.
                             const bounds = ctx
-                                .db('tab_items')
-                                .whereIn('tab_id', tabIds)
-                                .min({ first_id: 'id' })
-                                .max({ last_id: 'id' })
+                                .db('tabs')
+                                .whereIn('id', tabIds)
                                 .select(
-                                    ctx.db.raw('MAX(id) - MIN(id) <= ? AS narrow', [
-                                        TAB_ITEM_SEARCH_RANGE_WIDTH,
-                                    ]),
+                                    ctx.db.raw(`
+                                    MIN((SELECT MIN(id) FROM tab_items WHERE tab_id = tabs.id)) AS first_id,
+                                    MAX((SELECT MAX(id) FROM tab_items WHERE tab_id = tabs.id)) AS last_id
+                                `),
                                 );
 
                             const matches = itemsQuery
@@ -193,11 +188,15 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                                 .unionAll([
                                     matches
                                         .clone()
-                                        .where('narrow', 1)
+                                        .whereRaw('last_id - first_id <= ?', [
+                                            TAB_ITEM_SEARCH_RANGE_WIDTH,
+                                        ])
                                         .whereRaw(
                                             'tab_items_fts.rowid BETWEEN first_id AND last_id',
                                         ),
-                                    matches.where('narrow', 0),
+                                    matches.whereRaw('last_id - first_id > ?', [
+                                        TAB_ITEM_SEARCH_RANGE_WIDTH,
+                                    ]),
                                 ]);
                         } else {
                             itemsQuery.join('tab_items_fts', 'tab_items_fts.rowid', 'tab_items.id');

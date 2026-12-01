@@ -1,5 +1,6 @@
 import { authenticateAgent, authenticateApiAgent } from '../../tests/api-test-utils.js';
 import { db, app } from '../../tests/test-setup.js';
+import { down, up } from '../../db/migrations/20261201134500_rebuild_tab_search_as_contentless.js';
 import { describe, it, expect, vi } from 'vite-plus/test';
 
 describe('Tabs Routes', () => {
@@ -253,6 +254,41 @@ describe('Tabs Routes', () => {
     });
 
     describe('Search Highlighting', () => {
+        it('should preserve tab data and search matches through an index upgrade and rollback', async () => {
+            const { user } = await authenticateApiAgent(app);
+
+            const [tab] = await db('tabs')
+                .insert({
+                    user_id: user.id,
+                    title: 'Saved collection',
+                    trigger: '!savedcollection',
+                })
+                .returning('*');
+
+            const [item] = await db('tab_items')
+                .insert({ tab_id: tab.id, title: 'Reference link', url: 'https://example.com' })
+                .returning('*');
+
+            await db.transaction(async (trx) => {
+                await down(trx);
+                const original = await trx('tabs_fts').where('rowid', tab.id).first();
+
+                await up(trx);
+
+                const matches = await trx('tabs_fts')
+                    .whereRaw('tabs_fts MATCH ?', ['items:"reference link"'])
+                    .pluck('rowid');
+
+                expect(matches).toEqual([tab.id]);
+                expect(await trx('tabs').where('id', tab.id).first()).toEqual(tab);
+                expect(await trx('tab_items').where('id', item.id).first()).toEqual(item);
+
+                await down(trx);
+                expect(await trx('tabs_fts').where('rowid', tab.id).first()).toEqual(original);
+                await up(trx);
+            });
+        });
+
         it('should skip index writes when the searchable tab and link fields stay the same', async () => {
             const { user } = await authenticateApiAgent(app);
 
