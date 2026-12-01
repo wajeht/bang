@@ -111,7 +111,7 @@ describe('Notes Routes', () => {
         it('should preserve accented prefix matches as a collection grows', async () => {
             const { agent, user } = await authenticateApiAgent(app);
             const other = await createTestUser('other@example.com');
-            const mainNote = { title: 'Own note', content: 'Re\u0301ference' };
+            const mainNote = { title: 'Own release note', content: 'Re\u0301ference' };
 
             const [{ id }] = await db('notes')
                 .insert({ ...mainNote, user_id: user.id, id: 8_192 })
@@ -120,6 +120,7 @@ describe('Notes Routes', () => {
             await db('notes').insert([
                 { ...mainNote, user_id: other.id },
                 { ...mainNote, user_id: user.id, hidden: true },
+                { title: 'Release only', content: 'One keyword', user_id: user.id },
             ]);
 
             await agent.get('/api/notes?search=ReFe').expect(200);
@@ -127,15 +128,18 @@ describe('Notes Routes', () => {
             const small = await agent.get('/api/notes?search=ReFe').expect(200);
             expect(small.body.data).toMatchObject([{ id }]);
 
+            const compound = await agent.get('/api/notes?search=ReFe+ReLe').expect(200);
+            expect(compound.body.data).toMatchObject([{ id }]);
+
             const [{ id: longId }] = await db('notes')
                 .insert({
                     user_id: user.id,
-                    title: 'Long note',
-                    content: `${'padding '.repeat(4_200)}Référence`,
+                    title: 'Long release note',
+                    content: `${'padding '.repeat(8_300)}Référence`,
                 })
                 .returning('id');
 
-            const large = await agent.get('/api/notes?search=ReFe').expect(200);
+            const large = await agent.get('/api/notes?search=ReFe+ReLe').expect(200);
             expect(large.body.data).toHaveLength(2);
             expect(large.body.data).toEqual(
                 expect.arrayContaining([
