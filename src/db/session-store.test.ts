@@ -55,6 +55,37 @@ describe('SQLite session expiry', () => {
         expect(missing).toBeNull();
     });
 
+    it('skips a batch of touches within the stored expiry second', async () => {
+        const store = createSqliteSessionStore(db);
+        await store.ready;
+
+        const current = new Date((Math.floor(Date.now() / 1000) + 60) * 1000);
+        const sameSecond = new Date(current.getTime() + 900);
+        const nextSecond = new Date(current.getTime() + 1000);
+        const ids = ['same-second-a', 'same-second-b'];
+        const rows = [];
+
+        for (const sid of ids) rows.push({ sid, sess: '{}', expired: current.toISOString() });
+
+        await db('sessions').insert(rows);
+
+        for (const [requested, saved] of [
+            [sameSecond, current],
+            [nextSecond, nextSecond],
+        ]) {
+            const touches = [];
+
+            for (const sid of ids) touches.push(store.touch(sid, createSession(requested)));
+
+            await Promise.all(touches);
+
+            expect(await db('sessions').whereIn('sid', ids).pluck('expired')).toEqual([
+                saved.toISOString(),
+                saved.toISOString(),
+            ]);
+        }
+    });
+
     it('keeps the expiry order when concurrent touches target the same session', async () => {
         const store = createSqliteSessionStore(db);
         await store.ready;
