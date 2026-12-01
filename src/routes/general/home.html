@@ -174,6 +174,19 @@
       }
     }
 
+    const SEARCH_CONTENT_PREFIX_LENGTH = 4096;
+    const REGEX_ASCII_TEXT = /^[\x00-\x7F]+$/;
+
+    function includesSearchContent(text, lowerQuery) {
+      if (text.length > SEARCH_CONTENT_PREFIX_LENGTH) {
+        const prefix = text.slice(0, SEARCH_CONTENT_PREFIX_LENGTH);
+        // Lowercasing an ASCII prefix gives the same characters as lowercasing the full text.
+        if (REGEX_ASCII_TEXT.test(prefix) && prefix.toLowerCase().includes(lowerQuery)) return true;
+      }
+
+      return text.toLowerCase().includes(lowerQuery);
+    }
+
     function renderMatches(value, data, dropdown, input, selectedIndex) {
       const lowerValue = value.toLowerCase();
       let html = '';
@@ -204,7 +217,7 @@
         const noteMatches = data.notes
             .filter(note =>
                 note.title.toLowerCase().includes(lowerValue) ||
-                (note.content && note.content.toLowerCase().includes(lowerValue))
+                (note.content && includesSearchContent(note.content, lowerValue))
             )
             .map(note => ({...note, type: 'note', text: note.title})); // 'text' for sorting remains title for consistency
 
@@ -220,7 +233,7 @@
         const reminderMatches = data.reminders
             .filter(reminder =>
                 reminder.title.toLowerCase().includes(lowerValue) ||
-                (reminder.content && reminder.content.toLowerCase().includes(lowerValue))
+                (reminder.content && includesSearchContent(reminder.content, lowerValue))
             )
             .map(reminder => ({...reminder, type: 'reminder', text: reminder.title}));
 
