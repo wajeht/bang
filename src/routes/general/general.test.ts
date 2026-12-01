@@ -17,6 +17,33 @@ describe('General Routes', () => {
             const response = await agent.get('/').expect(200);
             expect(response.text).toContain('Bang');
         });
+
+        it('should send plain searches to the default provider without loading triggers', async () => {
+            const { agent, user } = await authenticateAgent(app);
+            ctx.utils.search.invalidateTriggerCache(user.id);
+
+            const queries: string[] = [];
+
+            function recordQuery(query: { sql: string }) {
+                queries.push(query.sql);
+            }
+
+            db.on('query', recordQuery);
+
+            try {
+                await agent
+                    .get('/?q=release+checklist')
+                    .expect(302)
+                    .expect('Location', 'https://duckduckgo.com/?q=release%20checklist');
+                expect(
+                    queries.filter(
+                        (sql) => sql.includes('from `bangs`') || sql.includes('from `tabs`'),
+                    ),
+                ).toEqual([]);
+            } finally {
+                db.off('query', recordQuery);
+            }
+        });
     });
 
     describe('GET /healthz', () => {

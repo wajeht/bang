@@ -5,6 +5,7 @@ import type { Bang, Search, ReminderTimingResult, AppContext, User } from '../ty
 
 export function createSearch(context: AppContext) {
     const TRIGGER_CACHE_MAX = 1000;
+    const querySchema = context.libs.z.string().catch('');
 
     interface TriggerCacheEntry {
         bangs: Record<string, true>;
@@ -156,7 +157,7 @@ export function createSearch(context: AppContext) {
                 return req.body?.q?.toString().trim() || '';
             }
 
-            return context.libs.z.string().catch('').parse(req.query.q).trim();
+            return querySchema.parse(req.query.q).trim();
         },
 
         getSearchUser(req: Request): User | undefined {
@@ -900,11 +901,11 @@ export function createSearch(context: AppContext) {
             };
         },
 
-        async search({ res, req }: Parameters<Search>[0]): ReturnType<Search> {
+        async search({ res, req, query: parsedQuery }: Parameters<Search>[0]): ReturnType<Search> {
             const log = req.logger.tag('fn', 'search');
             const timer = log.time('search');
             const user = this.getSearchUser(req);
-            const query = this.getSearchQuery(req);
+            const query = parsedQuery ?? this.getSearchQuery(req);
 
             const { commandType, trigger, triggerWithoutPrefix, url, searchTerm, rawRemainder } =
                 this.parseSearchQuery(query);
@@ -1760,10 +1761,10 @@ export function createSearch(context: AppContext) {
                 }
             }
 
-            const { bangTriggers, tabTriggers } = await this.loadCachedTriggers(user.id);
+            const triggers = trigger ? await this.loadCachedTriggers(user.id) : undefined;
 
             // Process user-defined bang commands
-            if (commandType === 'bang' && trigger && bangTriggers[trigger]) {
+            if (commandType === 'bang' && trigger && triggers?.bangTriggers[trigger]) {
                 let customBang;
 
                 try {
@@ -1905,7 +1906,7 @@ export function createSearch(context: AppContext) {
                 }
             }
 
-            if (trigger && tabTriggers[trigger]) {
+            if (trigger && triggers?.tabTriggers[trigger]) {
                 let tab;
 
                 try {
