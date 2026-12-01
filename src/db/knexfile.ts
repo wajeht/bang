@@ -49,9 +49,6 @@ let knexConfig: Knex.Config = {
 
                 // Store temporary objects in memory
                 conn.pragma('temp_store = MEMORY');
-                conn.exec(
-                    "CREATE VIRTUAL TABLE temp.search_tokens USING fts3tokenize(unicode61, 'remove_diacritics=2')",
-                );
 
                 // Busy timeout: 2 minutes (critical for multi-container SQLite)
                 conn.pragma('busy_timeout = 120000');

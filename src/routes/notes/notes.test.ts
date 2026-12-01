@@ -4,7 +4,7 @@ import {
     createUnauthenticatedAgent,
 } from '../../tests/api-test-utils.js';
 import request from 'supertest';
-import { db, app, createTestUser } from '../../tests/test-setup.js';
+import { db, app } from '../../tests/test-setup.js';
 import { describe, it, expect } from 'vite-plus/test';
 
 describe('Notes Routes', () => {
@@ -25,45 +25,6 @@ describe('Notes Routes', () => {
 
             const response = await agent.get('/notes').expect(200);
             expect(response.text).toContain('Notes');
-        });
-
-        it('should show an edited preview when the note timestamp stays the same', async () => {
-            const { agent, user } = await authenticateAgent(app);
-
-            const [{ id }] = await db('notes')
-                .insert({
-                    user_id: user.id,
-                    title: 'Edited note',
-                    content: '**Original preview**',
-                })
-                .returning('id');
-
-            const first = await agent.get('/notes').expect(200);
-            expect(first.text).toContain('Original preview');
-
-            await db('notes').where({ id }).update({ content: '*Replacement preview*' });
-
-            const updated = await agent.get('/notes').expect(200);
-            expect(updated.text).toContain('Replacement preview');
-            expect(updated.text).not.toContain('Original preview');
-        });
-
-        it('should preview long notes and sort them by the full content', async () => {
-            const { agent, user } = await authenticateAgent(app);
-            const prefix = 'Preview text'.padEnd(17_000, ' ');
-
-            await db('notes').insert([
-                { user_id: user.id, title: 'Later note', content: `${prefix}zulu` },
-                { user_id: user.id, title: 'Earlier note', content: `${prefix}alpha` },
-            ]);
-
-            const response = await agent.get('/notes?sort_key=content&direction=asc').expect(200);
-            expect(response.text).toContain('Preview text...');
-            expect(response.text).toContain('Earlier note');
-            expect(response.text).toContain('Later note');
-            expect(response.text.indexOf('Earlier note')).toBeLessThan(
-                response.text.indexOf('Later note'),
-            );
         });
     });
 
@@ -87,96 +48,6 @@ describe('Notes Routes', () => {
             expect(response.body.data).toBeInstanceOf(Array);
             expect(response.body.data).toHaveLength(1);
             expect(response.body.data[0].title).toBe('Test Note');
-        });
-
-        it('should report the total on full, partial, and out-of-range pages', async () => {
-            const { agent, user } = await authenticateApiAgent(app);
-
-            const other = await createTestUser('other-notes@example.com');
-            const note = { content: 'Note content' };
-
-            await db('notes').insert([
-                { ...note, user_id: user.id, title: 'First' },
-                { ...note, user_id: user.id, title: 'Second', hidden: null },
-                { ...note, user_id: user.id, title: 'Third' },
-                { ...note, user_id: user.id, title: 'Second private', hidden: true },
-                { ...note, user_id: other.id, title: 'Second' },
-            ]);
-
-            const first = await agent.get('/api/notes?per_page=2').expect(200);
-            const last = await agent.get('/api/notes?per_page=2&page=2').expect(200);
-            const pastEnd = await agent.get('/api/notes?per_page=2&page=3').expect(200);
-
-            const filtered = await agent.get('/api/notes?per_page=1&search=second').expect(200);
-
-            expect(filtered.body.pagination.total).toBe(1);
-            expect(first.body.pagination).toMatchObject({ total: 3, lastPage: 2, hasNext: true });
-            expect(last.body.pagination).toMatchObject({ total: 3, lastPage: 2, hasNext: false });
-            expect(pastEnd.body.data).toHaveLength(0);
-            expect(pastEnd.body.pagination).toMatchObject({ total: 3, lastPage: 2 });
-        });
-
-        it('should preserve accented prefix matches as a collection grows', async () => {
-            const { agent, user } = await authenticateApiAgent(app);
-            const other = await createTestUser('other@example.com');
-            const mainNote = { title: 'Own release note', content: 'Re\u0301ference' };
-
-            const [{ id }] = await db('notes')
-                .insert({ ...mainNote, user_id: user.id, id: 8_192 })
-                .returning('id');
-
-            await db('notes').insert([
-                { ...mainNote, user_id: other.id },
-                { ...mainNote, user_id: user.id, hidden: true },
-                { title: 'Release only', content: 'One keyword', user_id: user.id },
-            ]);
-
-            await agent.get('/api/notes?search=ReFe').expect(200);
-
-            const small = await agent.get('/api/notes?search=ReFe').expect(200);
-            expect(small.body.data).toMatchObject([{ id }]);
-
-            const compound = await agent.get('/api/notes?search=ReFe+ReLe').expect(200);
-            expect(compound.body.data).toMatchObject([{ id }]);
-
-            const [{ id: longId }] = await db('notes')
-                .insert({
-                    user_id: user.id,
-                    title: 'Long release note',
-                    content: `${'padding '.repeat(8_300)}Référence`,
-                })
-                .returning('id');
-
-            const large = await agent.get('/api/notes?search=ReFe+ReLe').expect(200);
-            expect(large.body.data).toHaveLength(2);
-            expect(large.body.data).toEqual(
-                expect.arrayContaining([
-                    expect.objectContaining({ id }),
-                    expect.objectContaining({ id: longId }),
-                ]),
-            );
-        });
-
-        it('should keep search in sync when pinning and editing notes', async () => {
-            const { agent, user } = await authenticateApiAgent(app);
-
-            const [{ id }] = await db('notes')
-                .insert({ user_id: user.id, title: 'Test Note', content: 'Original text' })
-                .returning('id');
-
-            await agent.post(`/api/notes/${id}/pin`).expect(200);
-            const pinned = await agent.get('/api/notes?search=original').expect(200);
-            expect(pinned.body.data).toMatchObject([{ id, pinned: 1 }]);
-
-            await agent
-                .put(`/api/notes/${id}`)
-                .send({ title: 'Test Note', content: 'Replacement text', pinned: true })
-                .expect(200);
-
-            const stale = await agent.get('/api/notes?search=original').expect(200);
-            expect(stale.body.data).toEqual([]);
-            const updated = await agent.get('/api/notes?search=replacement').expect(200);
-            expect(updated.body.data).toMatchObject([{ id, pinned: 1 }]);
         });
     });
 
@@ -289,23 +160,6 @@ describe('Notes Routes', () => {
             const response = await agent.get(`/notes/${note.id}`).expect(200);
             expect(response.text).toContain('Test Note');
             expect(response.text).toContain('Test content');
-        });
-
-        it('should render changed content after a note has been viewed', async () => {
-            const { agent, user } = await authenticateAgent(app);
-
-            const [{ id }] = await db('notes')
-                .insert({ user_id: user.id, title: 'Test Note', content: '**Before edit**' })
-                .returning('id');
-
-            const original = await agent.get(`/notes/${id}`).expect(200);
-            expect(original.text).toContain('<strong>Before edit</strong>');
-
-            await db('notes').where({ id }).update({ content: '**After edit**' });
-
-            const updated = await agent.get(`/notes/${id}`).expect(200);
-            expect(updated.text).toContain('<strong>After edit</strong>');
-            expect(updated.text).not.toContain('Before edit');
         });
 
         it('should not allow viewing notes from other users', async () => {

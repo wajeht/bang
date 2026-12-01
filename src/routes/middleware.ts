@@ -1,7 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
-import { isDeepStrictEqual } from 'node:util';
 import type { LayoutOptions, User, AppContext } from '../type.js';
-import { createSqliteSessionStore } from '../db/session-store.js';
+import { ConnectSessionKnexStore } from 'connect-session-knex';
 
 export function createRequestLoggerMiddleware(ctx: AppContext) {
     return (req: Request, res: Response, next: NextFunction) => {
@@ -12,12 +11,11 @@ export function createRequestLoggerMiddleware(ctx: AppContext) {
 
         res.on('finish', () => {
             const duration = Date.now() - start;
-            const query = req.query;
-            const hasQuery = query && Object.keys(query).length > 0;
+            const hasQuery = req.query && Object.keys(req.query).length > 0;
 
             req.logger.info('request', {
                 path: req.path,
-                query: hasQuery ? JSON.stringify(query) : undefined,
+                query: hasQuery ? JSON.stringify(req.query) : undefined,
                 status: res.statusCode,
                 duration: `${duration}ms`,
                 userId: req.user?.id || 'anon',
@@ -218,7 +216,12 @@ export function createSessionMiddleware(ctx: AppContext) {
         secret: ctx.config.session.secret,
         resave: false,
         saveUninitialized: false,
-        store: createSqliteSessionStore(ctx.db),
+        store: new ConnectSessionKnexStore({
+            knex: ctx.db,
+            tableName: 'sessions',
+            createTable: true, // create sessions table if does not exist already
+            cleanupInterval: 3600000, // 1 hour - less frequent to reduce lock contention
+        }),
         proxy: ctx.config.app.env === 'production',
         cookie: {
             path: '/',
@@ -306,7 +309,7 @@ export function createSetupAppLocals(ctx: AppContext) {
 }
 
 export function createCsrfMiddleware(ctx: AppContext) {
-    const { csrfSynchronisedProtection, generateToken, getTokenFromState } = ctx.libs.csrfSync({
+    const { csrfSynchronisedProtection, generateToken } = ctx.libs.csrfSync({
         getTokenFromRequest: (req: Request) => {
             if (req.body && req.body.csrfToken) {
                 return req.body.csrfToken;
@@ -344,15 +347,12 @@ export function createCsrfMiddleware(ctx: AppContext) {
         },
         (req: Request, res: Response, next: NextFunction) => {
             try {
-                const previousToken = getTokenFromState(req);
                 res.locals.csrfToken = generateToken(req);
 
-                // API responses can save a new token with the rest of the session.
-                if (
-                    req.session &&
-                    previousToken !== res.locals.csrfToken &&
-                    !req.path.startsWith('/api/')
-                ) {
+                // Ensure session is saved after CSRF token generation
+                // This is needed because saveUninitialized: false means
+                // the session won't auto-save for new visitors
+                if (req.session) {
                     req.session.save((err) => {
                         if (err) {
                             ctx.logger
@@ -450,13 +450,13 @@ export function createAuthenticationMiddleware(ctx: AppContext) {
             }
 
             if (apiKey) {
-                const verified = await ctx.utils.auth.verifyApiKey(apiKey);
+                const apiKeyPayload = await ctx.utils.auth.verifyApiKey(apiKey);
 
-                if (!verified) {
+                if (!apiKeyPayload) {
                     throw new ctx.errors.UnauthorizedError('Invalid API key or Bearer token', req);
                 }
 
-                user = verified.user;
+                user = await ctx.models.users.read(apiKeyPayload.userId);
                 needsRefresh = true;
             }
 
@@ -492,14 +492,8 @@ export function createAuthenticationMiddleware(ctx: AppContext) {
 
             req.user = parsedUser;
 
-            // API keys still verify against the database. Identical, recent sessions only need expiry touches.
-            if (
-                req.session &&
-                needsRefresh &&
-                (!apiKey ||
-                    Date.now() - (req.session.userCachedAt ?? 0) > USER_CACHE_TTL ||
-                    !isDeepStrictEqual(req.session.user, parsedUser))
-            ) {
+            // Only update session if we refreshed from DB
+            if (req.session && needsRefresh) {
                 req.session.user = parsedUser;
                 req.session.userCachedAt = Date.now();
                 req.session.save();

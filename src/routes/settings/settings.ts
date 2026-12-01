@@ -1,36 +1,5 @@
 import type { Request, Response } from 'express';
-import type { Knex } from 'knex';
-import type { Action, ApiKeyPayload, AppContext } from '../../type.js';
-
-type ImportedAction = Pick<Action, 'trigger' | 'name' | 'url' | 'action_type' | 'hidden'>;
-
-// Bound each statement so restoring a backup stays within SQLite limits.
-const IMPORT_BATCH_SIZE = 500;
-
-async function insertImportRows(
-    trx: Knex.Transaction,
-    table: string,
-    rows: Array<Record<string, Knex.Value | Knex.Raw | undefined>>,
-) {
-    const [first] = rows;
-
-    if (!first) return;
-
-    const columns = Object.keys(first);
-    const rowParameters = `(${columns.map(() => '?').join(', ')})`;
-
-    for (let start = 0; start < rows.length; start += IMPORT_BATCH_SIZE) {
-        const batch = rows.slice(start, start + IMPORT_BATCH_SIZE);
-        const values = Array.from({ length: batch.length }, () => rowParameters).join(', ');
-        const bindings: Knex.RawBinding[] = [table, columns];
-
-        for (const row of batch) {
-            for (const column of columns) bindings.push(row[column] ?? null);
-        }
-
-        await trx.raw(`INSERT INTO ?? (??) VALUES ${values}`, bindings);
-    }
-}
+import type { ApiKeyPayload, AppContext } from '../../type.js';
 
 export function createSettingsRouter(ctx: AppContext) {
     const VALID_TIMEZONES = new Set([
@@ -52,8 +21,6 @@ export function createSettingsRouter(ctx: AppContext) {
     const VALID_NOTE_VIEW_TYPES = new Set(['card', 'table']);
     const VALID_ACTION_TYPES = new Set(['search', 'redirect']);
     const REGEX_TIME_FORMAT = /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/;
-    const REGEX_TRIGGER_SURROGATE = /[\uD800-\uDFFF]/u;
-    const actionTriggerSchema = ctx.libs.z.string();
 
     const router = ctx.libs.express.Router();
 
@@ -890,74 +857,35 @@ export function createSettingsRouter(ctx: AppContext) {
                             }),
                         );
 
-                        await insertImportRows(trx, 'bookmarks', bookmarks);
+                        await trx('bookmarks').insert(bookmarks);
                     }
 
                     // Import actions
                     if (importData.actions?.length > 0) {
-                        const actions: ImportedAction[] = [];
-                        const requestedTriggers: string[] = [];
-
                         for (const action of importData.actions) {
-                            if (!VALID_ACTION_TYPES.has(action.action_type)) continue;
+                            if (VALID_ACTION_TYPES.has(action.action_type)) {
+                                // Check if action already exists for this user
+                                const existingAction = await trx('bangs')
+                                    .where({
+                                        user_id: userId,
+                                        trigger: action.trigger,
+                                    })
+                                    .first();
 
-                            actions.push(action);
-                            requestedTriggers.push(action.trigger);
-                        }
-
-                        // Keep SQLite's existing coercion for legacy trigger values.
-                        const canBatch =
-                            actions.length > 0 &&
-                            requestedTriggers.every(
-                                (trigger) =>
-                                    actionTriggerSchema.safeParse(trigger).success &&
-                                    !trigger.includes('\0') &&
-                                    !REGEX_TRIGGER_SURROGATE.test(trigger),
-                            );
-
-                        const triggers = canBatch
-                            ? new Set(
-                                  await trx('bangs')
-                                      .where({ user_id: userId })
-                                      .whereRaw('trigger IN (SELECT value FROM json_each(?))', [
-                                          JSON.stringify(requestedTriggers),
-                                      ])
-                                      .pluck('trigger'),
-                              )
-                            : null;
-
-                        const pending = [];
-
-                        for (const action of actions) {
-                            const { trigger } = action;
-
-                            const exists = triggers
-                                ? triggers.has(trigger)
-                                : await trx('bangs')
-                                      .where({ user_id: userId, trigger })
-                                      .first('id');
-
-                            if (exists) continue;
-
-                            const row = {
-                                user_id: userId,
-                                trigger,
-                                name: action.name,
-                                url: action.url,
-                                action_type: action.action_type,
-                                hidden: action.hidden || false,
-                                created_at: ctx.db.fn.now(),
-                            };
-
-                            if (triggers) {
-                                triggers.add(trigger);
-                                pending.push(row);
-                            } else {
-                                await trx('bangs').insert(row);
+                                // Only insert if it doesn't already exist
+                                if (!existingAction) {
+                                    await trx('bangs').insert({
+                                        user_id: userId,
+                                        trigger: action.trigger,
+                                        name: action.name,
+                                        url: action.url,
+                                        action_type: action.action_type,
+                                        hidden: action.hidden || false,
+                                        created_at: ctx.db.fn.now(),
+                                    });
+                                }
                             }
                         }
-
-                        await insertImportRows(trx, 'bangs', pending);
                     }
 
                     // Import notes
@@ -978,13 +906,11 @@ export function createSettingsRouter(ctx: AppContext) {
                             }),
                         );
 
-                        await insertImportRows(trx, 'notes', notes);
+                        await trx('notes').insert(notes);
                     }
 
                     // Import tabs and tab items
                     if (importData.tabs?.length > 0) {
-                        const deferredTabIds = new Set<number>();
-
                         for (const tabData of importData.tabs) {
                             // Check if tab already exists for this user
                             const existingTab = await trx('tabs')
@@ -1023,22 +949,8 @@ export function createSettingsRouter(ctx: AppContext) {
                                     }),
                                 );
 
-                                if (tabItems.length > 1 && !deferredTabIds.has(tabId)) {
-                                    await trx('tab_item_imports').insert({ tab_id: tabId });
-                                    deferredTabIds.add(tabId);
-                                }
-
-                                await insertImportRows(trx, 'tab_items', tabItems);
+                                await trx('tab_items').insert(tabItems);
                             }
-                        }
-
-                        // Rebuild each parent index after its last imported link.
-                        const tabIds = Array.from(deferredTabIds);
-
-                        for (let i = 0; i < tabIds.length; i += IMPORT_BATCH_SIZE) {
-                            await trx('tab_item_imports')
-                                .whereIn('tab_id', tabIds.slice(i, i + IMPORT_BATCH_SIZE))
-                                .delete();
                         }
                     }
 
@@ -1062,7 +974,7 @@ export function createSettingsRouter(ctx: AppContext) {
                             }),
                         );
 
-                        await insertImportRows(trx, 'reminders', reminders);
+                        await trx('reminders').insert(reminders);
                     }
 
                     // Import user preferences

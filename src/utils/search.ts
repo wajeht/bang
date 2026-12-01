@@ -3,64 +3,16 @@ import { validateActionShortcut } from './action-shortcut.js';
 import type { Request, Response } from 'express';
 import type { Bang, Search, ReminderTimingResult, AppContext, User } from '../type.js';
 
-interface TriggerRow {
-    trigger: string;
-    is_bang: number;
-}
-
-interface TriggerLists {
-    bangTriggers: Record<string, true>;
-    tabTriggers: Record<string, true>;
-}
-
-interface TriggerCacheEntry {
-    lists: Promise<TriggerLists | null>;
-    matches: Map<string, Promise<TriggerLists>>;
-    cachedAt: number;
-}
-
 export function createSearch(context: AppContext) {
-    const querySchema = context.libs.z.string().catch('');
+    const TRIGGER_CACHE_MAX = 1000;
+
+    interface TriggerCacheEntry {
+        bangs: Record<string, true>;
+        tabs: Record<string, true>;
+        cachedAt: number;
+    }
 
     const triggerCache = new Map<number, TriggerCacheEntry>();
-
-    const triggerCacheLimits = { users: 1000, triggers: 128, keyLength: 256 };
-
-    function selectTriggerRows(userId: number, trigger?: string, limit = -1) {
-        const filter = trigger === undefined ? '' : 'AND trigger = ?';
-        const bindings = trigger === undefined ? [userId] : [userId, trigger];
-
-        return context.db.raw<TriggerRow[]>(
-            `SELECT trigger, 1 AS is_bang FROM bangs WHERE user_id = ? ${filter}
-             UNION ALL
-             SELECT trigger, 0 AS is_bang FROM tabs WHERE user_id = ? ${filter}
-             LIMIT ?`,
-            [...bindings, ...bindings, limit],
-        );
-    }
-
-    function collectTriggers(rows: TriggerRow[]): TriggerLists {
-        const bangTriggers: Record<string, true> = Object.create(null);
-        const tabTriggers: Record<string, true> = Object.create(null);
-
-        for (const { trigger, is_bang } of rows) {
-            const triggers = is_bang ? bangTriggers : tabTriggers;
-            triggers[trigger] = true;
-        }
-
-        return { bangTriggers, tabTriggers };
-    }
-
-    async function preloadTriggers(userId: number, limited: boolean) {
-        const limit = limited ? triggerCacheLimits.triggers + 1 : undefined;
-        const rows = await selectTriggerRows(userId, undefined, limit);
-
-        return limited && rows.length > triggerCacheLimits.triggers ? null : collectTriggers(rows);
-    }
-
-    async function findTriggers(userId: number, trigger: string) {
-        return collectTriggers(await selectTriggerRows(userId, trigger));
-    }
 
     const searchConfig = {
         /**
@@ -204,68 +156,57 @@ export function createSearch(context: AppContext) {
                 return req.body?.q?.toString().trim() || '';
             }
 
-            return querySchema.parse(req.query.q).trim();
+            return context.libs.z.string().catch('').parse(req.query.q).trim();
         },
 
         getSearchUser(req: Request): User | undefined {
             return req.user ?? req.session?.user ?? undefined;
         },
 
-        async loadCachedTriggers(userId: number, trigger?: string): Promise<TriggerLists> {
+        /**
+         * Load and cache user's bang and tab triggers in process memory for O(1) lookup.
+         * The cache is keyed by userId and shared across the worker process.
+         */
+        async loadCachedTriggers(
+            userId: number,
+        ): Promise<{ bangTriggers: Record<string, true>; tabTriggers: Record<string, true> }> {
             const now = Date.now();
-            const previous = triggerCache.get(userId);
+            const hit = triggerCache.get(userId);
 
-            const entry =
-                previous && now - previous.cachedAt < searchConfig.triggersCacheTtl
-                    ? previous
-                    : {
-                          lists: preloadTriggers(userId, trigger !== undefined),
-                          matches: new Map(),
-                          cachedAt: now,
-                      };
+            if (hit && now - hit.cachedAt < searchConfig.triggersCacheTtl) {
+                // LRU touch: re-insert to move to recency tail
+                triggerCache.delete(userId);
+                triggerCache.set(userId, hit);
 
-            triggerCache.delete(userId);
+                return { bangTriggers: hit.bangs, tabTriggers: hit.tabs };
+            }
 
-            if (triggerCache.size >= triggerCacheLimits.users) {
+            const [bangRows, tabRows] = await Promise.all([
+                context.db('bangs').select('trigger').where({ user_id: userId }),
+                context.db('tabs').select('trigger').where({ user_id: userId }),
+            ]);
+
+            const bangs: Record<string, true> = Object.create(null);
+            const tabs: Record<string, true> = Object.create(null);
+
+            for (let i = 0; i < bangRows.length; i++) {
+                bangs[bangRows[i].trigger] = true;
+            }
+
+            for (let i = 0; i < tabRows.length; i++) {
+                tabs[tabRows[i].trigger] = true;
+            }
+
+            // Bound the cache to MAX users; evict oldest entry first
+            if (triggerCache.size >= TRIGGER_CACHE_MAX) {
                 const oldest = triggerCache.keys().next().value;
 
                 if (oldest !== undefined) triggerCache.delete(oldest);
             }
 
-            // Reserve the entry before I/O completes so concurrent requests can share it.
-            triggerCache.set(userId, entry);
+            triggerCache.set(userId, { bangs, tabs, cachedAt: now });
 
-            try {
-                const lists = await entry.lists;
-
-                if (lists) return lists;
-
-                if (trigger === undefined) {
-                    const all = collectTriggers(await selectTriggerRows(userId));
-                    entry.lists = Promise.resolve(all);
-
-                    return all;
-                }
-
-                const cached = entry.matches.get(trigger);
-
-                if (cached) return await cached;
-
-                const match = findTriggers(userId, trigger);
-
-                if (
-                    trigger.length <= triggerCacheLimits.keyLength &&
-                    entry.matches.size < triggerCacheLimits.triggers
-                ) {
-                    entry.matches.set(trigger, match);
-                }
-
-                return await match;
-            } catch (error) {
-                if (triggerCache.get(userId) === entry) triggerCache.delete(userId);
-
-                throw error;
-            }
+            return { bangTriggers: bangs, tabTriggers: tabs };
         },
 
         /**
@@ -959,11 +900,11 @@ export function createSearch(context: AppContext) {
             };
         },
 
-        async search({ res, req, query: parsedQuery }: Parameters<Search>[0]): ReturnType<Search> {
+        async search({ res, req }: Parameters<Search>[0]): ReturnType<Search> {
             const log = req.logger.tag('fn', 'search');
             const timer = log.time('search');
             const user = this.getSearchUser(req);
-            const query = parsedQuery ?? this.getSearchQuery(req);
+            const query = this.getSearchQuery(req);
 
             const { commandType, trigger, triggerWithoutPrefix, url, searchTerm, rawRemainder } =
                 this.parseSearchQuery(query);
@@ -1819,10 +1760,10 @@ export function createSearch(context: AppContext) {
                 }
             }
 
-            const triggers = trigger ? await this.loadCachedTriggers(user.id, trigger) : undefined;
+            const { bangTriggers, tabTriggers } = await this.loadCachedTriggers(user.id);
 
             // Process user-defined bang commands
-            if (commandType === 'bang' && trigger && triggers?.bangTriggers[trigger]) {
+            if (commandType === 'bang' && trigger && bangTriggers[trigger]) {
                 let customBang;
 
                 try {
@@ -1964,7 +1905,7 @@ export function createSearch(context: AppContext) {
                 }
             }
 
-            if (trigger && triggers?.tabTriggers[trigger]) {
+            if (trigger && tabTriggers[trigger]) {
                 let tab;
 
                 try {

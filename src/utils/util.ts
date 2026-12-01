@@ -64,6 +64,7 @@ export function createUtil(context: AppContext) {
                     pinned: z.boolean().optional(),
                     hidden: z.boolean().optional(),
                 })
+                .partial()
                 .catch({}),
             actions: z
                 .object({
@@ -77,6 +78,7 @@ export function createUtil(context: AppContext) {
                     last_read_at: z.boolean().optional(),
                     hidden: z.boolean().optional(),
                 })
+                .partial()
                 .catch({}),
             notes: z
                 .object({
@@ -88,6 +90,7 @@ export function createUtil(context: AppContext) {
                     view_type: z.enum(['table', 'card']).optional(),
                     hidden: z.boolean().optional(),
                 })
+                .partial()
                 .catch({}),
             tabs: z
                 .object({
@@ -97,6 +100,7 @@ export function createUtil(context: AppContext) {
                     default_per_page: z.number().optional(),
                     created_at: z.boolean().optional(),
                 })
+                .partial()
                 .catch({}),
             reminders: z
                 .object({
@@ -110,6 +114,7 @@ export function createUtil(context: AppContext) {
                     default_reminder_timing: z.string().optional(),
                     default_reminder_time: z.string().optional(),
                 })
+                .partial()
                 .catch({}),
             users: z
                 .object({
@@ -120,6 +125,7 @@ export function createUtil(context: AppContext) {
                     created_at: z.boolean().optional(),
                     default_per_page: z.number().optional(),
                 })
+                .partial()
                 .catch({}),
         })
         .partial()
@@ -193,7 +199,7 @@ export function createUtil(context: AppContext) {
     return {
         ACTION_TYPES,
 
-        buildFtsQuery(search: string, ownerId?: number): string | null {
+        buildFtsQuery(search: string): string | null {
             // FTS tokenization drops punctuation that literal searches must preserve.
             if (REGEX_LITERAL_SEARCH_CHARACTERS.test(search)) return null;
 
@@ -203,24 +209,17 @@ export function createUtil(context: AppContext) {
                 return null;
             }
 
-            const query = terms.map((term) => `"${term}"*`).join(' AND ');
-
-            if (ownerId == null) return query;
-
-            // The private-use prefix keeps owner IDs out of ordinary text searches.
-            const owner = `\uE000${String(ownerId).replace('-', 'n')}`;
-
-            return `owner:"${owner}" AND -owner:(${query})`;
+            return terms.map((term) => `"${term}"*`).join(' AND ');
         },
 
         parseColumnPreferences<T>(raw: T): ColumnPreferences {
             let parsed;
+            const serialized = z.string().safeParse(raw);
 
             try {
-                // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Sessions store objects and SQLite stores JSON strings.
-                const preferences = typeof raw === 'string' ? JSON.parse(raw) : raw;
-
-                parsed = columnPreferencesSchema.parse(preferences);
+                parsed = columnPreferencesSchema.parse(
+                    serialized.success ? JSON.parse(serialized.data) : raw,
+                );
             } catch {
                 parsed = columnPreferencesSchema.parse({});
             }
@@ -315,25 +314,35 @@ export function createUtil(context: AppContext) {
         },
 
         getFaviconUrl(url: string): string {
-            let parsed = URL.parse(url);
+            try {
+                return `https://favicon.jaw.dev/?url=${encodeURIComponent(new URL(url).hostname)}`;
+            } catch {
+                const withHttps = url.startsWith('http') ? url : `https://${url}`;
 
-            if (!parsed && !url.startsWith('http')) {
-                parsed = URL.parse(`https://${url}`);
+                try {
+                    return `https://favicon.jaw.dev/?url=${encodeURIComponent(new URL(withHttps).hostname)}`;
+                } catch {
+                    return `https://favicon.jaw.dev/?url=${encodeURIComponent(url)}`;
+                }
             }
-
-            return `https://favicon.jaw.dev/?url=${encodeURIComponent(parsed?.hostname ?? url)}`;
         },
 
         getScreenshotUrl(url: string): string {
-            let screenshotUrl = url;
+            try {
+                new URL(url);
 
-            if (!URL.canParse(url) && !url.startsWith('http')) {
-                const withHttps = `https://${url}`;
+                return `https://screenshot.jaw.dev?url=${encodeURIComponent(url)}`;
+            } catch {
+                const withHttps = url.startsWith('http') ? url : `https://${url}`;
 
-                if (URL.canParse(withHttps)) screenshotUrl = withHttps;
+                try {
+                    new URL(withHttps);
+
+                    return `https://screenshot.jaw.dev?url=${encodeURIComponent(withHttps)}`;
+                } catch {
+                    return `https://screenshot.jaw.dev?url=${encodeURIComponent(url)}`;
+                }
             }
-
-            return `https://screenshot.jaw.dev?url=${encodeURIComponent(screenshotUrl)}`;
         },
 
         prefetchAssets(url: string): void {
@@ -642,15 +651,15 @@ export function createUtil(context: AppContext) {
                     .select('id', 'trigger', 'title', 'created_at', 'updated_at')
                     .orderBy('created_at', 'asc');
 
-                if (tabs.length === 0) {
+                const tabIds = tabs.map((tab: any) => tab.id);
+
+                if (tabIds.length === 0) {
                     return [];
                 }
 
-                // Keep tab IDs in SQLite so large backups fit the parameter limit.
                 const tabItems = await db('tab_items')
-                    .whereIn('tab_id', db('tabs').select('id').where('user_id', userId))
+                    .whereIn('tab_id', tabIds)
                     .select('tab_id', 'title', 'url', 'created_at', 'updated_at')
-                    .orderBy('tab_id', 'asc')
                     .orderBy('created_at', 'asc');
 
                 const itemsByTabId = tabItems.reduce((acc: any, item: any) => {

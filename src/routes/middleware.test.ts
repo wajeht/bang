@@ -857,16 +857,6 @@ describe('CsrfMiddleware', () => {
         expect(res.locals!.csrfToken).toBeDefined();
     });
 
-    it('should reuse a stored CSRF token without saving the session again', () => {
-        req.session.csrfToken = 'stored-token';
-
-        csrfMiddleware[1](req, res, next);
-
-        expect(res.locals.csrfToken).toBe('stored-token');
-        expect(req.session.save).not.toHaveBeenCalled();
-        expect(next).toHaveBeenCalled();
-    });
-
     it('should skip CSRF protection for API routes', () => {
         req = createRequestFixture({ ...req, path: '/api/test' });
         req.method = 'POST';

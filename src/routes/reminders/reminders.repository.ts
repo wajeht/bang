@@ -38,12 +38,15 @@ export function createRemindersRepository(ctx: AppContext): Reminders {
             query.from('reminders').where('user_id', user.id);
 
             if (search) {
-                const ftsQuery = ctx.utils.util.buildFtsQuery(search, user.id);
+                const ftsQuery = ctx.utils.util.buildFtsQuery(search);
 
                 if (ftsQuery) {
                     query.whereIn(
                         'id',
-                        ctx.database.findIndexedIds('reminders', user.id, ftsQuery),
+                        ctx.db
+                            .select('rowid')
+                            .from('reminders_fts')
+                            .whereRaw('reminders_fts MATCH ?', [ftsQuery]),
                     );
                 } else {
                     // Split search into terms and escape SQL wildcards
@@ -63,13 +66,9 @@ export function createRemindersRepository(ctx: AppContext): Reminders {
                         for (let i = 0; i < searchTerms.length; i++) {
                             const term = searchTerms[i]!;
                             q.andWhere((subQ: any) => {
-                                subQ.whereRaw("CAST(title AS TEXT) LIKE ? ESCAPE '\\'", [
-                                    `%${term}%`,
-                                ])
-                                    .orWhereRaw("CAST(content AS TEXT) LIKE ? ESCAPE '\\'", [
-                                        `%${term}%`,
-                                    ])
-                                    .orWhereRaw("CAST(frequency AS TEXT) LIKE ? ESCAPE '\\'", [
+                                subQ.whereRaw("LOWER(title) LIKE ? ESCAPE '\\'", [`%${term}%`])
+                                    .orWhereRaw("LOWER(content) LIKE ? ESCAPE '\\'", [`%${term}%`])
+                                    .orWhereRaw("LOWER(frequency) LIKE ? ESCAPE '\\'", [
                                         `%${term}%`,
                                     ]);
                             });

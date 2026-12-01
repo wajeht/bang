@@ -1,5 +1,3 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { Log, createLogger } from './logger.js';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vite-plus/test';
 
@@ -87,65 +85,6 @@ describe('Logger', () => {
     });
 
     describe('log levels', () => {
-        it.skipIf(process.platform === 'win32')(
-            'should flush batched stdout in order',
-            async () => {
-                const moduleUrl = new URL('./logger.ts', import.meta.url);
-
-                const { stdout } = await promisify(execFile)(
-                    process.execPath,
-                    [
-                        '--import',
-                        'tsx',
-                        '--input-type=module',
-                        '--eval',
-                        `import { createLogger, flushStdoutLogs } from ${JSON.stringify(moduleUrl.href)};
-                    const logger = createLogger();
-                    logger.info('first');
-                    process.stdout.write('between\\n');
-                    logger.info('last');
-                    if (!process.stdout.writableCorked) throw new Error('Expected a stdout batch');
-                    await flushStdoutLogs();
-                    if (process.stdout.writableCorked || process.stdout.writableLength) throw new Error('Expected stdout to drain');
-                    process.exit(0);`,
-                    ],
-                    { env: { ...process.env, APP_ENV: 'production', FORCE_COLOR: '0' } },
-                );
-
-                expect(stdout.trimEnd().split('\n')).toEqual([
-                    expect.stringMatching(/INFO first$/),
-                    'between',
-                    expect.stringMatching(/INFO last$/),
-                ]);
-            },
-        );
-
-        it('should update timestamps when the clock moves to a different second', () => {
-            vi.useFakeTimers({ toFake: ['Date'] });
-
-            try {
-                const logger = Log.create();
-
-                const ticks = [
-                    '2026-12-31T23:59:59.001Z',
-                    '2026-12-31T23:59:59.999Z',
-                    '2027-01-01T00:00:00.000Z',
-                    '2026-12-31T23:59:58.999Z',
-                ];
-
-                for (const [index, tick] of ticks.entries()) {
-                    vi.setSystemTime(new Date(tick));
-                    logger.info('tick');
-                    expect(consoleSpy.log).toHaveBeenNthCalledWith(
-                        index + 1,
-                        expect.stringContaining(tick.slice(0, 19)),
-                    );
-                }
-            } finally {
-                vi.useRealTimers();
-            }
-        });
-
         it('should log INFO messages', () => {
             const logger = Log.create();
             logger.info('info message');

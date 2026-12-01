@@ -205,7 +205,6 @@ export type Note = {
 
 export type NotesQueryParams = RepositoryQueryParams<{
     excludeHidden?: boolean;
-    contentPreviewBytes?: number;
 }>;
 
 export type Tab = {
@@ -228,10 +227,7 @@ export type TabItem = {
     updated_at?: string;
 };
 
-export type TabsQueryParams = RepositoryQueryParams<{
-    includeItems?: boolean;
-    includeItemCount?: boolean;
-}>;
+export type TabsQueryParams = RepositoryQueryParams;
 
 export type Reminder = {
     id?: number;
@@ -258,7 +254,6 @@ export type ReminderTimingResult = {
 export type Search = (options: {
     res: express.Response;
     req: express.Request;
-    query?: string;
 }) => Promise<void | express.Response>;
 
 /**
@@ -292,7 +287,7 @@ export type Tabs = Repository<Tab, TabsQueryParams>;
 export type Reminders = Repository<Reminder, RemindersQueryParams>;
 
 export type Users = {
-    read: (id: number, credential?: { key: string; version: number }) => Promise<User | null>;
+    read: (id: number) => Promise<User | null>;
     readByEmail: (email: string) => Promise<User | null>;
 };
 
