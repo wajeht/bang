@@ -531,45 +531,13 @@ export function createRateLimitMiddleware(ctx: AppContext) {
 }
 
 export function createLayoutMiddleware(options: LayoutOptions = {}) {
-    const defaultOptions: LayoutOptions = {
+    const { defaultLayout } = {
         defaultLayout: '_layouts/public.html',
-        layoutsDir: '_layouts',
         ...options,
     };
 
-    return (_req: any, res: any, next: any) => {
-        const originalRender = res.render;
-
-        res.render = function (
-            view: string,
-            viewOptions: any = {},
-            callback?: (err: Error | null, html?: string) => void,
-        ) {
-            const layout =
-                viewOptions.layout === false
-                    ? false
-                    : viewOptions.layout || defaultOptions.defaultLayout;
-
-            const options = { ...viewOptions };
-
-            if (!layout) {
-                return originalRender.call(this, view, options, callback);
-            }
-
-            originalRender.call(this, view, options, (err: Error | null, html: string) => {
-                if (err) return callback ? callback(err) : next(err);
-
-                const layoutOptions = {
-                    ...options,
-                    body: html,
-                };
-
-                delete layoutOptions.layout;
-
-                originalRender.call(this, layout, layoutOptions, callback);
-            });
-        };
-
+    return (_req: Request, res: Response, next: NextFunction) => {
+        res.locals.defaultLayout = defaultLayout;
         next();
     };
 }
