@@ -66,9 +66,13 @@ export function createRemindersRepository(ctx: AppContext): Reminders {
                         for (let i = 0; i < searchTerms.length; i++) {
                             const term = searchTerms[i]!;
                             q.andWhere((subQ: any) => {
-                                subQ.whereRaw("LOWER(title) LIKE ? ESCAPE '\\'", [`%${term}%`])
-                                    .orWhereRaw("LOWER(content) LIKE ? ESCAPE '\\'", [`%${term}%`])
-                                    .orWhereRaw("LOWER(frequency) LIKE ? ESCAPE '\\'", [
+                                subQ.whereRaw("CAST(title AS TEXT) LIKE ? ESCAPE '\\'", [
+                                    `%${term}%`,
+                                ])
+                                    .orWhereRaw("CAST(content AS TEXT) LIKE ? ESCAPE '\\'", [
+                                        `%${term}%`,
+                                    ])
+                                    .orWhereRaw("CAST(frequency AS TEXT) LIKE ? ESCAPE '\\'", [
                                         `%${term}%`,
                                     ]);
                             });
