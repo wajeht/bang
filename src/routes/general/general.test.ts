@@ -18,12 +18,13 @@ describe('General Routes', () => {
             expect(response.text).toContain('Bang');
         });
 
-        it('should send plain searches to the default provider without loading triggers', async () => {
+        it('should redirect plain searches without loading triggers or branding', async () => {
             const { agent, user } = await authenticateAgent(app);
             ctx.utils.search.invalidateTriggerCache(user.id);
+            ctx.models.settings.invalidateCache();
 
             const queries: string[] = [];
-            const triggerQuery = /\bfrom\s+[`"]?(?:bangs|tabs)\b/i;
+            const setupQuery = /\bfrom\s+[`"]?(?:bangs|tabs|settings)\b/i;
 
             function recordQuery(query: { sql: string }) {
                 queries.push(query.sql);
@@ -36,10 +37,27 @@ describe('General Routes', () => {
                     .get('/?q=release+checklist')
                     .expect(302)
                     .expect('Location', 'https://duckduckgo.com/?q=release%20checklist');
-                expect(queries.filter((sql) => triggerQuery.test(sql))).toEqual([]);
+                expect(queries.filter((sql) => setupQuery.test(sql))).toEqual([]);
             } finally {
                 db.off('query', recordQuery);
             }
+        });
+
+        it('should handle a pending login notice during a search redirect as usual', async () => {
+            const user = await createTestUser('search-notice@example.com');
+            const agent = request.agent(app);
+            const token = ctx.utils.auth.generateMagicLink({ email: user.email });
+            const notice = `Welcome ${user.username}`;
+
+            await agent.get(`/auth/magic/${token}`).expect(302);
+            const firstHome = await agent.get('/').expect(200);
+            expect(firstHome.text).toContain(notice);
+
+            await agent.get(`/auth/magic/${token}`).expect(302);
+            await agent.get('/').query({ q: '!g rust' }).expect(302);
+
+            const homeAfterSearch = await agent.get('/').expect(200);
+            expect(homeAfterSearch.text).not.toContain(notice);
         });
 
         it.each([
