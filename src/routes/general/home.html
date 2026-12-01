@@ -76,8 +76,7 @@
     async function fetchAutocompleteData(onlyActions) {
       try {
         const path = onlyActions ? '/api/actions' : '/api/collections';
-        const autocomplete = onlyActions ? '&autocomplete=true' : '';
-        const response = await fetch(`${path}?per_page=999999999999${autocomplete}`, {
+        const response = await fetch(`${path}?per_page=999999999999&autocomplete=true`, {
           headers: { 'Content-Type': 'application/json' }
         });
         if (!response.ok) throw new Error(`Autocomplete request failed (${response.status})`);

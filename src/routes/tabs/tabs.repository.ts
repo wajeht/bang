@@ -15,24 +15,25 @@ export function createTabsRepository(ctx: AppContext): Tabs {
             sortKey,
             direction,
             isLengthAware = true,
+            includeItems = true,
         }: TabsQueryParams) => {
-            const query = ctx
-                .db<Tab>('tabs')
-                .select(
-                    'tabs.id',
-                    'tabs.user_id',
-                    'tabs.created_at',
-                    'tabs.updated_at',
-                    'tabs.title',
-                    'tabs.trigger',
-                )
-                .select(
+            const query = ctx.db<Tab, Tab[]>('tabs').where('tabs.user_id', user.id);
+            query.select(
+                'tabs.id',
+                'tabs.user_id',
+                'tabs.created_at',
+                'tabs.updated_at',
+                'tabs.title',
+                'tabs.trigger',
+            );
+
+            if (includeItems || sortKey === 'items_count') {
+                query.select(
                     ctx.db.raw(
                         '(SELECT COUNT(*) FROM tab_items WHERE tab_items.tab_id = tabs.id) as items_count',
                     ),
-                )
-                .from('tabs')
-                .where('tabs.user_id', user.id);
+                );
+            }
 
             if (search) {
                 const ftsQuery = ctx.utils.util.buildFtsQuery(search);
@@ -109,7 +110,7 @@ export function createTabsRepository(ctx: AppContext): Tabs {
             });
 
             // Fetch tab items for all tabs
-            if (result.data.length > 0) {
+            if (includeItems && result.data.length > 0) {
                 // Collect all tab IDs for batch query
                 const tabIds: number[] = [];
 
