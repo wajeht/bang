@@ -85,10 +85,12 @@ export function createDatabase(ctx: { config: Config; logger: Logger; libs: Libs
 
     async function optimizeDatabase() {
         try {
-            await db.raw('ANALYZE');
-            await db.raw('PRAGMA optimize');
-
-            if (ctx.config.app.env !== 'production') {
+            if (ctx.config.app.env === 'production') {
+                // Check all tables on startup, including those this connection has yet to query.
+                await db.raw('PRAGMA optimize=0x10002');
+            } else {
+                await db.raw('ANALYZE');
+                await db.raw('PRAGMA optimize');
                 await db.raw('VACUUM');
             }
 
@@ -101,8 +103,8 @@ export function createDatabase(ctx: { config: Config; logger: Logger; libs: Libs
     async function inittializeDatabase() {
         try {
             await checkDatabaseHealth();
-            await optimizeDatabase();
             await runProductionMigration();
+            await optimizeDatabase();
             logger.info('Database migrations completed successfully');
         } catch (error) {
             logger.error('Error while initializing database', { error });
