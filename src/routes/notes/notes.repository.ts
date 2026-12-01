@@ -48,13 +48,7 @@ export function createNotesRepository(ctx: AppContext): Notes {
                 const ftsQuery = ctx.utils.util.buildFtsQuery(search, user.id);
 
                 if (ftsQuery) {
-                    query.whereIn(
-                        'id',
-                        ctx.db
-                            .select('rowid')
-                            .from('notes_fts')
-                            .whereRaw('notes_fts MATCH ?', [ftsQuery]),
-                    );
+                    query.whereIn('id', ctx.database.findIndexedIds('notes', user.id, ftsQuery));
                 } else {
                     // Split search into terms and escape SQL wildcards
                     const rawTerms = search.toLowerCase().trim().split(REGEX_WHITESPACE);

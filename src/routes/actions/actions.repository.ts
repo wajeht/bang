@@ -71,10 +71,7 @@ export function createActionsRepository(ctx: AppContext): Actions {
                 if (ftsQuery) {
                     query.whereIn(
                         'bangs.id',
-                        ctx.db
-                            .select('rowid')
-                            .from('bangs_fts')
-                            .whereRaw('bangs_fts MATCH ?', [ftsQuery]),
+                        ctx.database.findIndexedIds('bangs', user.id, ftsQuery),
                     );
                 } else {
                     // Split search into terms and escape SQL wildcards

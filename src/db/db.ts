@@ -201,9 +201,30 @@ export function createDatabase(ctx: { config: Config; logger: Logger; libs: Libs
         }
     }
 
+    function findIndexedIds(
+        table: 'bangs' | 'bookmarks' | 'notes' | 'reminders',
+        userId: number,
+        match: string,
+    ) {
+        const index = `${table}_fts`;
+
+        // Check for an owned row before SQLite expands the full-text prefixes.
+        return db
+            .select(`${index}.rowid`)
+            .from(
+                db.raw('(SELECT 1 FROM ?? WHERE user_id = ? LIMIT 1) CROSS JOIN ??', [
+                    table,
+                    userId,
+                    index,
+                ]),
+            )
+            .whereRaw('?? MATCH ?', [index, match]);
+    }
+
     return {
         instance: db,
         paginate: paginateQuery,
+        findIndexedIds,
         optimizeDatabase,
         inittializeDatabase,
         checkDatabaseHealth,
