@@ -136,6 +136,14 @@ export function createDatabase(ctx: { config: Config; logger: Logger; libs: Libs
             await checkDatabaseHealth();
             await runProductionMigration();
             await optimizeDatabase();
+
+            const sizes = [];
+
+            for (const table of Object.keys(SEARCH_FIELDS)) {
+                sizes.push(refreshCollectionSize(table, false));
+            }
+
+            await Promise.all(sizes);
             logger.info('Database migrations completed successfully');
         } catch (error) {
             logger.error('Error while initializing database', { error });
@@ -236,35 +244,33 @@ export function createDatabase(ctx: { config: Config; logger: Logger; libs: Libs
         return row?.total ?? 0;
     }
 
-    const collectionSizes = new Map<
-        keyof typeof SEARCH_FIELDS,
-        { checkedAt: number; large: boolean }
-    >();
+    const collectionSizes = new Map<string, { checkedAt: number; large: boolean }>();
+
+    async function refreshCollectionSize(table: string, large: boolean) {
+        collectionSizes.set(table, { checkedAt: Date.now(), large });
+
+        try {
+            const [row] = await db.raw<Array<{ maximum: number | null }>>(
+                'select max(id) as maximum from ??',
+                [table],
+            );
+
+            collectionSizes.set(table, {
+                checkedAt: Date.now(),
+                large: (row?.maximum ?? 0) >= 8192,
+            });
+        } catch (error) {
+            logger.debug('Failed to sample search collection size', { table, error });
+        }
+    }
 
     function hasLargeIndex(table: keyof typeof SEARCH_FIELDS) {
-        const now = Date.now();
         const previous = collectionSizes.get(table);
         const large = previous?.large ?? false;
 
-        if (!previous || now - previous.checkedAt >= 60_000) {
+        if (!previous || Date.now() - previous.checkedAt >= 60_000) {
             // The estimate only chooses a search plan and can lag behind inserts or deletes.
-            collectionSizes.set(table, { checkedAt: now, large });
-
-            void db
-                .raw<Array<{ maximum: number | null }>>('select max(id) as maximum from ??', [
-                    table,
-                ])
-                .then(
-                    ([row]) => {
-                        collectionSizes.set(table, {
-                            checkedAt: now,
-                            large: (row?.maximum ?? 0) >= 8192,
-                        });
-                    },
-                    (error: Error) => {
-                        logger.debug('Failed to sample search collection size', { table, error });
-                    },
-                );
+            void refreshCollectionSize(table, large);
         }
 
         return large;
