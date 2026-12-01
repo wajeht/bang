@@ -1,10 +1,36 @@
 import type { Request, Response } from 'express';
+import type { Knex } from 'knex';
 import type { Action, ApiKeyPayload, AppContext } from '../../type.js';
 
 type ImportedAction = Pick<Action, 'trigger' | 'name' | 'url' | 'action_type' | 'hidden'>;
 
-// Knex compiles SQLite multi-row inserts as compound SELECTs.
-const ACTION_IMPORT_BATCH_SIZE = 500;
+// Bound each statement so restoring a backup stays within SQLite limits.
+const IMPORT_BATCH_SIZE = 500;
+
+async function insertImportRows(
+    trx: Knex.Transaction,
+    table: string,
+    rows: Array<Record<string, Knex.Value | Knex.Raw | undefined>>,
+) {
+    const [first] = rows;
+
+    if (!first) return;
+
+    const columns = Object.keys(first);
+    const rowParameters = `(${columns.map(() => '?').join(', ')})`;
+
+    for (let start = 0; start < rows.length; start += IMPORT_BATCH_SIZE) {
+        const batch = rows.slice(start, start + IMPORT_BATCH_SIZE);
+        const values = Array.from({ length: batch.length }, () => rowParameters).join(', ');
+        const bindings: Knex.RawBinding[] = [table, columns];
+
+        for (const row of batch) {
+            for (const column of columns) bindings.push(row[column] ?? null);
+        }
+
+        await trx.raw(`INSERT INTO ?? (??) VALUES ${values}`, bindings);
+    }
+}
 
 export function createSettingsRouter(ctx: AppContext) {
     const VALID_TIMEZONES = new Set([
@@ -864,7 +890,7 @@ export function createSettingsRouter(ctx: AppContext) {
                             }),
                         );
 
-                        await trx('bookmarks').insert(bookmarks);
+                        await insertImportRows(trx, 'bookmarks', bookmarks);
                     }
 
                     // Import actions
@@ -931,11 +957,7 @@ export function createSettingsRouter(ctx: AppContext) {
                             }
                         }
 
-                        for (let i = 0; i < pending.length; i += ACTION_IMPORT_BATCH_SIZE) {
-                            await trx('bangs').insert(
-                                pending.slice(i, i + ACTION_IMPORT_BATCH_SIZE),
-                            );
-                        }
+                        await insertImportRows(trx, 'bangs', pending);
                     }
 
                     // Import notes
@@ -956,11 +978,13 @@ export function createSettingsRouter(ctx: AppContext) {
                             }),
                         );
 
-                        await trx('notes').insert(notes);
+                        await insertImportRows(trx, 'notes', notes);
                     }
 
                     // Import tabs and tab items
                     if (importData.tabs?.length > 0) {
+                        const deferredTabIds = new Set<number>();
+
                         for (const tabData of importData.tabs) {
                             // Check if tab already exists for this user
                             const existingTab = await trx('tabs')
@@ -999,17 +1023,22 @@ export function createSettingsRouter(ctx: AppContext) {
                                     }),
                                 );
 
-                                // Keep the parent search index in sync once for the whole batch.
-                                const isBatch = tabItems.length > 1;
-
-                                if (isBatch)
+                                if (tabItems.length > 1 && !deferredTabIds.has(tabId)) {
                                     await trx('tab_item_imports').insert({ tab_id: tabId });
+                                    deferredTabIds.add(tabId);
+                                }
 
-                                await trx('tab_items').insert(tabItems);
-
-                                if (isBatch)
-                                    await trx('tab_item_imports').where('tab_id', tabId).delete();
+                                await insertImportRows(trx, 'tab_items', tabItems);
                             }
+                        }
+
+                        // Rebuild each parent index after its last imported link.
+                        const tabIds = Array.from(deferredTabIds);
+
+                        for (let i = 0; i < tabIds.length; i += IMPORT_BATCH_SIZE) {
+                            await trx('tab_item_imports')
+                                .whereIn('tab_id', tabIds.slice(i, i + IMPORT_BATCH_SIZE))
+                                .delete();
                         }
                     }
 
@@ -1033,7 +1062,7 @@ export function createSettingsRouter(ctx: AppContext) {
                             }),
                         );
 
-                        await trx('reminders').insert(reminders);
+                        await insertImportRows(trx, 'reminders', reminders);
                     }
 
                     // Import user preferences

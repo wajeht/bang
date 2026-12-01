@@ -573,6 +573,74 @@ describe('Settings Routes', () => {
             },
         );
 
+        it.each([false, true])(
+            'should restore collections across SQLite batches (invalid: %s)',
+            async (invalid) => {
+                const { agent, user } = await authenticateAgent(app);
+
+                const links = Array.from({ length: 501 }, (_, index) => ({
+                    title: `Firstanchor link ${index}`,
+                    url: `https://example.com/${index}`,
+                }));
+
+                await agent
+                    .post('/settings/data/import')
+                    .send({
+                        config: JSON.stringify({
+                            version: '1.0',
+                            bookmarks: links,
+                            notes: links.map(({ title }) => ({ title, content: 'Imported note' })),
+                            tabs: [
+                                { trigger: '!restore', title: 'Restored group', items: links },
+                                {
+                                    trigger: '!restore',
+                                    title: 'Later chunk',
+                                    items: [
+                                        {
+                                            title: 'Lastanchor link',
+                                            url: 'https://example.com/last',
+                                        },
+                                    ],
+                                },
+                            ],
+                            reminders: links.map(({ title }, index) => ({
+                                title: invalid && index === 500 ? null : title,
+                                reminder_type: 'once',
+                            })),
+                        }),
+                    })
+                    .expect(302);
+
+                for (const table of ['bookmarks', 'notes', 'reminders']) {
+                    const rows = await db(table)
+                        .where({ user_id: user.id })
+                        .orderBy('id')
+                        .pluck('title');
+
+                    expect(rows).toEqual(invalid ? [] : links.map(({ title }) => title));
+                }
+
+                const tabs = await db('tabs').where({ user_id: user.id });
+
+                expect(tabs).toHaveLength(invalid ? 0 : 1);
+
+                const search = await agent
+                    .get('/search')
+                    .query({ q: 'firstanchor lastanchor' })
+                    .set('Accept', 'application/json')
+                    .expect(200);
+
+                expect(search.body.results.tabs).toHaveLength(invalid ? 0 : 1);
+
+                if (!invalid) {
+                    expect(search.body.results.tabs[0]).toMatchObject({
+                        title: 'Restored group',
+                        items_count: 502,
+                    });
+                }
+            },
+        );
+
         it('should import hidden items when user has global password', async () => {
             const { agent, user } = await authenticateAgent(app);
 
