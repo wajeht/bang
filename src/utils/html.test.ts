@@ -145,6 +145,9 @@ describe('HtmlUtils', () => {
 
         it('should normalize whitespace', () => {
             expect(htmlUtils.stripHtmlTags('Hello    World')).toBe('Hello World');
+            expect(htmlUtils.stripHtmlTags('\u00a0<b>https</b> : /\t/ example . com  ')).toBe(
+                'https://example.com',
+            );
         });
 
         it('should handle null/undefined', () => {

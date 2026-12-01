@@ -7,9 +7,8 @@ export function createHtml() {
     const REGEX_ESCAPE_SPECIAL = /[.*+?^${}()|[\]\\]/g;
     const REGEX_HTML_TAGS = /<[^>]*>/g;
     const REGEX_MULTI_WHITESPACE = /\s+/g;
-    const REGEX_SPACE_DOT = /\s*\.\s*/g;
-    const REGEX_SPACE_SLASH = /\s*\/\s*/g;
-    const REGEX_SPACE_COLON = /\s*:\s*/g;
+    const REGEX_SPACE_AROUND_PUNCTUATION = /\s*([./:])\s*/g;
+    const REGEX_NEEDS_NORMALIZATION = /[^\S ]|^ | $| {2}| [./:]|[./:] /;
     const REGEX_NBSP = /&nbsp;/g;
     const REGEX_LT_ENTITY = /&lt;/g;
     const REGEX_GT_ENTITY = /&gt;/g;
@@ -194,12 +193,14 @@ export function createHtml() {
         stripHtmlTags(text: string | null | undefined): string {
             if (!text) return '';
 
-            return String(text)
-                .replace(REGEX_HTML_TAGS, '')
+            const value = String(text);
+            const stripped = value.includes('<') ? value.replace(REGEX_HTML_TAGS, '') : value;
+
+            if (!REGEX_NEEDS_NORMALIZATION.test(stripped)) return stripped;
+
+            return stripped
                 .replace(REGEX_MULTI_WHITESPACE, ' ')
-                .replace(REGEX_SPACE_DOT, '.')
-                .replace(REGEX_SPACE_SLASH, '/')
-                .replace(REGEX_SPACE_COLON, ':')
+                .replace(REGEX_SPACE_AROUND_PUNCTUATION, '$1')
                 .trim();
         },
 
