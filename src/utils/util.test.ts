@@ -923,6 +923,19 @@ describe('formatDateInTimezone', () => {
         expect(result.timeInputValue).toBe('09:15');
     });
 
+    it('should keep repeated formatting independent for each timezone and caller', () => {
+        const timestamp = '2025-11-02T05:30:00Z';
+        const chicago = dateUtils.formatDateInTimezone(timestamp, 'America/Chicago');
+        chicago.fullString = 'modified';
+
+        expect(dateUtils.formatDateInTimezone(timestamp, 'America/New_York').fullString).toBe(
+            '11/2/2025, 1:30 AM',
+        );
+        expect(dateUtils.formatDateInTimezone(timestamp, 'America/Chicago').fullString).toBe(
+            '11/2/2025, 12:30 AM',
+        );
+    });
+
     it('should handle midnight correctly', () => {
         const midnightUTC = '2025-03-01T00:00:00Z';
         const result = dateUtils.formatDateInTimezone(midnightUTC, 'America/Los_Angeles');
