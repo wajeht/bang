@@ -123,12 +123,17 @@ export function createSearchRouter(ctx: AppContext) {
             ['name', 'trigger', 'url'],
             searchQuery,
         );
-        ctx.utils.html.applyHighlighting(notesResult.data, ['title', 'content'], searchQuery);
         ctx.utils.html.applyHighlighting(remindersResult.data, ['title', 'content'], searchQuery);
 
         ctx.utils.html.applyHighlighting(tabsResult.data, ['title', 'trigger'], searchQuery);
 
         if (isApi) {
+            await ctx.utils.html.applyHighlightingWithYields(
+                notesResult.data,
+                ['title', 'content'],
+                searchQuery,
+            );
+
             for (const tab of tabsResult.data) {
                 if (tab.items) {
                     ctx.utils.html.applyHighlighting(tab.items, ['title', 'url'], searchQuery);
@@ -149,6 +154,8 @@ export function createSearchRouter(ctx: AppContext) {
 
             return;
         }
+
+        ctx.utils.html.applyHighlighting(notesResult.data, ['title', 'content'], searchQuery);
 
         return res.render('search/search-results.html', {
             user: req.session?.user,

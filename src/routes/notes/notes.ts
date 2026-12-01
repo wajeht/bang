@@ -82,7 +82,7 @@ export function createNotesRouter(ctx: AppContext) {
         });
 
         if (isApi) {
-            ctx.utils.html.applyHighlighting(data, ['title', 'content'], search);
+            await ctx.utils.html.applyHighlightingWithYields(data, ['title', 'content'], search);
             res.json({ data, pagination, search, sortKey, direction });
 
             return;
