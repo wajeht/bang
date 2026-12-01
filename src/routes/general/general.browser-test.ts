@@ -35,6 +35,15 @@ test('finds a deep note match after shortening the autocomplete query', async ({
     });
 
     await expect(response).toBeOK();
+    await expect(
+        await page.request.post('/api/bookmarks', {
+            data: {
+                title: 'Pinned bookmark with buried marker',
+                url: 'https://example.com/autocomplete',
+                pinned: true,
+            },
+        }),
+    ).toBeOK();
 
     await page.goto('/');
     const input = page.locator('#q');
@@ -58,6 +67,14 @@ test('finds a deep note match after shortening the autocomplete query', async ({
     await input.fill('buried marker');
     await expect(suggestion).toBeVisible();
     await expect(suggestion).toContainText(preview);
+
+    const matches = page.locator('#bangsDropdown li');
+    await expect(matches).toHaveText([
+        /Pinned bookmark with buried marker/,
+        /Autocomplete example/,
+    ]);
+    await input.press('ArrowDown');
+    await expect(matches.first()).toHaveClass('selected');
 });
 
 test('loads catalog screenshot previews on hover and keyboard focus', async ({ page }) => {
