@@ -331,6 +331,49 @@ describe('Settings Routes', () => {
     });
 
     describe('POST /settings/data/import', () => {
+        it('should index imported tab items and keep existing item matches', async () => {
+            const { agent, user } = await authenticateAgent(app);
+            const group = { title: 'Work links', trigger: '!worklinks' };
+
+            const [{ id }] = await db('tabs')
+                .insert({ ...group, user_id: user.id })
+                .returning('id');
+
+            await db('tab_items').insert({
+                tab_id: id,
+                title: 'Seascape',
+                url: 'https://example.com/scenic',
+            });
+
+            await agent
+                .post('/settings/data/import')
+                .send({
+                    config: JSON.stringify({
+                        version: '1.0',
+                        tabs: [
+                            {
+                                ...group,
+                                items: [
+                                    { title: 'Terminal', url: 'https://example.com/docs' },
+                                    { title: 'Walkway', url: 'https://example.com/walk' },
+                                ],
+                            },
+                        ],
+                    }),
+                })
+                .expect(302);
+
+            const byGroup = await agent
+                .get('/api/tabs')
+                .query({ search: 'seascape terminal' })
+                .expect(200);
+
+            expect(byGroup.body.data).toMatchObject([{ id, items_count: 3, items: [] }]);
+
+            const byItem = await agent.get('/api/tabs').query({ search: 'terminal' }).expect(200);
+            expect(byItem.body.data).toMatchObject([{ id, items: [{ title: 'Terminal' }] }]);
+        });
+
         it('should resolve imported shortcuts immediately after warming the trigger cache', async () => {
             const { agent, user } = await authenticateAgent(app);
             await ctx.utils.search.loadCachedTriggers(user.id);
