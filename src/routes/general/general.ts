@@ -3,6 +3,10 @@ import type { Request, Response } from 'express';
 import type { Bang, AppContext, BangWithLowercase } from '../../type.js';
 
 export function createGeneralRouter(ctx: AppContext) {
+    const querySchema = ctx.libs.z.string().catch('');
+
+    const sortKeySchema = ctx.libs.z.enum(['t', 's', 'd', 'c', 'sc', 'r', 'u']).catch('t');
+
     const activeBangsPrefetch = new Set<string>();
     const sortedBangsCache = new Map<string, BangWithLowercase[]>();
 
@@ -64,7 +68,7 @@ export function createGeneralRouter(ctx: AppContext) {
     );
 
     router.get('/', async (req: Request, res: Response) => {
-        const query = ctx.libs.z.string().catch('').parse(req.query.q).trim();
+        const query = querySchema.parse(req.query.q).trim();
 
         if (!query) {
             return res.render('general/home.html', {
@@ -106,14 +110,11 @@ export function createGeneralRouter(ctx: AppContext) {
             per_page = 100,
         } = req.query;
 
-        const searchTerm = ctx.libs.z.string().catch('').parse(searchTermRaw);
+        const searchTerm = querySchema.parse(searchTermRaw);
         const searchStr = searchTerm.toLowerCase();
         const hasSearch = searchStr.length > 0;
 
-        const sortKey = ctx.libs.z
-            .enum(['t', 's', 'd', 'c', 'sc', 'r', 'u'])
-            .catch('t')
-            .parse(sort_key);
+        const sortKey = sortKeySchema.parse(sort_key);
 
         const sortMultiplier = direction === 'asc' ? 1 : -1;
         const cacheKey = `${sortKey}:${sortMultiplier}`;
