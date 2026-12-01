@@ -322,6 +322,44 @@ describe('General Routes', () => {
         });
     });
 
+    it('should preserve large collections JSON when reusing compressed responses', async () => {
+        const { agent, user } = await authenticateAgent(app);
+        const content = 'Release reference 🏹.\n'.repeat(7_000);
+
+        const [note] = await db('notes')
+            .insert({ user_id: user.id, title: 'Large reference', content })
+            .returning('id');
+
+        const identity = await agent
+            .get('/api/collections')
+            .set('Accept-Encoding', 'identity')
+            .expect(200);
+
+        expect(Buffer.byteLength(identity.text)).toBeGreaterThan(128 * 1024);
+
+        for (let visit = 0; visit < 3; visit++) {
+            const gzip = await agent
+                .get('/api/collections')
+                .set('Accept-Encoding', 'gzip')
+                .expect(200)
+                .expect('Content-Encoding', 'gzip');
+
+            expect(gzip.text).toBe(identity.text);
+            expect(gzip.headers.etag).toBe(identity.headers.etag);
+        }
+
+        await db('notes').where({ id: note.id }).update({ title: 'Edited reference' });
+
+        const updated = await agent
+            .get('/api/collections')
+            .set('Accept-Encoding', 'gzip')
+            .set('If-None-Match', identity.headers.etag)
+            .expect(200);
+
+        expect(updated.body.notes.data[0].title).toBe('Edited reference');
+        expect(updated.headers.etag).not.toBe(identity.headers.etag);
+    });
+
     it('should omit tab links only from autocomplete collections', async () => {
         const { agent, user } = await authenticateAgent(app);
 
