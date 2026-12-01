@@ -1,3 +1,7 @@
+import { setImmediate, setTimeout } from 'node:timers/promises';
+
+const HIGHLIGHT_YIELD_MS = 8;
+
 export function createHtml() {
     const REGEX_WHITESPACE = /\s+/;
     const REGEX_ESCAPE_SPECIAL = /[.*+?^${}()|[\]\\]/g;
@@ -112,6 +116,20 @@ export function createHtml() {
         return result + escapeHtml(text.slice(previousEnd));
     }
 
+    function highlightFields<T extends object>(
+        item: T,
+        fields: (keyof T)[],
+        pattern: ReturnType<typeof buildSearchPattern>,
+    ) {
+        for (const field of fields) {
+            if (item[field] != null) {
+                Object.assign(item, {
+                    [field]: highlight(String(item[field]), pattern),
+                });
+            }
+        }
+    }
+
     return {
         serializeForScript<T>(value: T): string {
             return (JSON.stringify(value) ?? 'null').replace(
@@ -140,16 +158,37 @@ export function createHtml() {
             const pattern = buildSearchPattern(searchTerm);
 
             for (const item of items) {
-                for (const field of fields) {
-                    if (item[field] != null) {
-                        Object.assign(item, {
-                            [field]: highlight(String(item[field]), pattern),
-                        });
-                    }
-                }
+                highlightFields(item, fields, pattern);
             }
 
             return items;
+        },
+
+        async applyHighlightingWithYields<T extends object>(
+            items: T[],
+            fields: (keyof T)[],
+            searchTerm: string | null | undefined,
+        ) {
+            if (!searchTerm || !items.length) return;
+
+            const pattern = buildSearchPattern(searchTerm);
+            let firstYield = true;
+
+            for (const item of items) {
+                const start = performance.now();
+
+                highlightFields(item, fields, pattern);
+
+                if (performance.now() - start >= HIGHLIGHT_YIELD_MS) {
+                    // Let network and file callbacks run before processing more long results.
+                    if (firstYield) {
+                        firstYield = false;
+                        await setTimeout(0);
+                    } else {
+                        await setImmediate();
+                    }
+                }
+            }
         },
 
         stripHtmlTags(text: string | null | undefined): string {
