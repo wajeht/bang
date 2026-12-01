@@ -120,6 +120,32 @@ describe('Logger', () => {
             },
         );
 
+        it('should update timestamps when the clock moves to a different second', () => {
+            vi.useFakeTimers({ toFake: ['Date'] });
+
+            try {
+                const logger = Log.create();
+
+                const ticks = [
+                    '2026-12-31T23:59:59.001Z',
+                    '2026-12-31T23:59:59.999Z',
+                    '2027-01-01T00:00:00.000Z',
+                    '2026-12-31T23:59:58.999Z',
+                ];
+
+                for (const [index, tick] of ticks.entries()) {
+                    vi.setSystemTime(new Date(tick));
+                    logger.info('tick');
+                    expect(consoleSpy.log).toHaveBeenNthCalledWith(
+                        index + 1,
+                        expect.stringContaining(tick.slice(0, 19)),
+                    );
+                }
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
         it('should log INFO messages', () => {
             const logger = Log.create();
             logger.info('info message');
