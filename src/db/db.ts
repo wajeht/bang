@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { Knex } from 'knex';
 import { knexConfig } from './knexfile.js';
+import { reuseSqliteStatements } from './reuse-sqlite-statements.js';
 import type { Libs } from '../libs.js';
 import type { Config, Logger } from '../type.js';
 
@@ -80,6 +81,7 @@ function _createKnexInstance(libs: Libs): Knex {
     }
 
     _db = libs.knex(knexConfig);
+    reuseSqliteStatements(_db.client);
 
     return _db;
 }
