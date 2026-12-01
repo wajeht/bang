@@ -36,11 +36,11 @@
 
     <section style="display: flex; flex-direction: column; gap: 10px;">
         <% if (data && data.length > 0) { %>
-            <table style="width: 100%; border-collapse: collapse; background-color: var(--background-color);">
+            <table class="results-table" style="width: 100%; border-collapse: collapse; background-color: var(--background-color);">
                 <thead style="position: sticky; top: 0; background: var(--background-color); z-index: 2;">
                     <tr>
                         <!-- Suggestion/Name (s) -->
-                        <th scope="col" style="text-align: left; padding: 10px;">
+                        <th scope="col">
                             <a href="/bangs?page=<%= pagination.currentPage %>&per_page=<%= pagination.perPage %>&sort_key=s&direction=<%= (sortKey === 's' && direction === 'asc') ? 'desc' : 'asc' %>&search=<%= search %>"
                                style="text-decoration: none; color: inherit; display: flex; align-items: center; gap: 5px;"
                                aria-label="Sort by suggestion <%= (sortKey === 's' && direction === 'asc') ? 'descending' : 'ascending' %>">
@@ -53,7 +53,7 @@
                             </a>
                         </th>
                         <!-- Trigger (t) -->
-                        <th scope="col" style="text-align: left; padding: 10px;">
+                        <th scope="col">
                             <a href="/bangs?page=<%= pagination.currentPage %>&per_page=<%= pagination.perPage %>&sort_key=t&direction=<%= (sortKey === 't' && direction === 'asc') ? 'desc' : 'asc' %>&search=<%= search %>"
                                style="text-decoration: none; color: inherit; display: flex; align-items: center; gap: 5px;"
                                aria-label="Sort by trigger <%= (sortKey === 't' && direction === 'asc') ? 'descending' : 'ascending' %>">
@@ -66,7 +66,7 @@
                             </a>
                         </th>
                         <!-- Domain (d) -->
-                        <th scope="col" style="text-align: left; padding: 10px;">
+                        <th scope="col">
                             <a href="/bangs?page=<%= pagination.currentPage %>&per_page=<%= pagination.perPage %>&sort_key=d&direction=<%= (sortKey === 'd' && direction === 'asc') ? 'desc' : 'asc' %>&search=<%= search %>"
                                style="text-decoration: none; color: inherit; display: flex; align-items: center; gap: 5px;"
                                aria-label="Sort by domain <%= (sortKey === 'd' && direction === 'asc') ? 'descending' : 'ascending' %>">
@@ -79,7 +79,7 @@
                             </a>
                         </th>
                         <!-- URL (u) -->
-                        <th scope="col" style="text-align: left; padding: 10px;">
+                        <th scope="col">
                              <a href="/bangs?page=<%= pagination.currentPage %>&per_page=<%= pagination.perPage %>&sort_key=u&direction=<%= (sortKey === 'u' && direction === 'asc') ? 'desc' : 'asc' %>&search=<%= search %>"
                                style="text-decoration: none; color: inherit; display: flex; align-items: center; gap: 5px;"
                                aria-label="Sort by URL <%= (sortKey === 'u' && direction === 'asc') ? 'descending' : 'ascending' %>">
@@ -92,7 +92,7 @@
                             </a>
                         </th>
                         <!-- Category (c) -->
-                        <th scope="col" style="text-align: left; padding: 10px;">
+                        <th scope="col">
                              <a href="/bangs?page=<%= pagination.currentPage %>&per_page=<%= pagination.perPage %>&sort_key=c&direction=<%= (sortKey === 'c' && direction === 'asc') ? 'desc' : 'asc' %>&search=<%= search %>"
                                style="text-decoration: none; color: inherit; display: flex; align-items: center; gap: 5px;"
                                aria-label="Sort by Category <%= (sortKey === 'c' && direction === 'asc') ? 'descending' : 'ascending' %>">
@@ -105,7 +105,7 @@
                             </a>
                         </th>
                         <!-- Subcategory (sc) -->
-                        <th scope="col" style="text-align: left; padding: 10px;">
+                        <th scope="col">
                              <a href="/bangs?page=<%= pagination.currentPage %>&per_page=<%= pagination.perPage %>&sort_key=sc&direction=<%= (sortKey === 'sc' && direction === 'asc') ? 'desc' : 'asc' %>&search=<%= search %>"
                                style="text-decoration: none; color: inherit; display: flex; align-items: center; gap: 5px;"
                                aria-label="Sort by Subcategory <%= (sortKey === 'sc' && direction === 'asc') ? 'descending' : 'ascending' %>">
@@ -118,7 +118,7 @@
                             </a>
                         </th>
                         <!-- Rank (r) -->
-                        <th scope="col" style="text-align: left; padding: 10px;">
+                        <th scope="col">
                              <a href="/bangs?page=<%= pagination.currentPage %>&per_page=<%= pagination.perPage %>&sort_key=r&direction=<%= (sortKey === 'r' && direction === 'asc') ? 'desc' : 'asc' %>&search=<%= search %>"
                                style="text-decoration: none; color: inherit; display: flex; align-items: center; gap: 5px;"
                                aria-label="Sort by Rank <%= (sortKey === 'r' && direction === 'asc') ? 'descending' : 'ascending' %>">
@@ -138,21 +138,21 @@
                     <% for (let i = 0; i < data.length; i++) { %>
                         <tr>
                             <!-- Suggestion/Name (s) -->
-                             <td style="padding: 10px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;"><%~ data[i].s %></td>
+                             <td class="truncated-cell"><%~ data[i].s %></td>
                             <!-- Trigger (t) -->
-                            <td style="padding: 10px;">
+                            <td>
                                 <code>!<%~ data[i].t %></code>
                             </td>
                             <!-- Domain (d) -->
-                            <td style="padding: 10px;">
+                            <td>
                                 <a href="https://<%~ data[i].d %>" title="<%~ data[i].d %>" target="_blank" rel="noopener noreferrer">
                                     <%~ data[i].d %>
                                 </a>
                             </td>
                              <!-- URL (u) -->
-                             <td style="padding: 10px; white-space: nowrap; overflow: auto;">
+                             <td class="catalog-url">
                                 <div style="display: flex; gap: 5px; align-items: center;">
-                                    <img loading="lazy" src="<%~ utils.getFaviconUrl(data[i].u) %>" style="width: 16px; height: 16px; border-radius: 50%;">
+                                    <img loading="lazy" src="<%~ utils.getFaviconUrl(data[i].u) %>" class="result-favicon">
                                     <span class="preview">
                                         <a href="<%~ data[i].u.replace('{{{s}}}', '') %>" style="overflow: auto; white-space: nowrap;" title="<%~ data[i].u %>" target="_blank" rel="noopener noreferrer">
                                             <%~ data[i].u %>
@@ -162,11 +162,11 @@
                                 </div>
                             </td>
                              <!-- Category (c) -->
-                             <td style="padding: 10px;"><%~ data[i].c %></td>
+                             <td><%~ data[i].c %></td>
                              <!-- Subcategory (sc) -->
-                             <td style="padding: 10px;"><%~ data[i].sc %></td>
+                             <td><%~ data[i].sc %></td>
                              <!-- Rank (r) -->
-                             <td style="padding: 10px;"><%~ data[i].r %></td>
+                             <td><%~ data[i].r %></td>
                         </tr>
                     <% } %>
                 </tbody>

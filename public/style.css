@@ -582,6 +582,65 @@ td {
     overflow: auto;
 }
 
+.results-table > thead > tr > th,
+.results-table > tbody > tr > td {
+    padding: 10px;
+}
+
+.results-table > thead > tr > th {
+    text-align: left;
+}
+
+.results-table .truncated-cell {
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.results-table .catalog-url {
+    white-space: nowrap;
+}
+
+.results-table .result-url {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    overflow: auto;
+    white-space: nowrap;
+}
+
+.results-table .result-favicon {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+}
+
+.results-table .result-code {
+    background: var(--code-background);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.8em;
+}
+
+.results-table .result-menu {
+    top: 100%;
+    left: 0;
+    z-index: 1;
+    border: solid 1px var(--summary-content-border-color);
+    display: flex;
+    flex-direction: column;
+    padding: 10px;
+    background-color: var(--background-color);
+    border-radius: 4px;
+    min-width: 150px;
+    gap: 10px;
+}
+
+.results-table .result-menu > a {
+    display: inline-flex;
+    align-items: center;
+}
+
 tr {
     border-bottom: 1px solid var(--tr-border-color);
 }

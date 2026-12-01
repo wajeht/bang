@@ -39,17 +39,17 @@
     <% if (searchQuery) { %>
         <section style="display: flex; flex-direction: column; gap: 10px;">
             <% if (totalResults > 0) { %>
-                <table style="width: 100%; border-collapse: collapse;">
+                <table class="results-table" style="width: 100%; border-collapse: collapse;">
                     <thead style="position: sticky; top: 0; background: var(--background-color); z-index: 2;">
                         <tr>
-                            <th scope="col" style="text-align: left; padding: 10px;">📂 Type</th>
-                            <th scope="col" style="text-align: left; padding: 10px;">📝 Title/Name</th>
-                            <th scope="col" style="text-align: left; padding: 10px;">⚡ Trigger</th>
-                            <th scope="col" style="text-align: left; padding: 10px;">🔗 URL</th>
-                            <th scope="col" style="text-align: left; padding: 10px;">📄 Details</th>
-                            <th scope="col" style="text-align: left; padding: 10px;">📌 Status</th>
-                            <th scope="col" style="text-align: left; padding: 10px;">📅 Created</th>
-                            <th scope="col" style="text-align: left; padding: 10px;">🚀 Actions</th>
+                            <th scope="col">📂 Type</th>
+                            <th scope="col">📝 Title/Name</th>
+                            <th scope="col">⚡ Trigger</th>
+                            <th scope="col">🔗 URL</th>
+                            <th scope="col">📄 Details</th>
+                            <th scope="col">📌 Status</th>
+                            <th scope="col">📅 Created</th>
+                            <th scope="col">🚀 Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -60,32 +60,32 @@
                                 const plainTitle = utils.stripHtmlTags(bookmark.title);
                             %>
                                 <tr>
-                                    <td style="padding: 10px;">
+                                    <td>
                                         <a href="/bookmarks?id=<%~ bookmark.id %>">⭐️ Bookmark</a>
                                     </td>
-                                    <td style="padding: 10px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;">
+                                    <td class="truncated-cell">
                                         <%~ bookmark.title || 'Untitled' %>
                                     </td>
-                                    <td style="padding: 10px;">-</td>
-                                    <td style="padding: 10px;">
-                                        <a href="<%= plainUrl %>" style="overflow: auto; white-space: nowrap; display: flex; align-items: center; gap: 5px;" title="<%= plainTitle %>" target="_blank" rel="noopener noreferrer">
-                                            <img loading="lazy" src="<%~ utils.getFaviconUrl(plainUrl) %>" style="width: 16px; height: 16px; border-radius: 50%;">
+                                    <td>-</td>
+                                    <td>
+                                        <a href="<%= plainUrl %>" class="result-url" title="<%= plainTitle %>" target="_blank" rel="noopener noreferrer">
+                                            <img loading="lazy" src="<%~ utils.getFaviconUrl(plainUrl) %>" class="result-favicon">
                                             <%~ bookmark.url %>
                                         </a>
                                     </td>
-                                    <td style="padding: 10px;">-</td>
-                                    <td style="padding: 10px;">
+                                    <td>-</td>
+                                    <td>
                                         <%= bookmark.pinned ? '📌 Pinned' : '📍 Unpinned' %>
                                     </td>
-                                    <td style="padding: 10px;">
+                                    <td>
                                         <time datetime="<%= bookmark.created_at %>"><%= utils.formatDateInTimezone(bookmark.created_at, state.user.timezone).fullString %></time>
                                     </td>
-                                    <td style="padding: 10px;">
+                                    <td>
                                         <details style="position: relative;">
                                             <summary aria-label="Actions for <%= plainTitle || 'Untitled' %>">Actions</summary>
-                                            <div style="position: absolute; top: 100%; left: 0; z-index: 1; border: solid 1px var(--summary-content-border-color); display: flex; flex-direction: column; padding: 10px; background-color: var(--background-color); border-radius: 4px; min-width: 150px; gap: 10px;" role="menu">
-                                                <a href="/bookmarks/<%= bookmark.id %>/edit" style="display: inline-flex; align-items: center;" role="menuitem">✏️ Edit</a>
-                                                <a href="<%= plainUrl %>" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center;" role="menuitem">🔗 Visit</a>
+                                            <div class="result-menu" style="position: absolute;" role="menu">
+                                                <a href="/bookmarks/<%= bookmark.id %>/edit" role="menuitem">✏️ Edit</a>
+                                                <a href="<%= plainUrl %>" target="_blank" rel="noopener noreferrer" role="menuitem">🔗 Visit</a>
                                             </div>
                                         </details>
                                     </td>
@@ -99,40 +99,40 @@
                                 const plainUrl = utils.stripHtmlTags(action.url);
                             %>
                                 <tr>
-                                    <td style="padding: 10px;">
+                                    <td>
                                         <a href="/actions?id=<%~ action.id %>">🚀 Action</a>
                                     </td>
-                                    <td style="padding: 10px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;">
+                                    <td class="truncated-cell">
                                         <%~ action.name %>
                                     </td>
-                                    <td style="padding: 10px;">
-                                        <code style="background: var(--code-background); padding: 2px 6px; border-radius: 4px; font-size: 0.8em;"><%~ action.trigger %></code>
+                                    <td>
+                                        <code class="result-code"><%~ action.trigger %></code>
                                     </td>
-                                    <td style="padding: 10px;">
-                                        <a href="<%= plainUrl %>" style="overflow: auto; white-space: nowrap; display: flex; align-items: center; gap: 5px;" title="<%= plainUrl %>" target="_blank" rel="noopener noreferrer">
-                                            <img loading="lazy" src="<%~ utils.getFaviconUrl(plainUrl) %>" style="width: 16px; height: 16px; border-radius: 50%;">
+                                    <td>
+                                        <a href="<%= plainUrl %>" class="result-url" title="<%= plainUrl %>" target="_blank" rel="noopener noreferrer">
+                                            <img loading="lazy" src="<%~ utils.getFaviconUrl(plainUrl) %>" class="result-favicon">
                                             <%~ action.url %>
                                         </a>
                                     </td>
-                                    <td style="padding: 10px;">
-                                        <code style="background: var(--code-background); padding: 2px 6px; border-radius: 4px; font-size: 0.8em;"><%~ action.action_type %></code>
+                                    <td>
+                                        <code class="result-code"><%~ action.action_type %></code>
                                     </td>
-                                    <td style="padding: 10px;">
+                                    <td>
                                         <% if (action.usage_count) { %>
                                             📊 <%= action.usage_count %> uses
                                         <% } else { %>
                                             📊 0 uses
                                         <% } %>
                                     </td>
-                                    <td style="padding: 10px;">
+                                    <td>
                                         <time datetime="<%= action.created_at %>"><%= utils.formatDateInTimezone(action.created_at, state.user.timezone).fullString %></time>
                                     </td>
-                                    <td style="padding: 10px;">
+                                    <td>
                                         <details style="position: relative;">
                                             <summary aria-label="Actions for <%= utils.stripHtmlTags(action.name) %>">Actions</summary>
-                                            <div style="position: absolute; top: 100%; left: 0; z-index: 1; border: solid 1px var(--summary-content-border-color); display: flex; flex-direction: column; padding: 10px; background-color: var(--background-color); border-radius: 4px; min-width: 150px; gap: 10px;" role="menu">
-                                                <a href="/actions/<%= action.id %>/edit" style="display: inline-flex; align-items: center;" role="menuitem">✏️ Edit</a>
-                                                <a href="<%= plainUrl %>" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center;" role="menuitem">🔗 Visit</a>
+                                            <div class="result-menu" style="position: absolute;" role="menu">
+                                                <a href="/actions/<%= action.id %>/edit" role="menuitem">✏️ Edit</a>
+                                                <a href="<%= plainUrl %>" target="_blank" rel="noopener noreferrer" role="menuitem">🔗 Visit</a>
                                             </div>
                                         </details>
                                     </td>
@@ -146,31 +146,31 @@
                                 const plainTitle = utils.stripHtmlTags(note.title);
                             %>
                                 <tr>
-                                    <td style="padding: 10px;">
+                                    <td>
                                         <a href="/notes?id=<%~ note.id %>">📝 Note</a>
                                     </td>
-                                    <td style="padding: 10px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;">
+                                    <td class="truncated-cell">
                                         <a href="/notes/<%= note.id %>" title="<%= plainTitle %>">
                                             <%~ note.title %>
                                         </a>
                                     </td>
-                                    <td style="padding: 10px;">-</td>
-                                    <td style="padding: 10px;">-</td>
-                                    <td style="padding: 10px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;">
+                                    <td>-</td>
+                                    <td>-</td>
+                                    <td class="truncated-cell">
                                         <%~ note.content ? note.content.substring(0, notePreviewLength) + (note.content.length > notePreviewLength ? '...' : '') : 'No content' %>
                                     </td>
-                                    <td style="padding: 10px;">
+                                    <td>
                                         <%= note.pinned ? '📌 Pinned' : '📍 Unpinned' %>
                                     </td>
-                                    <td style="padding: 10px;">
+                                    <td>
                                         <time datetime="<%= note.created_at %>"><%= utils.formatDateInTimezone(note.created_at, state.user.timezone).fullString %></time>
                                     </td>
-                                    <td style="padding: 10px;">
+                                    <td>
                                         <details style="position: relative;">
                                             <summary aria-label="Actions for note <%= plainTitle %>">Actions</summary>
-                                            <div style="position: absolute; top: 100%; left: 0; z-index: 1; border: solid 1px var(--summary-content-border-color); display: flex; flex-direction: column; padding: 10px; background-color: var(--background-color); border-radius: 4px; min-width: 150px; gap: 10px;" role="menu">
-                                                <a href="/notes/<%= note.id %>/edit" style="display: inline-flex; align-items: center;" role="menuitem">✏️ Edit</a>
-                                                <a href="/notes/<%= note.id %>" style="display: inline-flex; align-items: center;" role="menuitem">👁️ View</a>
+                                            <div class="result-menu" style="position: absolute;" role="menu">
+                                                <a href="/notes/<%= note.id %>/edit" role="menuitem">✏️ Edit</a>
+                                                <a href="/notes/<%= note.id %>" role="menuitem">👁️ View</a>
                                             </div>
                                         </details>
                                     </td>
@@ -182,29 +182,29 @@
                         <% if (results.tabs && results.tabs.length > 0) { %>
                             <% results.tabs.forEach(function(tab) { %>
                                 <tr>
-                                    <td style="padding: 10px;">
+                                    <td>
                                         <a href="/tabs?id=<%~ tab.id %>">🔗 Tab</a>
                                     </td>
-                                    <td style="padding: 10px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;">
+                                    <td class="truncated-cell">
                                         <%~ tab.title %>
                                     </td>
-                                    <td style="padding: 10px;">
-                                        <code style="background: var(--code-background); padding: 2px 6px; border-radius: 4px; font-size: 0.8em;"><%~ tab.trigger %></code>
+                                    <td>
+                                        <code class="result-code"><%~ tab.trigger %></code>
                                     </td>
-                                    <td style="padding: 10px;">-</td>
-                                    <td style="padding: 10px;">
+                                    <td>-</td>
+                                    <td>
                                         <span style="background: var(--tag-background); color: var(--tag-color); padding: 2px 8px; border-radius: 12px; font-size: 0.8em;"><%= tab.items_count %> items</span>
                                     </td>
-                                    <td style="padding: 10px;">-</td>
-                                    <td style="padding: 10px;">
+                                    <td>-</td>
+                                    <td>
                                         <time datetime="<%= tab.created_at %>"><%= utils.formatDateInTimezone(tab.created_at, state.user.timezone).fullString %></time>
                                     </td>
-                                    <td style="padding: 10px;">
+                                    <td>
                                         <details style="position: relative;">
                                             <summary aria-label="Actions for tab <%= utils.stripHtmlTags(tab.title) %>">Actions</summary>
-                                            <div style="position: absolute; top: 100%; left: 0; z-index: 1; border: solid 1px var(--summary-content-border-color); display: flex; flex-direction: column; padding: 10px; background-color: var(--background-color); border-radius: 4px; min-width: 150px; gap: 10px;" role="menu">
-                                                <a href="/tabs/<%= tab.id %>/edit" style="display: inline-flex; align-items: center;" role="menuitem">✏️ Edit</a>
-                                                <a href="/tabs/<%= tab.id %>/launch" style="display: inline-flex; align-items: center;" role="menuitem">🚀 Launch</a>
+                                            <div class="result-menu" style="position: absolute;" role="menu">
+                                                <a href="/tabs/<%= tab.id %>/edit" role="menuitem">✏️ Edit</a>
+                                                <a href="/tabs/<%= tab.id %>/launch" role="menuitem">🚀 Launch</a>
                                             </div>
                                         </details>
                                     </td>
@@ -216,48 +216,48 @@
                         <% if (results.reminders.data && results.reminders.data.length > 0) { %>
                             <% results.reminders.data.forEach(function(reminder) { %>
                                 <tr>
-                                    <td style="padding: 10px;">
+                                    <td>
                                         <a href="/reminders?id=<%~ reminder.id %>">⏰ Reminder</a>
                                     </td>
-                                    <td style="padding: 10px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;">
+                                    <td class="truncated-cell">
                                         <a href="/reminders?id=<%= reminder.id %>" title="<%= utils.stripHtmlTags(reminder.title) %>">
                                             <%~ reminder.title %>
                                         </a>
                                     </td>
-                                    <td style="padding: 10px;">-</td>
-                                    <td style="padding: 10px;">
+                                    <td>-</td>
+                                    <td>
                                         <% if (reminder.content && reminder.content.startsWith('http')) { %>
-                                            <a href="<%= utils.stripHtmlTags(reminder.content) %>" target="_blank" rel="noopener noreferrer" style="overflow: auto; white-space: nowrap; display: flex; align-items: center; gap: 5px;" title="<%= utils.stripHtmlTags(reminder.content) %>">
-                                                <img loading="lazy" src="<%~ utils.getFaviconUrl(utils.stripHtmlTags(reminder.content)) %>" style="width: 16px; height: 16px; border-radius: 50%;">
+                                            <a href="<%= utils.stripHtmlTags(reminder.content) %>" target="_blank" rel="noopener noreferrer" class="result-url" title="<%= utils.stripHtmlTags(reminder.content) %>">
+                                                <img loading="lazy" src="<%~ utils.getFaviconUrl(utils.stripHtmlTags(reminder.content)) %>" class="result-favicon">
                                                 <%~ reminder.content %>
                                             </a>
                                         <% } else { %>
                                             -
                                         <% } %>
                                     </td>
-                                    <td style="padding: 10px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;">
+                                    <td class="truncated-cell">
                                         <% if (reminder.content && !reminder.content.startsWith('http')) { %>
                                             <%~ reminder.content.substring(0, 100) + (reminder.content.length > 100 ? '...' : '') %>
                                         <% } else { %>
-                                            <code style="background: var(--code-background); padding: 2px 6px; border-radius: 4px; font-size: 0.8em;"><%= reminder.frequency || 'once' %></code>
+                                            <code class="result-code"><%= reminder.frequency || 'once' %></code>
                                         <% } %>
                                     </td>
-                                    <td style="padding: 10px;">
+                                    <td>
                                         <% if (reminder.due_date) { %>
                                             ⏰ <%= utils.formatDateInTimezone(reminder.due_date, state.user.timezone).fullString %>
                                         <% } else { %>
                                             -
                                         <% } %>
                                     </td>
-                                    <td style="padding: 10px;">
+                                    <td>
                                         <time datetime="<%= reminder.created_at %>"><%= utils.formatDateInTimezone(reminder.created_at, state.user.timezone).fullString %></time>
                                     </td>
-                                    <td style="padding: 10px;">
+                                    <td>
                                         <details style="position: relative;">
                                             <summary aria-label="Actions for reminder <%= utils.stripHtmlTags(reminder.title) %>">Actions</summary>
-                                            <div style="position: absolute; top: 100%; left: 0; z-index: 1; border: solid 1px var(--summary-content-border-color); display: flex; flex-direction: column; padding: 10px; background-color: var(--background-color); border-radius: 4px; min-width: 150px; gap: 10px;" role="menu">
-                                                <a href="/reminders/<%= reminder.id %>/edit" style="display: inline-flex; align-items: center;" role="menuitem">✏️ Edit</a>
-                                                <a href="/reminders/<%= reminder.id %>" style="display: inline-flex; align-items: center;" role="menuitem">👁️ View</a>
+                                            <div class="result-menu" style="position: absolute;" role="menu">
+                                                <a href="/reminders/<%= reminder.id %>/edit" role="menuitem">✏️ Edit</a>
+                                                <a href="/reminders/<%= reminder.id %>" role="menuitem">👁️ View</a>
                                             </div>
                                         </details>
                                     </td>
