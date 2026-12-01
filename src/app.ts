@@ -1,6 +1,7 @@
 import { config } from './config.js';
 import { Server } from 'node:http';
-import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
+import { brotliCompress, brotliCompressSync, constants, gzip, gzipSync } from 'node:zlib';
+import { promisify } from 'node:util';
 import type { NextFunction, Request, Response } from 'express';
 import { createContext } from './context.js';
 import type { AppContext } from './type.js';
@@ -24,7 +25,11 @@ const JSON_CACHE_LIMIT = 16;
 
 const LARGE_JSON_CACHE_LIMIT = 8;
 
-const LARGE_JSON_CAPTURE_LIMIT = 2;
+const LARGE_JSON_CAPTURE_LIMIT = 4;
+
+const gzipAsync = promisify(gzip);
+
+const brotliAsync = promisify(brotliCompress);
 
 const REGEX_NO_TRANSFORM = /(?:^|,)\s*no-transform\s*(?:,|$)/i;
 
@@ -46,6 +51,11 @@ type WriteCallback = (error: Error | null | undefined) => void;
 interface CachedBody {
     body?: Buffer;
     compressed?: Buffer;
+}
+
+interface CompressionJob {
+    readonly body: Buffer;
+    readonly compressed: Promise<Buffer | undefined>;
 }
 
 interface PreparedHtml {
@@ -128,6 +138,7 @@ function createBufferedCompression(response: Response) {
 
     // A few large JSON responses should not evict frequently used smaller bodies.
     const cachedLargeJson = new Map<string, CachedBody>();
+    const largeJobs = new Map<string, CompressionJob>();
 
     const capturedChunks = new WeakMap<Response, Buffer[]>();
 
@@ -155,6 +166,52 @@ function createBufferedCompression(response: Response) {
             capturedChunks.delete(res);
             capturing.delete(key);
         });
+    }
+
+    function compressLargeBody(key: string, encoding: string, input: Buffer) {
+        const job = largeJobs.get(key);
+
+        if (job) return job.body.equals(input) ? job : undefined;
+
+        // Stream an isolated response so a single reader can receive the first bytes sooner.
+        if (
+            pending <= 1 ||
+            capturing.has(key) ||
+            largeJobs.size + capturing.size >= LARGE_JSON_CAPTURE_LIMIT
+        ) {
+            return undefined;
+        }
+
+        const body = Buffer.from(input);
+
+        const result =
+            encoding === 'gzip'
+                ? gzipAsync(body, { level: body.length >= LARGE_RESPONSE_BYTES ? 4 : undefined })
+                : brotliAsync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } });
+
+        const compressed = result
+            .then(
+                (bytes) => {
+                    rememberResponse(
+                        cachedLargeJson,
+                        key,
+                        { body, compressed: bytes },
+                        LARGE_JSON_CACHE_LIMIT,
+                    );
+
+                    return bytes;
+                },
+                () => undefined,
+            )
+            .finally(() => {
+                largeJobs.delete(key);
+            });
+
+        const started = { body, compressed };
+
+        largeJobs.set(key, started);
+
+        return started;
     }
 
     // compression streams its encoded output through the original write method.
@@ -191,12 +248,22 @@ function createBufferedCompression(response: Response) {
         if (req.method !== 'GET' || !encoding) return next();
 
         const end = res.end.bind(res);
+        let ending = false;
 
         res.end = function endBufferedBody(
             body?: ResponseBody,
             bodyEncoding?: BufferEncoding | (() => void),
             callback?: () => void,
         ) {
+            if (ending) return res;
+
+            function finish(output: ResponseBody | undefined) {
+                // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Preserve Node's end() overloads.
+                return typeof bodyEncoding === 'string'
+                    ? end(output, bodyEncoding, callback)
+                    : end(output, bodyEncoding);
+            }
+
             const input = body;
 
             const isBuffered =
@@ -273,12 +340,40 @@ function createBufferedCompression(response: Response) {
                     res.removeHeader('Content-Length');
                     body = compressed;
                 } else if (key && !res.destroyed) {
-                    const captureLimit = isLarge ? LARGE_JSON_CAPTURE_LIMIT : RESPONSE_CACHE_LIMIT;
+                    const job = isLarge ? compressLargeBody(key, encoding, input) : undefined;
 
-                    // Large JSON is expensive to compress again after an edit.
+                    if (job) {
+                        ending = true;
+
+                        void job.compressed
+                            .then((bytes) => {
+                                if (bytes && !res.headersSent && !res.destroyed) {
+                                    res.setHeader('Content-Encoding', encoding);
+                                    res.removeHeader('Content-Length');
+
+                                    finish(bytes);
+
+                                    return;
+                                }
+
+                                finish(job.body);
+                            })
+                            .catch(next);
+
+                        return res;
+                    }
+
+                    const captureLimit = isLarge
+                        ? LARGE_JSON_CAPTURE_LIMIT - largeJobs.size
+                        : RESPONSE_CACHE_LIMIT;
+
                     if (!cached && !isLarge) {
                         rememberResponse(cache, key, {}, limit);
-                    } else if (!capturing.has(key) && capturing.size < captureLimit) {
+                    } else if (
+                        !capturing.has(key) &&
+                        !largeJobs.has(key) &&
+                        capturing.size < captureLimit
+                    ) {
                         capture(
                             res,
                             key,
@@ -291,10 +386,7 @@ function createBufferedCompression(response: Response) {
                 }
             }
 
-            // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Preserve Node's end() overloads.
-            return typeof bodyEncoding === 'string'
-                ? end(body, bodyEncoding, callback)
-                : end(body, bodyEncoding);
+            return finish(body);
         };
 
         next();
