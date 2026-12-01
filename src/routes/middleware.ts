@@ -309,7 +309,7 @@ export function createSetupAppLocals(ctx: AppContext) {
 }
 
 export function createCsrfMiddleware(ctx: AppContext) {
-    const { csrfSynchronisedProtection, generateToken } = ctx.libs.csrfSync({
+    const { csrfSynchronisedProtection, generateToken, getTokenFromState } = ctx.libs.csrfSync({
         getTokenFromRequest: (req: Request) => {
             if (req.body && req.body.csrfToken) {
                 return req.body.csrfToken;
@@ -347,12 +347,11 @@ export function createCsrfMiddleware(ctx: AppContext) {
         },
         (req: Request, res: Response, next: NextFunction) => {
             try {
+                const previousToken = getTokenFromState(req);
                 res.locals.csrfToken = generateToken(req);
 
-                // Ensure session is saved after CSRF token generation
-                // This is needed because saveUninitialized: false means
-                // the session won't auto-save for new visitors
-                if (req.session) {
+                // Persist newly generated tokens. The session middleware handles subsequent changes.
+                if (req.session && previousToken !== res.locals.csrfToken) {
                     req.session.save((err) => {
                         if (err) {
                             ctx.logger
