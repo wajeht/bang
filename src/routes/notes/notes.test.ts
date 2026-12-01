@@ -4,7 +4,7 @@ import {
     createUnauthenticatedAgent,
 } from '../../tests/api-test-utils.js';
 import request from 'supertest';
-import { db, app } from '../../tests/test-setup.js';
+import { db, app, createTestUser } from '../../tests/test-setup.js';
 import { describe, it, expect } from 'vite-plus/test';
 
 describe('Notes Routes', () => {
@@ -106,6 +106,43 @@ describe('Notes Routes', () => {
             expect(last.body.pagination).toMatchObject({ total: 3, lastPage: 2, hasNext: false });
             expect(pastEnd.body.data).toHaveLength(0);
             expect(pastEnd.body.pagination).toMatchObject({ total: 3, lastPage: 2 });
+        });
+
+        it('should preserve accented prefix matches as a collection grows', async () => {
+            const { agent, user } = await authenticateApiAgent(app);
+            const other = await createTestUser('other@example.com');
+            const mainNote = { title: 'Own note', content: 'Re\u0301ference' };
+
+            const [{ id }] = await db('notes')
+                .insert({ ...mainNote, user_id: user.id, id: 8_192 })
+                .returning('id');
+
+            await db('notes').insert([
+                { ...mainNote, user_id: other.id },
+                { ...mainNote, user_id: user.id, hidden: true },
+            ]);
+
+            await agent.get('/api/notes?search=ReFe').expect(200);
+
+            const small = await agent.get('/api/notes?search=ReFe').expect(200);
+            expect(small.body.data).toMatchObject([{ id }]);
+
+            const [{ id: longId }] = await db('notes')
+                .insert({
+                    user_id: user.id,
+                    title: 'Long note',
+                    content: `${'padding '.repeat(4_200)}Référence`,
+                })
+                .returning('id');
+
+            const large = await agent.get('/api/notes?search=ReFe').expect(200);
+            expect(large.body.data).toHaveLength(2);
+            expect(large.body.data).toEqual(
+                expect.arrayContaining([
+                    expect.objectContaining({ id }),
+                    expect.objectContaining({ id: longId }),
+                ]),
+            );
         });
 
         it('should keep search in sync when pinning and editing notes', async () => {
