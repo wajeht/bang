@@ -42,6 +42,73 @@ interface CachedHtml {
     compressed?: Buffer;
 }
 
+interface PreparedHtml {
+    text: string;
+    bytes: Buffer;
+    etag: string;
+}
+
+function rememberHtml<T>(entries: Map<string, T>, key: string, entry: T) {
+    if (!entries.has(key) && entries.size >= BUFFERED_HTML_CACHE_LIMIT) {
+        const oldest = entries.keys().next().value;
+
+        if (oldest !== undefined) entries.delete(oldest);
+    }
+
+    entries.set(key, entry);
+}
+
+function reusePreparedHtml(response: Response) {
+    const preparedPages = new Map<string, PreparedHtml | null>();
+    const defaultEtag: (bytes: Buffer) => string = response.app.get('etag fn');
+    const send = response.send;
+
+    response.send = function sendPreparedHtml(body) {
+        const { req } = this;
+
+        if (
+            // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Express send() accepts strings and non-HTML bodies.
+            typeof body !== 'string' ||
+            body.length < 1024 ||
+            body.length > BUFFERED_HTML_LIMIT ||
+            req.method !== 'GET' ||
+            !req.sessionID ||
+            this.statusCode !== 200 ||
+            this.headersSent ||
+            this.app.get('etag fn') !== defaultEtag ||
+            this.hasHeader('Content-Type') ||
+            this.hasHeader('Content-Encoding') ||
+            this.hasHeader('Content-Disposition') ||
+            this.hasHeader('ETag') ||
+            REGEX_NO_STORE.test(this.get('Cache-Control') ?? '')
+        ) {
+            return send.call(this, body);
+        }
+
+        const key = `${req.sessionID}:${req.originalUrl}`;
+        let page = preparedPages.get(key);
+
+        if (page === undefined) {
+            rememberHtml(preparedPages, key, null);
+
+            return send.call(this, body);
+        }
+
+        if (page?.text !== body) {
+            const bytes = Buffer.from(body);
+
+            page = { text: body, bytes, etag: defaultEtag(bytes) };
+
+            if (bytes.length <= BUFFERED_HTML_LIMIT) rememberHtml(preparedPages, key, page);
+        }
+
+        this.type('html');
+        this.set('ETag', page.etag);
+
+        return send.call(this, page.bytes);
+    };
+}
+
 function createBufferedHtmlCompression(response: Response) {
     let pending = 0;
 
@@ -51,16 +118,6 @@ function createBufferedHtmlCompression(response: Response) {
 
     const capturing = new Set<string>();
 
-    function remember(key: string, entry: CachedHtml) {
-        if (!cachedHtml.has(key) && cachedHtml.size >= BUFFERED_HTML_CACHE_LIMIT) {
-            const oldest = cachedHtml.keys().next().value;
-
-            if (oldest !== undefined) cachedHtml.delete(oldest);
-        }
-
-        cachedHtml.set(key, entry);
-    }
-
     function capture(res: Response, key: string, encoding: string, body: Buffer) {
         const chunks: Buffer[] = [];
 
@@ -69,7 +126,7 @@ function createBufferedHtmlCompression(response: Response) {
 
         res.once('finish', () => {
             if (chunks.length && res.get('Content-Encoding') === encoding) {
-                remember(key, { body, compressed: Buffer.concat(chunks) });
+                rememberHtml(cachedHtml, key, { body, compressed: Buffer.concat(chunks) });
             }
         });
         res.once('close', () => {
@@ -159,7 +216,7 @@ function createBufferedHtmlCompression(response: Response) {
                               });
 
                     if (key) {
-                        remember(key, {
+                        rememberHtml(cachedHtml, key, {
                             body: match?.body ?? Buffer.from(body),
                             compressed: encoding === 'br' || level === 6 ? compressed : undefined,
                         });
@@ -173,7 +230,7 @@ function createBufferedHtmlCompression(response: Response) {
                 } else if (key && !res.destroyed) {
                     // A second visit justifies holding the response and stream output.
                     if (!cached) {
-                        remember(key, {});
+                        rememberHtml(cachedHtml, key, {});
                     } else if (!capturing.has(key) && capturing.size < BUFFERED_HTML_CACHE_LIMIT) {
                         capture(res, key, encoding, match?.body ?? Buffer.from(body));
                     }
@@ -197,6 +254,8 @@ export async function createApp() {
 
     const app = ctx.libs.express();
     const bufferedHtml = createBufferedHtmlCompression(app.response);
+
+    reusePreparedHtml(app.response);
 
     if (ctx.config.app.env === 'production') {
         app.enable('view cache');
