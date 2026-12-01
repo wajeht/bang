@@ -22,6 +22,33 @@ describe('General Routes', () => {
             expect(response.text).toContain('Bang');
         });
 
+        it('should preserve the homepage body and ETag when buffering gzip', async () => {
+            const { agent } = await authenticateAgent(app);
+
+            await agent.get('/').expect(200);
+
+            const identity = await agent.get('/').set('Accept-Encoding', 'identity').expect(200);
+
+            const gzip = await agent
+                .get('/')
+                .set('Accept-Encoding', 'gzip, deflate')
+                .expect(200)
+                .expect('Content-Encoding', 'gzip')
+                .expect('Vary', /Accept-Encoding/i);
+
+            expect(gzip.text).toBe(identity.text);
+            expect(gzip.headers.etag).toBe(identity.headers.etag);
+            expect(Number(gzip.headers['content-length'])).toBeLessThan(
+                Number(identity.headers['content-length']),
+            );
+
+            await agent
+                .get('/')
+                .set('Accept-Encoding', 'gzip, deflate')
+                .set('If-None-Match', identity.headers.etag)
+                .expect(304);
+        });
+
         it('should send plain searches to the default provider without loading triggers', async () => {
             const { agent, user } = await authenticateAgent(app);
             ctx.utils.search.invalidateTriggerCache(user.id);

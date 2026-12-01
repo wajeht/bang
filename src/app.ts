@@ -1,5 +1,7 @@
 import { config } from './config.js';
 import { Server } from 'node:http';
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
+import type { NextFunction, Request, Response } from 'express';
 import { createContext } from './context.js';
 import type { AppContext } from './type.js';
 import { createRouter } from './routes/routes.js';
@@ -10,10 +12,95 @@ export const activeSockets = new Set<Socket>();
 
 const LARGE_RESPONSE_BYTES = 1024 * 1024;
 
+const BUFFERED_HTML_LIMIT = 128 * 1024;
+
+const BUFFERED_HTML_MAX_PENDING_REQUESTS = 6;
+
+const REGEX_NO_TRANSFORM = /(?:^|,)\s*no-transform\s*(?:,|$)/i;
+
+// Leave weighted and uncommon Accept-Encoding values to compression's negotiation.
+const BUFFERED_HTML_ENCODINGS = new Map([
+    ['gzip', 'gzip'],
+    ['gzip, deflate', 'gzip'],
+    ['br', 'br'],
+    ['gzip, deflate, br', 'br'],
+    ['gzip, deflate, br, zstd', 'br'],
+]);
+
+type ResponseBody = Uint8Array | string | (() => void) | null;
+
+function createBufferedHtmlCompression() {
+    let pending = 0;
+
+    function track(_req: Request, res: Response, next: NextFunction) {
+        pending++;
+
+        res.once('close', () => {
+            pending--;
+        });
+
+        next();
+    }
+
+    function compress(req: Request, res: Response, next: NextFunction) {
+        const encoding = BUFFERED_HTML_ENCODINGS.get(req.get('Accept-Encoding') ?? '');
+
+        if (req.method !== 'GET' || !encoding) return next();
+
+        const end = res.end.bind(res);
+
+        res.end = function endBufferedHtml(
+            body?: ResponseBody,
+            bodyEncoding?: BufferEncoding | (() => void),
+            callback?: () => void,
+        ) {
+            if (
+                pending <= BUFFERED_HTML_MAX_PENDING_REQUESTS &&
+                !res.headersSent &&
+                res.statusCode === 200 &&
+                Buffer.isBuffer(body) &&
+                body.length >= 1024 &&
+                body.length <= BUFFERED_HTML_LIMIT &&
+                res.get('Content-Type')?.startsWith('text/html;') &&
+                !res.hasHeader('Content-Encoding') &&
+                !res.hasHeader('Content-Disposition') &&
+                !res.hasHeader('Content-Range') &&
+                Number(res.getHeader('Content-Length')) === body.length &&
+                !REGEX_NO_TRANSFORM.test(res.get('Cache-Control') ?? '')
+            ) {
+                // Finish buffered pages without waiting for a compression stream to drain.
+                const compressed =
+                    encoding === 'gzip'
+                        ? gzipSync(body, { level: 1 })
+                        : brotliCompressSync(body, {
+                              params: {
+                                  [constants.BROTLI_PARAM_QUALITY]: 4,
+                                  [constants.BROTLI_PARAM_SIZE_HINT]: body.length,
+                              },
+                          });
+
+                res.setHeader('Content-Encoding', encoding);
+                res.setHeader('Content-Length', compressed.length);
+                body = compressed;
+            }
+
+            // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Preserve Node's end() overloads.
+            return typeof bodyEncoding === 'string'
+                ? end(body, bodyEncoding, callback)
+                : end(body, bodyEncoding);
+        };
+
+        next();
+    }
+
+    return { track, compress };
+}
+
 export async function createApp() {
     const ctx = await createContext();
 
     const app = ctx.libs.express();
+    const bufferedHtml = createBufferedHtmlCompression();
 
     if (ctx.config.app.env === 'production') {
         try {
@@ -42,6 +129,7 @@ export async function createApp() {
 
     app.set('trust proxy', 1)
         .use(ctx.middleware.requestLogger)
+        .use(bufferedHtml.track)
         .use((req, res, next) =>
             ctx.libs.compression({
                 get level() {
@@ -58,6 +146,7 @@ export async function createApp() {
         .use(ctx.middleware.rateLimit)
         .use(ctx.middleware.staticAssets)
         .use(ctx.middleware.session)
+        .use(bufferedHtml.compress)
         .use(ctx.libs.flash())
         .use(ctx.libs.express.json({ limit: '10mb' }))
         .use(ctx.libs.express.urlencoded({ extended: true, limit: '10mb' }))
