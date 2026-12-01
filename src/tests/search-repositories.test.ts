@@ -80,6 +80,61 @@ describe.each(RESOURCES)('$model repository search', (resource) => {
 });
 
 it.each([
+    {
+        table: 'bangs',
+        indexedField: 'name',
+        fields: { trigger: '!guardtest', url: 'https://example.com' },
+        metadata: { usage_count: 1 },
+    },
+    {
+        table: 'bookmarks',
+        indexedField: 'title',
+        fields: { url: 'https://example.com' },
+        metadata: { pinned: true },
+    },
+    {
+        table: 'reminders',
+        indexedField: 'title',
+        fields: { reminder_type: 'once' },
+        metadata: { due_date: '2026-12-02 09:00:00' },
+    },
+])('should rewrite $table search only when indexed fields change', async (fixture) => {
+    const { table, indexedField, fields, metadata } = fixture;
+    const user = await createTestUser('metadata@example.com');
+    const index = `${table}_fts`;
+    const [{ id }] = await db(table)
+        .insert({ user_id: user.id, [indexedField]: 'Originaltoken', ...fields })
+        .returning('id');
+
+    await db.transaction(async (trx) => {
+        function lookup(term: string) {
+            return trx(index)
+                .select('rowid')
+                .where('rowid', id)
+                .whereRaw(`${index} MATCH ?`, [term]);
+        }
+
+        const [{ count: before }] = await trx.raw('SELECT total_changes() AS count');
+
+        await trx(table)
+            .where({ id })
+            .update({ ...metadata, [indexedField]: 'Originaltoken' });
+
+        const [{ count: after }] = await trx.raw('SELECT total_changes() AS count');
+
+        expect(after - before).toBe(1);
+        expect(await lookup('originaltoken')).toEqual([{ rowid: id }]);
+
+        await trx(table)
+            .where({ id })
+            .update({ [indexedField]: 'Replacementtoken' });
+
+        expect(await lookup('originaltoken')).toEqual([]);
+        expect(await lookup('replacementtoken')).toEqual([{ rowid: id }]);
+    });
+});
+
+it.each([
     { table: 'bookmarks', fields: { url: 'https://example.com' } },
     { table: 'notes', fields: { content: 'Saved content' } },
 ] as const)('should update $table search when the owner changes', async ({ table, fields }) => {
