@@ -9,7 +9,6 @@ export function createTemplate(context: AppContext) {
     const eta = new libs.Eta({
         views: viewsDir,
         cache: config.app.env === 'production',
-        useWith: true,
         defaultExtension: '.html',
     });
 

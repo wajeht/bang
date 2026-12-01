@@ -1,3 +1,4 @@
+<% const { disabled, error, helpText, id, label, name, onchange, options: selectOptions, required, style } = it; _%>
 <div style="display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px;">
   <label for="<%= id %>"><%= label %><% if (typeof required !== 'undefined' && required) { %> <abbr style="color: red;" title="Required">*</abbr><% } %></label>
   <select
@@ -12,8 +13,8 @@
     aria-describedby="<% if (typeof helpText !== 'undefined') { %><%= id %>-help<% } %><% if (typeof error !== 'undefined' && error) { %> <%= id %>-error<% } %>"
     <% } %>
   >
-    <% if (typeof options !== 'undefined' && Array.isArray(options)) { %>
-      <% options.forEach(option => { %>
+    <% if (typeof selectOptions !== 'undefined' && Array.isArray(selectOptions)) { %>
+      <% selectOptions.forEach(option => { %>
         <option value="<%= option.value %>" <% if (option.selected) { %>selected<% } %>>
           <%= option.text %>
         </option>
