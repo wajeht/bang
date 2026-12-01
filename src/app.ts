@@ -19,7 +19,14 @@ const BUFFERED_HTML_GZIP_LEVEL_THRESHOLD = 96 * 1024;
 
 const BUFFERED_HTML_MAX_PENDING_REQUESTS = 6;
 
-const RESPONSE_CACHE_LIMIT = 64;
+const HTML_RESPONSE_CACHE_LIMIT = 256;
+
+// Leave room for more small pages while bounding the bytes retained by large pages.
+const HTML_RESPONSE_CACHE_BYTES = 16 * 1024 * 1024;
+
+const PREPARED_HTML_CACHE_LIMIT = 64;
+
+const RESPONSE_CAPTURE_LIMIT = 64;
 
 const JSON_CACHE_LIMIT = 16;
 
@@ -49,8 +56,8 @@ type ResponseBody = Uint8Array | string | (() => void) | null;
 type WriteCallback = (error: Error | null | undefined) => void;
 
 interface CachedBody {
-    body?: Buffer;
-    compressed?: Buffer;
+    readonly body?: Buffer;
+    readonly compressed?: Buffer;
 }
 
 interface CompressionJob {
@@ -59,28 +66,52 @@ interface CompressionJob {
 }
 
 interface PreparedHtml {
-    text: string;
-    bytes: Buffer;
-    etag: string;
+    readonly text: string;
+    readonly bytes: Buffer;
+    readonly etag: string;
 }
 
-function rememberResponse<T>(
-    entries: Map<string, T>,
-    key: string,
-    entry: T,
-    limit = RESPONSE_CACHE_LIMIT,
+function createResponseCache<T>(
+    limit: number,
+    getBodyBytes?: (entry: T) => number,
+    byteLimit = Infinity,
 ) {
-    if (!entries.has(key) && entries.size >= limit) {
-        const oldest = entries.keys().next().value;
+    const entries = new Map<string, T>();
+    let bytes = 0;
 
-        if (oldest !== undefined) entries.delete(oldest);
+    function getEntryBytes(key: string, entry: T) {
+        return getBodyBytes ? key.length * 2 + getBodyBytes(entry) : 0;
     }
 
-    entries.set(key, entry);
+    return {
+        get(key: string) {
+            return entries.get(key);
+        },
+        set(key: string, entry: T) {
+            const previous = entries.get(key);
+
+            if (getBodyBytes && previous !== undefined) {
+                bytes -= getEntryBytes(key, previous);
+                entries.delete(key);
+            }
+
+            entries.set(key, entry);
+            bytes += getEntryBytes(key, entry);
+
+            while (entries.size > limit || bytes > byteLimit) {
+                const oldest = entries.entries().next().value;
+
+                if (!oldest) break;
+
+                entries.delete(oldest[0]);
+                bytes -= getEntryBytes(...oldest);
+            }
+        },
+    };
 }
 
 function reusePreparedHtml(response: Response) {
-    const preparedPages = new Map<string, PreparedHtml | null>();
+    const preparedPages = createResponseCache<PreparedHtml | null>(PREPARED_HTML_CACHE_LIMIT);
     const defaultEtag: (bytes: Buffer) => string = response.app.get('etag fn');
     const send = response.send;
 
@@ -110,7 +141,7 @@ function reusePreparedHtml(response: Response) {
         let page = preparedPages.get(key);
 
         if (page === undefined) {
-            rememberResponse(preparedPages, key, null);
+            preparedPages.set(key, null);
 
             return send.call(this, body);
         }
@@ -120,7 +151,7 @@ function reusePreparedHtml(response: Response) {
 
             page = { text: body, bytes, etag: defaultEtag(bytes) };
 
-            if (bytes.length <= BUFFERED_RESPONSE_LIMIT) rememberResponse(preparedPages, key, page);
+            if (bytes.length <= BUFFERED_RESPONSE_LIMIT) preparedPages.set(key, page);
         }
 
         this.type('html');
@@ -133,11 +164,16 @@ function reusePreparedHtml(response: Response) {
 function createBufferedCompression(response: Response) {
     let pending = 0;
 
-    const cachedHtml = new Map<string, CachedBody>();
-    const cachedJson = new Map<string, CachedBody>();
+    const cachedHtml = createResponseCache<CachedBody>(
+        HTML_RESPONSE_CACHE_LIMIT,
+        (entry) => (entry.body?.length ?? 0) + (entry.compressed?.length ?? 0),
+        HTML_RESPONSE_CACHE_BYTES,
+    );
+
+    const cachedJson = createResponseCache<CachedBody>(JSON_CACHE_LIMIT);
 
     // A few large JSON responses should not evict frequently used smaller bodies.
-    const cachedLargeJson = new Map<string, CachedBody>();
+    const cachedLargeJson = createResponseCache<CachedBody>(LARGE_JSON_CACHE_LIMIT);
     const largeJobs = new Map<string, CompressionJob>();
 
     const capturedChunks = new WeakMap<Response, Buffer[]>();
@@ -149,8 +185,7 @@ function createBufferedCompression(response: Response) {
         key: string,
         encoding: string,
         body: Buffer,
-        cache: Map<string, CachedBody>,
-        limit: number,
+        cache: ReturnType<typeof createResponseCache<CachedBody>>,
     ) {
         const chunks: Buffer[] = [];
 
@@ -159,7 +194,7 @@ function createBufferedCompression(response: Response) {
 
         res.once('finish', () => {
             if (chunks.length && res.get('Content-Encoding') === encoding) {
-                rememberResponse(cache, key, { body, compressed: Buffer.concat(chunks) }, limit);
+                cache.set(key, { body, compressed: Buffer.concat(chunks) });
             }
         });
         res.once('close', () => {
@@ -192,12 +227,7 @@ function createBufferedCompression(response: Response) {
         const compressed = result
             .then(
                 (bytes) => {
-                    rememberResponse(
-                        cachedLargeJson,
-                        key,
-                        { body, compressed: bytes },
-                        LARGE_JSON_CACHE_LIMIT,
-                    );
+                    cachedLargeJson.set(key, { body, compressed: bytes });
 
                     return bytes;
                 },
@@ -297,14 +327,11 @@ function createBufferedCompression(response: Response) {
                         : undefined;
 
                 let cache = cachedJson;
-                let limit = JSON_CACHE_LIMIT;
 
                 if (isHtml) {
                     cache = cachedHtml;
-                    limit = RESPONSE_CACHE_LIMIT;
                 } else if (isLarge) {
                     cache = cachedLargeJson;
-                    limit = LARGE_JSON_CACHE_LIMIT;
                 }
 
                 const cached = key ? cache.get(key) : undefined;
@@ -328,7 +355,7 @@ function createBufferedCompression(response: Response) {
                               });
 
                     if (key) {
-                        rememberResponse(cachedHtml, key, {
+                        cachedHtml.set(key, {
                             body: match?.body ?? Buffer.from(input),
                             compressed: encoding === 'br' || level === 6 ? compressed : undefined,
                         });
@@ -365,23 +392,16 @@ function createBufferedCompression(response: Response) {
 
                     const captureLimit = isLarge
                         ? LARGE_JSON_CAPTURE_LIMIT - largeJobs.size
-                        : RESPONSE_CACHE_LIMIT;
+                        : RESPONSE_CAPTURE_LIMIT;
 
                     if (!cached && !isLarge) {
-                        rememberResponse(cache, key, {}, limit);
+                        cache.set(key, {});
                     } else if (
                         !capturing.has(key) &&
                         !largeJobs.has(key) &&
                         capturing.size < captureLimit
                     ) {
-                        capture(
-                            res,
-                            key,
-                            encoding,
-                            match?.body ?? Buffer.from(input),
-                            cache,
-                            limit,
-                        );
+                        capture(res, key, encoding, match?.body ?? Buffer.from(input), cache);
                     }
                 }
             }
