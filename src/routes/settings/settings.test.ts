@@ -828,6 +828,42 @@ describe('Settings Routes', () => {
     });
 
     describe('POST /settings/data/export', () => {
+        it('should export tab groups and their links beyond the SQLite parameter limit', async () => {
+            const { agent, user } = await authenticateAgent(app);
+            const groupCount = 32_767;
+
+            await db.raw(
+                `WITH RECURSIVE groups(n) AS (
+                    VALUES (1) UNION ALL SELECT n + 1 FROM groups WHERE n < ?
+                )
+                INSERT INTO tabs (user_id, trigger, title)
+                SELECT ?, '!group-' || n, 'Group ' || n FROM groups`,
+                [groupCount, user.id],
+            );
+
+            const tab = await db('tabs')
+                .where({ user_id: user.id, trigger: `!group-${groupCount}` })
+                .first();
+
+            expect(tab).toBeDefined();
+            await db('tab_items').insert({
+                tab_id: tab.id,
+                title: 'Saved link',
+                url: 'https://example.com/saved',
+            });
+
+            const response = await agent
+                .post('/settings/data/export')
+                .send({ options: ['tabs'] })
+                .expect(200);
+
+            const backup = JSON.parse(response.text);
+            expect(backup.tabs).toHaveLength(groupCount);
+            expect(
+                backup.tabs.find((group: { trigger: string }) => group.trigger === tab.trigger),
+            ).toMatchObject({ items: [{ title: 'Saved link', url: 'https://example.com/saved' }] });
+        });
+
         it('should export theme in user preferences', async () => {
             const { agent, user } = await authenticateAgent(app);
 
