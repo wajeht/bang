@@ -1,6 +1,8 @@
 import { escapeLikePattern } from '../../utils/sql-like.js';
 import type { Tab, Tabs, TabsQueryParams, AppContext } from '../../type.js';
 
+const TAB_SEARCH_RANGE_LIMIT = 128;
+
 export function createTabsRepository(ctx: AppContext): Tabs {
     const REGEX_WHITESPACE = /\s+/;
     const ALLOWED_UPDATE_FIELDS = new Set(['title', 'trigger']);
@@ -40,14 +42,32 @@ export function createTabsRepository(ctx: AppContext): Tabs {
 
             if (search) {
                 if (ftsQuery) {
-                    query.whereIn(
-                        'tabs.id',
-                        ctx
-                            .db('tabs as candidate')
-                            .select('candidate.id')
-                            .join('tabs_fts', 'tabs_fts.rowid', 'candidate.id')
-                            .where('candidate.user_id', user.id)
-                            .whereRaw('tabs_fts MATCH ?', [ftsQuery]),
+                    // Bound the FTS scan for small accounts without scanning every ID in a large one.
+                    query.whereRaw(
+                        `tabs.id IN (WITH owned_tab_range AS MATERIALIZED (
+                            SELECT MIN(id) AS first_id, MAX(id) AS last_id, COUNT(*) AS size
+                            FROM (SELECT id FROM tabs WHERE user_id = :owner LIMIT :sampleSize)
+                        )
+                        SELECT candidate.id FROM owned_tab_range
+                        CROSS JOIN tabs_fts
+                        JOIN tabs AS candidate ON candidate.id = tabs_fts.rowid
+                        WHERE owned_tab_range.size BETWEEN 1 AND :rangeLimit
+                            AND tabs_fts MATCH :match
+                            AND tabs_fts.rowid BETWEEN owned_tab_range.first_id AND owned_tab_range.last_id
+                            AND candidate.user_id = :owner
+                        UNION ALL
+                        SELECT candidate.id FROM owned_tab_range
+                        CROSS JOIN tabs_fts
+                        JOIN tabs AS candidate ON candidate.id = tabs_fts.rowid
+                        WHERE owned_tab_range.size > :rangeLimit
+                            AND tabs_fts MATCH :match
+                            AND candidate.user_id = :owner)`,
+                        {
+                            owner: user.id,
+                            match: ftsQuery,
+                            rangeLimit: TAB_SEARCH_RANGE_LIMIT,
+                            sampleSize: TAB_SEARCH_RANGE_LIMIT + 1,
+                        },
                     );
                 } else {
                     // Split search into terms and escape SQL wildcards
