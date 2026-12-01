@@ -38,7 +38,7 @@ type ResponseBody = Uint8Array | string | (() => void) | null;
 type WriteCallback = (error: Error | null | undefined) => void;
 
 interface CachedHtml {
-    body: Buffer;
+    body?: Buffer;
     compressed?: Buffer;
 }
 
@@ -139,7 +139,7 @@ function createBufferedHtmlCompression(response: Response) {
                         : undefined;
 
                 const cached = key ? cachedHtml.get(key) : undefined;
-                const match = cached?.body.equals(body) ? cached : undefined;
+                const match = cached?.body?.equals(body) ? cached : undefined;
                 let compressed = match?.compressed;
 
                 if (!compressed && pending <= BUFFERED_HTML_MAX_PENDING_REQUESTS) {
@@ -170,13 +170,13 @@ function createBufferedHtmlCompression(response: Response) {
                     res.setHeader('Content-Encoding', encoding);
                     res.removeHeader('Content-Length');
                     body = compressed;
-                } else if (
-                    key &&
-                    !res.destroyed &&
-                    !capturing.has(key) &&
-                    capturing.size < BUFFERED_HTML_CACHE_LIMIT
-                ) {
-                    capture(res, key, encoding, match?.body ?? Buffer.from(body));
+                } else if (key && !res.destroyed) {
+                    // A second visit justifies holding the response and stream output.
+                    if (!cached) {
+                        remember(key, {});
+                    } else if (!capturing.has(key) && capturing.size < BUFFERED_HTML_CACHE_LIMIT) {
+                        capture(res, key, encoding, match?.body ?? Buffer.from(body));
+                    }
                 }
             }
 
