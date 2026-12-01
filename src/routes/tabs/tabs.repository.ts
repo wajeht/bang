@@ -1,10 +1,6 @@
 import { escapeLikePattern } from '../../utils/sql-like.js';
 import type { Tab, Tabs, TabsQueryParams, AppContext } from '../../type.js';
 
-const TAB_SEARCH_RANGE_LIMIT = 128;
-
-const TAB_ITEM_SEARCH_RANGE_WIDTH = 16384;
-
 export function createTabsRepository(ctx: AppContext): Tabs {
     const REGEX_WHITESPACE = /\s+/;
     const ALLOWED_UPDATE_FIELDS = new Set(['title', 'trigger']);
@@ -19,57 +15,35 @@ export function createTabsRepository(ctx: AppContext): Tabs {
             sortKey,
             direction,
             isLengthAware = true,
-            includeItems = true,
-            includeItemCount = false,
         }: TabsQueryParams) => {
-            const query = ctx.db<Tab, Tab[]>('tabs').where('tabs.user_id', user.id);
-            query.select(
-                'tabs.id',
-                'tabs.user_id',
-                'tabs.created_at',
-                'tabs.updated_at',
-                'tabs.title',
-                'tabs.trigger',
-            );
-
-            if (includeItems || includeItemCount || sortKey === 'items_count') {
-                query.select(
+            const query = ctx
+                .db<Tab>('tabs')
+                .select(
+                    'tabs.id',
+                    'tabs.user_id',
+                    'tabs.created_at',
+                    'tabs.updated_at',
+                    'tabs.title',
+                    'tabs.trigger',
+                )
+                .select(
                     ctx.db.raw(
                         '(SELECT COUNT(*) FROM tab_items WHERE tab_items.tab_id = tabs.id) as items_count',
                     ),
-                );
-            }
-
-            const ftsQuery = search ? ctx.utils.util.buildFtsQuery(search) : null;
+                )
+                .from('tabs')
+                .where('tabs.user_id', user.id);
 
             if (search) {
+                const ftsQuery = ctx.utils.util.buildFtsQuery(search);
+
                 if (ftsQuery) {
-                    // Bound the FTS scan for small accounts without scanning every ID in a large one.
-                    query.whereRaw(
-                        `tabs.id IN (WITH owned_tab_range AS MATERIALIZED (
-                            SELECT MIN(id) AS first_id, MAX(id) AS last_id, COUNT(*) AS size
-                            FROM (SELECT id FROM tabs WHERE user_id = :owner LIMIT :sampleSize)
-                        )
-                        SELECT candidate.id FROM owned_tab_range
-                        CROSS JOIN tabs_fts
-                        JOIN tabs AS candidate ON candidate.id = tabs_fts.rowid
-                        WHERE owned_tab_range.size BETWEEN 1 AND :rangeLimit
-                            AND tabs_fts MATCH :match
-                            AND tabs_fts.rowid BETWEEN owned_tab_range.first_id AND owned_tab_range.last_id
-                            AND candidate.user_id = :owner
-                        UNION ALL
-                        SELECT candidate.id FROM owned_tab_range
-                        CROSS JOIN tabs_fts
-                        JOIN tabs AS candidate ON candidate.id = tabs_fts.rowid
-                        WHERE owned_tab_range.size > :rangeLimit
-                            AND tabs_fts MATCH :match
-                            AND candidate.user_id = :owner)`,
-                        {
-                            owner: user.id,
-                            match: ftsQuery,
-                            rangeLimit: TAB_SEARCH_RANGE_LIMIT,
-                            sampleSize: TAB_SEARCH_RANGE_LIMIT + 1,
-                        },
+                    query.whereIn(
+                        'tabs.id',
+                        ctx.db
+                            .select('rowid')
+                            .from('tabs_fts')
+                            .whereRaw('tabs_fts MATCH ?', [ftsQuery]),
                     );
                 } else {
                     // Split search into terms and escape SQL wildcards
@@ -89,10 +63,8 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                         for (let i = 0; i < searchTerms.length; i++) {
                             const term = searchTerms[i]!;
                             q.andWhere((subQ: any) => {
-                                subQ.whereRaw("CAST(tabs.title AS TEXT) LIKE ? ESCAPE '\\'", [
-                                    `%${term}%`,
-                                ])
-                                    .orWhereRaw("CAST(tabs.trigger AS TEXT) LIKE ? ESCAPE '\\'", [
+                                subQ.whereRaw("LOWER(tabs.title) LIKE ? ESCAPE '\\'", [`%${term}%`])
+                                    .orWhereRaw("LOWER(tabs.trigger) LIKE ? ESCAPE '\\'", [
                                         `%${term}%`,
                                     ])
                                     .orWhereExists((subquery: any) => {
@@ -103,11 +75,11 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                                             .where((itemBuilder: any) => {
                                                 itemBuilder
                                                     .whereRaw(
-                                                        "CAST(tab_items.title AS TEXT) LIKE ? ESCAPE '\\'",
+                                                        "LOWER(tab_items.title) LIKE ? ESCAPE '\\'",
                                                         [`%${term}%`],
                                                     )
                                                     .orWhereRaw(
-                                                        "CAST(tab_items.url AS TEXT) LIKE ? ESCAPE '\\'",
+                                                        "LOWER(tab_items.url) LIKE ? ESCAPE '\\'",
                                                         [`%${term}%`],
                                                     );
                                             });
@@ -135,72 +107,32 @@ export function createTabsRepository(ctx: AppContext): Tabs {
             });
 
             // Fetch tab items for all tabs
-            if (includeItems && result.data.length > 0) {
+            if (result.data.length > 0) {
                 // Collect all tab IDs for batch query
                 const tabIds: number[] = [];
 
                 for (let i = 0; i < result.data.length; i++) {
                     const tab = result.data[i];
 
-                    if (tab?.id == null) continue;
-
-                    tabIds.push(tab.id);
+                    if (tab?.id != null) tabIds.push(tab.id);
                 }
 
                 let itemsQuery = ctx.db
-                    .select(
-                        'tab_items.id',
-                        'tab_items.tab_id',
-                        'tab_items.created_at',
-                        'tab_items.updated_at',
-                        'tab_items.title',
-                        'tab_items.url',
-                    )
+                    .select('id', 'tab_id', 'created_at', 'updated_at', 'title', 'url')
                     .from('tab_items')
-                    .whereIn('tab_items.tab_id', tabIds);
+                    .whereIn('tab_id', tabIds);
 
                 if (search) {
+                    const ftsQuery = ctx.utils.util.buildFtsQuery(search);
+
                     if (ftsQuery) {
-                        itemsQuery.whereRaw('tab_items_fts MATCH ?', [ftsQuery]);
-
-                        if (tabIds.length <= TAB_SEARCH_RANGE_LIMIT) {
-                            // Each group can look up its first and last link through the tab ID index.
-                            const bounds = ctx
-                                .db('tabs')
-                                .whereIn('id', tabIds)
-                                .select(
-                                    ctx.db.raw(`
-                                    MIN((SELECT MIN(id) FROM tab_items WHERE tab_id = tabs.id)) AS first_id,
-                                    MAX((SELECT MAX(id) FROM tab_items WHERE tab_id = tabs.id)) AS last_id
-                                `),
-                                );
-
-                            const matches = itemsQuery
-                                .from('tab_item_range')
-                                .joinRaw('CROSS JOIN tab_items_fts')
-                                .joinRaw(
-                                    'CROSS JOIN tab_items ON tab_items_fts.rowid = tab_items.id',
-                                );
-
-                            // Wide ranges still use a single unrestricted FTS scan.
-                            itemsQuery = ctx.db
-                                .withMaterialized('tab_item_range', bounds)
-                                .unionAll([
-                                    matches
-                                        .clone()
-                                        .whereRaw('last_id - first_id <= ?', [
-                                            TAB_ITEM_SEARCH_RANGE_WIDTH,
-                                        ])
-                                        .whereRaw(
-                                            'tab_items_fts.rowid BETWEEN first_id AND last_id',
-                                        ),
-                                    matches.whereRaw('last_id - first_id > ?', [
-                                        TAB_ITEM_SEARCH_RANGE_WIDTH,
-                                    ]),
-                                ]);
-                        } else {
-                            itemsQuery.join('tab_items_fts', 'tab_items_fts.rowid', 'tab_items.id');
-                        }
+                        itemsQuery = itemsQuery.whereIn(
+                            'id',
+                            ctx.db
+                                .select('rowid')
+                                .from('tab_items_fts')
+                                .whereRaw('tab_items_fts MATCH ?', [ftsQuery]),
+                        );
                     } else {
                         const rawTerms = search.toLowerCase().trim().split(REGEX_WHITESPACE);
 
@@ -209,10 +141,10 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                             const pattern = `%${escapeLikePattern(term)}%`;
                             itemsQuery = itemsQuery.andWhere((builder) => {
                                 builder
-                                    .whereRaw("CAST(tab_items.title AS TEXT) LIKE ? ESCAPE '\\'", [
+                                    .whereRaw("LOWER(tab_items.title) LIKE ? ESCAPE '\\'", [
                                         pattern,
                                     ])
-                                    .orWhereRaw("CAST(tab_items.url AS TEXT) LIKE ? ESCAPE '\\'", [
+                                    .orWhereRaw("LOWER(tab_items.url) LIKE ? ESCAPE '\\'", [
                                         pattern,
                                     ]);
                             });
@@ -220,10 +152,7 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                     }
                 }
 
-                // Each group only uses the ordering of its own links.
-                if (!search) itemsQuery.orderBy('tab_items.tab_id', 'asc');
-
-                const allItems = await itemsQuery.orderBy('tab_items.created_at', 'asc');
+                const allItems = await itemsQuery.orderBy('created_at', 'asc');
 
                 // Group items by tab_id for efficient assignment
                 const itemsByTab: Record<number, any[]> = {};

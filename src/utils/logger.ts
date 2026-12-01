@@ -1,6 +1,4 @@
-import { Socket } from 'node:net';
 import { styleText, format } from 'node:util';
-import { config } from '../config.js';
 import type { LogLevel, Logger, LoggerOptions } from '../type.js';
 
 export type { LoggerOptions, LogLevel };
@@ -13,46 +11,6 @@ interface LogState {
 
 const state: LogState = { appMetadata: {}, globalLevel: 'INFO', loggers: new Map() };
 
-const stdout = process.stdout;
-
-const canBatchLogs =
-    config.app.env === 'production' &&
-    process.platform !== 'win32' &&
-    stdout instanceof Socket &&
-    !stdout.isTTY;
-
-let logBatch: NodeJS.Immediate | undefined;
-
-function flushLogBatch() {
-    if (!logBatch) return;
-
-    clearImmediate(logBatch);
-    logBatch = undefined;
-    stdout.uncork();
-}
-
-if (canBatchLogs) process.once('exit', flushLogBatch);
-
-export async function flushStdoutLogs() {
-    flushLogBatch();
-
-    if (!canBatchLogs || !stdout.writable || stdout.writableLength === 0) return;
-
-    await new Promise<void>((resolve) => {
-        function finish() {
-            stdout.off('error', finish);
-            resolve();
-        }
-
-        // The callback marks completion of writes already queued on stdout.
-        stdout.once('error', finish);
-        stdout.write('', (error) => {
-            if (error) setImmediate(finish);
-            else finish();
-        });
-    });
-}
-
 const colors = {
     DEBUG: 'blue',
     INFO: 'green',
@@ -60,20 +18,6 @@ const colors = {
     ERROR: 'red',
     SILENT: 'dim',
 } as const;
-
-const logTime = { second: -Infinity, timestamp: '' };
-
-function getLogTimestamp() {
-    const now = Date.now();
-    const second = Math.floor(now / 1000);
-
-    if (second !== logTime.second) {
-        logTime.timestamp = new Date(now).toISOString().slice(0, 19);
-        logTime.second = second;
-    }
-
-    return logTime.timestamp;
-}
 
 export const Log = {
     state,
@@ -167,7 +111,7 @@ export const Log = {
         }
 
         function build(level: LogLevel, message: string, args: any[]): string {
-            const timestamp = styleText('dim', getLogTimestamp());
+            const timestamp = styleText('dim', new Date().toISOString().slice(0, 19));
             const levelLabel = styleText(colors[level], level.padStart(5));
 
             let msg = message;
@@ -205,17 +149,10 @@ export const Log = {
             const output = build(level, message, args);
 
             if (level === 'ERROR') {
-                flushLogBatch();
                 console.error(output);
             } else if (level === 'WARN') {
-                flushLogBatch();
                 console.warn(output);
             } else {
-                if (canBatchLogs && !logBatch && stdout.writable && !stdout.writableNeedDrain) {
-                    stdout.cork();
-                    logBatch = setImmediate(flushLogBatch);
-                }
-
                 console.log(output);
             }
         }
@@ -249,7 +186,7 @@ export const Log = {
 
             table(tabularData: any, properties?: readonly string[]) {
                 if (state.globalLevel === 'SILENT') return;
-                const timestamp = styleText('dim', getLogTimestamp());
+                const timestamp = styleText('dim', new Date().toISOString().slice(0, 19));
                 console.log(timestamp + ' ' + styleText('cyan', 'TABLE:'));
                 console.table(tabularData, properties ? [...properties] : undefined);
             },

@@ -28,37 +28,6 @@ describe('Admin Routes', () => {
             await agent.get('/admin/users').expect(401);
         });
 
-        it.each([
-            ['asc', '1900-01-01 00:00:00'],
-            ['desc', '9998-01-01 00:00:00'],
-        ])('should keep tied dates in ID order across %s pages', async (direction, date) => {
-            const { agent } = await authenticateAdminAgent(app);
-
-            const accounts = await db('users')
-                .insert([
-                    {
-                        username: 'First tied user',
-                        email: `tie-first-${direction}@example.test`,
-                        created_at: date,
-                    },
-                    {
-                        username: 'Second tied user',
-                        email: `tie-second-${direction}@example.test`,
-                        created_at: date,
-                    },
-                ])
-                .returning('id');
-
-            for (const [index, account] of accounts.entries()) {
-                const response = await agent
-                    .get('/admin/users')
-                    .query({ sort_key: 'created_at', direction, per_page: 1, page: index + 1 })
-                    .expect(200);
-
-                expect(response.text).toContain(`data-user-id="${account.id}"`);
-            }
-        });
-
         it('should show users list for admin', async () => {
             const { agent } = await authenticateAdminAgent(app);
             const response = await agent.get('/admin/users').expect(200);

@@ -16,17 +16,7 @@ export function createNotesRepository(ctx: AppContext): Notes {
             direction,
             excludeHidden = false,
             isLengthAware = true,
-            contentPreviewBytes,
         }: NotesQueryParams) => {
-            // Byte slicing preserves embedded NULs in existing notes.
-            const contentColumn =
-                contentPreviewBytes == null
-                    ? 'content'
-                    : ctx.db.raw(
-                          'CAST(SUBSTR(CAST(notes.content AS BLOB), 1, ?) AS TEXT) AS content',
-                          [contentPreviewBytes],
-                      );
-
             const query = ctx.db.select(
                 'id',
                 'user_id',
@@ -35,7 +25,7 @@ export function createNotesRepository(ctx: AppContext): Notes {
                 'updated_at',
                 'hidden',
                 'title',
-                contentColumn,
+                'content',
             );
 
             query.from('notes').where('user_id', user.id);
@@ -45,10 +35,16 @@ export function createNotesRepository(ctx: AppContext): Notes {
             }
 
             if (search) {
-                const ftsQuery = ctx.utils.util.buildFtsQuery(search, user.id);
+                const ftsQuery = ctx.utils.util.buildFtsQuery(search);
 
                 if (ftsQuery) {
-                    query.whereIn('id', ctx.database.findIndexedIds('notes', user.id, ftsQuery));
+                    query.whereIn(
+                        'id',
+                        ctx.db
+                            .select('rowid')
+                            .from('notes_fts')
+                            .whereRaw('notes_fts MATCH ?', [ftsQuery]),
+                    );
                 } else {
                     // Split search into terms and escape SQL wildcards
                     const rawTerms = search.toLowerCase().trim().split(REGEX_WHITESPACE);
@@ -67,11 +63,9 @@ export function createNotesRepository(ctx: AppContext): Notes {
                         for (let i = 0; i < searchTerms.length; i++) {
                             const term = searchTerms[i]!;
                             q.andWhere((subQ: any) => {
-                                subQ.whereRaw("CAST(title AS TEXT) LIKE ? ESCAPE '\\'", [
+                                subQ.whereRaw("LOWER(title) LIKE ? ESCAPE '\\'", [
                                     `%${term}%`,
-                                ]).orWhereRaw("CAST(content AS TEXT) LIKE ? ESCAPE '\\'", [
-                                    `%${term}%`,
-                                ]);
+                                ]).orWhereRaw("LOWER(content) LIKE ? ESCAPE '\\'", [`%${term}%`]);
                             });
                         }
                     });
@@ -82,20 +76,12 @@ export function createNotesRepository(ctx: AppContext): Notes {
             query.orderBy('pinned', 'desc');
 
             if (ALLOWED_SORT_KEYS.has(sortKey)) {
-                query.orderBy(`notes.${sortKey}`, direction);
+                query.orderBy(sortKey, direction);
             } else {
                 query.orderBy('created_at', 'desc');
             }
 
-            return ctx.database.paginate(query, {
-                perPage,
-                currentPage: page,
-                isLengthAware,
-                countTotal:
-                    isLengthAware && excludeHidden && !search
-                        ? () => ctx.database.countVisibleRows('notes', user.id)
-                        : undefined,
-            });
+            return ctx.database.paginate(query, { perPage, currentPage: page, isLengthAware });
         },
 
         create: async (note: Note) => {

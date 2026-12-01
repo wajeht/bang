@@ -12,8 +12,6 @@ type HiddenItemType = 'note' | 'bookmark' | 'bang';
 export function createRequest(context: AppContext) {
     type PreferenceKey = 'actions' | 'bookmarks' | 'notes' | 'tabs' | 'reminders' | 'users';
 
-    const queryTextSchema = context.libs.z.string().default('').catch('');
-
     const PAGE_TYPE_TO_PREFERENCE: Record<PageType | 'admin', PreferenceKey> = {
         actions: 'actions',
         bookmarks: 'bookmarks',
@@ -31,22 +29,30 @@ export function createRequest(context: AppContext) {
         },
         extractPaginationParams(req: Request, pageType: PageType | 'admin') {
             const user = this.requireUser(req.user);
-            const query = req.query;
 
             const prefKey = PAGE_TYPE_TO_PREFERENCE[pageType];
             const prefs = user.column_preferences[prefKey];
             const defaultPerPage = prefs?.default_per_page || (pageType === 'reminders' ? 20 : 10);
 
-            const rawDirection = queryTextSchema.parse(query.direction).toLowerCase();
+            const rawDirection = context.libs.z
+                .string()
+                .catch('')
+                .parse(req.query.direction)
+                ?.toLowerCase();
 
             const direction = rawDirection === 'asc' ? 'asc' : 'desc';
 
             return {
                 perPage:
-                    parseInt(queryTextSchema.parse(query.per_page), 10) || defaultPerPage || 10,
-                page: parseInt(queryTextSchema.parse(query.page), 10) || 1,
-                search: queryTextSchema.parse(query.search).toLowerCase(),
-                sortKey: queryTextSchema.parse(query.sort_key) || 'created_at',
+                    parseInt(context.libs.z.string().catch('').parse(req.query.per_page), 10) ||
+                    defaultPerPage ||
+                    10,
+                page: parseInt(context.libs.z.string().catch('').parse(req.query.page), 10) || 1,
+                search: (
+                    context.libs.z.string().catch('').parse(req.query.search) || ''
+                ).toLowerCase(),
+                sortKey:
+                    context.libs.z.string().catch('').parse(req.query.sort_key) || 'created_at',
                 direction,
             };
         },

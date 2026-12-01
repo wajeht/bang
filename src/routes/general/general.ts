@@ -3,12 +3,7 @@ import type { Request, Response } from 'express';
 import type { Bang, AppContext, BangWithLowercase } from '../../type.js';
 
 export function createGeneralRouter(ctx: AppContext) {
-    const querySchema = ctx.libs.z.string().catch('');
-
-    const sortKeySchema = ctx.libs.z.enum(['t', 's', 'd', 'c', 'sc', 'r', 'u']).catch('t');
-
     const activeBangsPrefetch = new Set<string>();
-    const sortedBangsCache = new Map<string, BangWithLowercase[]>();
 
     const defaultCatalogRows = { html: '' };
 
@@ -70,7 +65,7 @@ export function createGeneralRouter(ctx: AppContext) {
     );
 
     router.get('/', async (req: Request, res: Response) => {
-        const query = ctx.utils.search.getSearchQuery(req);
+        const query = ctx.libs.z.string().catch('').parse(req.query.q).trim();
 
         if (!query) {
             return res.render('general/home.html', {
@@ -79,7 +74,7 @@ export function createGeneralRouter(ctx: AppContext) {
             });
         }
 
-        await ctx.utils.search.search({ res, req, query });
+        await ctx.utils.search.search({ res, req });
     });
 
     router.get('/about', async (_req: Request, res: Response) => {
@@ -112,44 +107,55 @@ export function createGeneralRouter(ctx: AppContext) {
             per_page = 100,
         } = req.query;
 
-        const searchTerm = querySchema.parse(searchTermRaw);
+        const searchTerm = ctx.libs.z.string().catch('').parse(searchTermRaw);
         const searchStr = searchTerm.toLowerCase();
         const hasSearch = searchStr.length > 0;
 
-        const sortKey = sortKeySchema.parse(sort_key);
+        const sortKey = ctx.libs.z
+            .enum(['t', 's', 'd', 'c', 'sc', 'r', 'u'])
+            .catch('t')
+            .parse(sort_key);
 
-        const sortMultiplier = direction === 'asc' ? 1 : -1;
-        const cacheKey = `${sortKey}:${sortMultiplier}`;
-        const cachedBangs = hasSearch ? undefined : sortedBangsCache.get(cacheKey);
-        let sortedBangs: BangWithLowercase[];
+        const key = sortKey;
+        const isAsc = direction === 'asc';
+        const sortMultiplier = isAsc ? 1 : -1;
+
+        let filteredBangs: BangWithLowercase[];
 
         if (hasSearch) {
-            sortedBangs = [];
+            filteredBangs = [];
+            const len = bangsWithLowercase.length;
 
-            for (const bang of bangsWithLowercase) {
+            for (let i = 0; i < len; i++) {
+                const bang = bangsWithLowercase[i]!;
+
                 if (
                     bang._tLower.includes(searchStr) ||
                     bang._sLower.includes(searchStr) ||
                     bang._dLower.includes(searchStr)
                 ) {
-                    sortedBangs.push(bang);
+                    filteredBangs.push(bang);
                 }
             }
         } else {
-            sortedBangs = cachedBangs ?? [...bangsWithLowercase];
+            filteredBangs = bangsWithLowercase;
         }
 
-        if (!cachedBangs) {
-            sortedBangs.sort((a, b) => {
-                if (a[sortKey] < b[sortKey]) return -sortMultiplier;
+        const sortedBangs = hasSearch
+            ? filteredBangs.sort((a, b) => {
+                  if (a[key] < b[key]) return -sortMultiplier;
 
-                if (a[sortKey] > b[sortKey]) return sortMultiplier;
+                  if (a[key] > b[key]) return sortMultiplier;
 
-                return 0;
-            });
+                  return 0;
+              })
+            : [...filteredBangs].sort((a, b) => {
+                  if (a[key] < b[key]) return -sortMultiplier;
 
-            if (!hasSearch) sortedBangsCache.set(cacheKey, sortedBangs);
-        }
+                  if (a[key] > b[key]) return sortMultiplier;
+
+                  return 0;
+              });
 
         const { data, ...pagination } = ctx.utils.util.paginate(sortedBangs, {
             page: Number(page),
@@ -313,7 +319,6 @@ export function createGeneralRouter(ctx: AppContext) {
                         search: tabsParams.search,
                         sortKey: tabsParams.sortKey,
                         direction: tabsParams.direction,
-                        includeItems: req.query.autocomplete !== 'true',
                     }),
                     ctx.models.reminders.all({
                         user,
@@ -335,7 +340,7 @@ export function createGeneralRouter(ctx: AppContext) {
                 //   while fetching fresh data in background for up to 300s (5 minutes)
                 'Cache-Control': 'private, max-age=60, stale-while-revalidate=300',
 
-                // Keep cached responses separate across credentials and encodings.
+                // Keep cached autocomplete responses separate across credentials and encodings.
                 Vary: 'Accept-Encoding, Cookie, Authorization',
             });
 

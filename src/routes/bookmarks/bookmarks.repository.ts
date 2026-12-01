@@ -37,12 +37,15 @@ export function createBookmarksRepository(ctx: AppContext): Bookmarks {
             }
 
             if (search) {
-                const ftsQuery = ctx.utils.util.buildFtsQuery(search, user.id);
+                const ftsQuery = ctx.utils.util.buildFtsQuery(search);
 
                 if (ftsQuery) {
                     query.whereIn(
                         'id',
-                        ctx.database.findIndexedIds('bookmarks', user.id, ftsQuery),
+                        ctx.db
+                            .select('rowid')
+                            .from('bookmarks_fts')
+                            .whereRaw('bookmarks_fts MATCH ?', [ftsQuery]),
                     );
                 } else {
                     // Split search into terms and escape SQL wildcards
@@ -62,11 +65,9 @@ export function createBookmarksRepository(ctx: AppContext): Bookmarks {
                         for (let i = 0; i < searchTerms.length; i++) {
                             const term = searchTerms[i]!;
                             q.andWhere((subQ: any) => {
-                                subQ.whereRaw("CAST(title AS TEXT) LIKE ? ESCAPE '\\'", [
+                                subQ.whereRaw("LOWER(title) LIKE ? ESCAPE '\\'", [
                                     `%${term}%`,
-                                ]).orWhereRaw("CAST(url AS TEXT) LIKE ? ESCAPE '\\'", [
-                                    `%${term}%`,
-                                ]);
+                                ]).orWhereRaw("LOWER(url) LIKE ? ESCAPE '\\'", [`%${term}%`]);
                             });
                         }
                     });
@@ -82,15 +83,7 @@ export function createBookmarksRepository(ctx: AppContext): Bookmarks {
                 query.orderBy('created_at', 'desc');
             }
 
-            return ctx.database.paginate(query, {
-                perPage,
-                currentPage: page,
-                isLengthAware,
-                countTotal:
-                    isLengthAware && excludeHidden && !search
-                        ? () => ctx.database.countVisibleRows('bookmarks', user.id)
-                        : undefined,
-            });
+            return ctx.database.paginate(query, { perPage, currentPage: page, isLengthAware });
         },
 
         create: async (bookmark: Bookmark) => {
