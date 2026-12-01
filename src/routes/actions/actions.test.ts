@@ -129,6 +129,26 @@ describe('Actions API', () => {
             expect(response.body.data).toHaveLength(0);
             expect(response.body.pagination.total).toBe(0);
         });
+
+        it('should keep the autocomplete cache private and exclude hidden redirects', async () => {
+            const { agent, user } = await authenticateAgent(app);
+
+            await db('bangs').insert({
+                user_id: user.id,
+                name: 'Hidden action',
+                trigger: '!hidden',
+                url: 'https://example.com/',
+                action_type: 'redirect',
+                hidden: true,
+            });
+
+            const response = await agent.get('/api/actions?autocomplete=true').expect(200);
+            expect(response.headers['cache-control']).toBe(
+                'private, max-age=60, stale-while-revalidate=300',
+            );
+            expect(response.headers.vary).toContain('Cookie');
+            expect(response.body.data).toEqual([]);
+        });
     });
 
     describe('POST /api/actions', () => {

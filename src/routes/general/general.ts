@@ -322,8 +322,8 @@ export function createGeneralRouter(ctx: AppContext) {
                 //   while fetching fresh data in background for up to 300s (5 minutes)
                 'Cache-Control': 'private, max-age=60, stale-while-revalidate=300',
 
-                // Vary header ensures different encodings (gzip, br) are cached separately
-                Vary: 'Accept-Encoding',
+                // Keep cached responses separate across credentials and encodings.
+                Vary: 'Accept-Encoding, Cookie, Authorization',
             });
 
             res.json({

@@ -56,6 +56,16 @@ export function createActionsRouter(ctx: AppContext) {
         ctx.utils.html.applyHighlighting(data, ['name', 'trigger', 'url'], search);
 
         if (ctx.utils.request.isApiRequest(req)) {
+            if (
+                !canViewHidden &&
+                req.path === '/api/actions' &&
+                req.query.autocomplete === 'true'
+            ) {
+                res.set('Cache-Control', 'private, max-age=60, stale-while-revalidate=300')
+                    .vary('Cookie')
+                    .vary('Authorization');
+            }
+
             res.json({ data, pagination, search, sortKey, direction });
 
             return;
