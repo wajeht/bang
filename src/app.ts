@@ -221,9 +221,12 @@ function createBufferedCompression(response: Response) {
             ) {
                 const etag = res.get('ETag');
 
+                // Keep one large response per URL as edits change its ETag.
+                const resource = isLarge ? req.originalUrl : etag;
+
                 const key =
                     etag && req.sessionID && !REGEX_NO_STORE.test(res.get('Cache-Control') ?? '')
-                        ? `${encoding}:${req.sessionID}:${etag}`
+                        ? `${encoding}:${req.sessionID}:${resource}`
                         : undefined;
 
                 let cache = cachedJson;
@@ -272,8 +275,8 @@ function createBufferedCompression(response: Response) {
                 } else if (key && !res.destroyed) {
                     const captureLimit = isLarge ? LARGE_JSON_CAPTURE_LIMIT : RESPONSE_CACHE_LIMIT;
 
-                    // A second visit justifies holding the response and stream output.
-                    if (!cached) {
+                    // Large JSON is expensive to compress again after an edit.
+                    if (!cached && !isLarge) {
                         rememberResponse(cache, key, {}, limit);
                     } else if (!capturing.has(key) && capturing.size < captureLimit) {
                         capture(
