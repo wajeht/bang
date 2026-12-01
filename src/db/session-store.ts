@@ -10,17 +10,96 @@ export function createSqliteSessionStore(db: Knex) {
         cleanupInterval: 3600000,
     });
 
+    const READ_BATCH_LIMIT = 32;
+
+    type StoredSession = SessionData | string;
+
+    interface ReadRequest {
+        readonly sid: string;
+        resolve(session: StoredSession | null): void;
+        reject(error: Error): void;
+    }
+
+    let queuedReads: ReadRequest[] = [];
+    let checkedAt = '';
+    let readInThisTick = false;
+
+    async function selectSession(sid: string, checked: string) {
+        const [row] = await db.raw<Array<{ sess: StoredSession }>>(
+            'select `sess` from `sessions` where `sid` = ? and datetime(?) <= datetime(expired)',
+            [sid, checked],
+        );
+
+        return row?.sess ?? null;
+    }
+
+    async function flushReads() {
+        const reads = queuedReads;
+        const first = reads[0];
+
+        if (!first) return;
+
+        const checked = checkedAt;
+        queuedReads = [];
+
+        try {
+            if (reads.length === 1) {
+                first.resolve(await selectSession(first.sid, checked));
+
+                return;
+            }
+
+            const ids = new Set<string>();
+
+            for (const read of reads) ids.add(read.sid);
+
+            const rows = await db.raw<Array<{ sid: string; sess: StoredSession }>>(
+                `SELECT sessions.sid, sessions.sess FROM json_each(?) AS ids
+                 CROSS JOIN sessions WHERE sessions.sid = ids.value AND datetime(?) <= datetime(sessions.expired)`,
+                [JSON.stringify([...ids]), checked],
+            );
+
+            const sessions = new Map<string, StoredSession>();
+
+            for (const row of rows) sessions.set(row.sid, row.sess);
+
+            for (const read of reads) read.resolve(sessions.get(read.sid) ?? null);
+        } catch (error) {
+            const reason = error instanceof Error ? error : new Error(String(error));
+
+            for (const read of reads) read.reject(reason);
+        }
+    }
+
+    function readSessionRow(sid: string, now: string) {
+        // Start the first read immediately to avoid waiting for a batch.
+        if (!readInThisTick) {
+            readInThisTick = true;
+            setImmediate(() => {
+                readInThisTick = false;
+                void flushReads();
+            });
+
+            return selectSession(sid, now);
+        }
+
+        // SQLite compares expiry at whole-second precision.
+        if (queuedReads.length && now.slice(0, 19) !== checkedAt.slice(0, 19)) void flushReads();
+
+        return new Promise<StoredSession | null>((resolve, reject) => {
+            checkedAt = now;
+            queuedReads.push({ sid, resolve, reject });
+
+            if (queuedReads.length >= READ_BATCH_LIMIT) void flushReads();
+        });
+    }
+
     // Keep SQLite's date comparison for both current and legacy session rows.
     store.get = async function readSession(sid, callback) {
         try {
             await store.ready;
 
-            const [row] = await db.raw<Array<{ sess: SessionData | string }>>(
-                'select `sess` from `sessions` where `sid` = ? and datetime(?) <= datetime(expired)',
-                [sid, new Date().toISOString()],
-            );
-
-            const stored = row?.sess ?? null;
+            const stored = await readSessionRow(sid, new Date().toISOString());
 
             const session: SessionData | null =
                 // oxlint-disable-next-line anti-slop/no-runtime-typeof -- SQLite stores sessions as JSON strings.
