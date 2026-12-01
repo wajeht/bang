@@ -1,5 +1,14 @@
 import type { ApiKeyPayload, MagicLinkPayload, AppContext, User } from '../type.js';
 
+function prepareVerificationKey(secret: string, crypto: AppContext['libs']['crypto']) {
+    // Match jsonwebtoken's public-key detection before falling back to a symmetric key.
+    try {
+        return crypto.createPublicKey(secret);
+    } catch {
+        return crypto.createSecretKey(Buffer.from(secret));
+    }
+}
+
 export function createAuth(context: AppContext) {
     const apiKeyPayload = context.libs.z.object({
         userId: context.libs.z.number().int().positive(),
@@ -15,11 +24,21 @@ export function createAuth(context: AppContext) {
 
     const logger = context.logger.tag('service', 'auth');
 
+    const apiVerificationKey = prepareVerificationKey(
+        context.config.app.apiKeySecret,
+        context.libs.crypto,
+    );
+
+    const magicVerificationKey = prepareVerificationKey(
+        context.config.app.secretSalt,
+        context.libs.crypto,
+    );
+
     return {
         async verifyApiKey(apiKey: string): Promise<(ApiKeyPayload & { user: User }) | null> {
             try {
                 const decodedApiKeyPayload = apiKeyPayload.parse(
-                    context.libs.jwt.verify(apiKey, context.config.app.apiKeySecret),
+                    context.libs.jwt.verify(apiKey, apiVerificationKey),
                 );
 
                 const user = await context.models.users.read(decodedApiKeyPayload.userId, {
@@ -41,9 +60,7 @@ export function createAuth(context: AppContext) {
 
         verifyMagicLink(token: string): MagicLinkPayload | null {
             try {
-                return magicLinkPayload.parse(
-                    context.libs.jwt.verify(token, context.config.app.secretSalt),
-                );
+                return magicLinkPayload.parse(context.libs.jwt.verify(token, magicVerificationKey));
             } catch (error) {
                 logger.error('Failed to verify magic link token', { error });
 
