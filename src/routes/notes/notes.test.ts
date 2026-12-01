@@ -49,6 +49,28 @@ describe('Notes Routes', () => {
             expect(response.body.data).toHaveLength(1);
             expect(response.body.data[0].title).toBe('Test Note');
         });
+
+        it('should keep search in sync when pinning and editing notes', async () => {
+            const { agent, user } = await authenticateApiAgent(app);
+
+            const [{ id }] = await db('notes')
+                .insert({ user_id: user.id, title: 'Test Note', content: 'Original text' })
+                .returning('id');
+
+            await agent.post(`/api/notes/${id}/pin`).expect(200);
+            const pinned = await agent.get('/api/notes?search=original').expect(200);
+            expect(pinned.body.data).toMatchObject([{ id, pinned: 1 }]);
+
+            await agent
+                .put(`/api/notes/${id}`)
+                .send({ title: 'Test Note', content: 'Replacement text', pinned: true })
+                .expect(200);
+
+            const stale = await agent.get('/api/notes?search=original').expect(200);
+            expect(stale.body.data).toEqual([]);
+            const updated = await agent.get('/api/notes?search=replacement').expect(200);
+            expect(updated.body.data).toMatchObject([{ id, pinned: 1 }]);
+        });
     });
 
     describe('GET /notes/create', () => {
