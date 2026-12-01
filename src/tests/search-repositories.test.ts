@@ -79,12 +79,15 @@ describe.each(RESOURCES)('$model repository search', (resource) => {
     );
 });
 
-it('should update bookmark search when the owner changes', async () => {
-    const firstOwner = await createTestUser('bookmark-first@example.com');
-    const secondOwner = await createTestUser('bookmark-second@example.com');
+it.each([
+    { table: 'bookmarks', fields: { url: 'https://example.com' } },
+    { table: 'notes', fields: { content: 'Saved content' } },
+] as const)('should update $table search when the owner changes', async ({ table, fields }) => {
+    const firstOwner = await createTestUser('first-owner@example.com');
+    const secondOwner = await createTestUser('second-owner@example.com');
 
-    const [{ id }] = await db('bookmarks')
-        .insert({ user_id: firstOwner.id, title: 'Needle', url: 'https://example.com/needle' })
+    const [{ id }] = await db(table)
+        .insert({ user_id: firstOwner.id, title: 'Needle', ...fields })
         .returning('id');
 
     const options = {
@@ -95,13 +98,13 @@ it('should update bookmark search when the owner changes', async () => {
         direction: 'asc',
     } as const;
 
-    const before = await ctx.models.bookmarks.all({ ...options, user: firstOwner });
+    const before = await ctx.models[table].all({ ...options, user: firstOwner });
     expect(before.data).toMatchObject([{ id }]);
 
-    await db('bookmarks').where({ id }).update({ user_id: secondOwner.id });
+    await db(table).where({ id }).update({ user_id: secondOwner.id });
 
-    const previous = await ctx.models.bookmarks.all({ ...options, user: firstOwner });
-    const current = await ctx.models.bookmarks.all({ ...options, user: secondOwner });
+    const previous = await ctx.models[table].all({ ...options, user: firstOwner });
+    const current = await ctx.models[table].all({ ...options, user: secondOwner });
     expect(previous.data).toEqual([]);
     expect(current.data).toMatchObject([{ id, user_id: secondOwner.id }]);
 });

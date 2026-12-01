@@ -199,7 +199,7 @@ export function createUtil(context: AppContext) {
     return {
         ACTION_TYPES,
 
-        buildFtsQuery(search: string): string | null {
+        buildFtsQuery(search: string, ownerId?: number): string | null {
             // FTS tokenization drops punctuation that literal searches must preserve.
             if (REGEX_LITERAL_SEARCH_CHARACTERS.test(search)) return null;
 
@@ -209,7 +209,14 @@ export function createUtil(context: AppContext) {
                 return null;
             }
 
-            return terms.map((term) => `"${term}"*`).join(' AND ');
+            const query = terms.map((term) => `"${term}"*`).join(' AND ');
+
+            if (ownerId == null) return query;
+
+            // The private-use prefix keeps owner IDs out of ordinary text searches.
+            const owner = `\uE000${String(ownerId).replace('-', 'n')}`;
+
+            return `owner:"${owner}" AND -owner:(${query})`;
         },
 
         parseColumnPreferences<T>(raw: T): ColumnPreferences {

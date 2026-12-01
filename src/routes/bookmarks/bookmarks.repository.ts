@@ -37,19 +37,15 @@ export function createBookmarksRepository(ctx: AppContext): Bookmarks {
             }
 
             if (search) {
-                const ftsQuery = ctx.utils.util.buildFtsQuery(search);
+                const ftsQuery = ctx.utils.util.buildFtsQuery(search, user.id);
 
                 if (ftsQuery) {
-                    // The private-use prefix keeps owner IDs out of ordinary text searches.
-                    const owner = `\uE000${String(user.id).replace('-', 'n')}`;
-                    const scopedQuery = `owner:"${owner}" AND {title url}:(${ftsQuery})`;
-
                     query.whereIn(
                         'id',
                         ctx.db
                             .select('rowid')
                             .from('bookmarks_fts')
-                            .whereRaw('bookmarks_fts MATCH ?', [scopedQuery]),
+                            .whereRaw('bookmarks_fts MATCH ?', [ftsQuery]),
                     );
                 } else {
                     // Split search into terms and escape SQL wildcards

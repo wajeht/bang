@@ -45,7 +45,7 @@ export function createNotesRepository(ctx: AppContext): Notes {
             }
 
             if (search) {
-                const ftsQuery = ctx.utils.util.buildFtsQuery(search);
+                const ftsQuery = ctx.utils.util.buildFtsQuery(search, user.id);
 
                 if (ftsQuery) {
                     query.whereIn(
