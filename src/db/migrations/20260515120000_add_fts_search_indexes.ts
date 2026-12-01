@@ -67,7 +67,7 @@ const FTS_TABLES = [
     'bookmarks_fts',
 ];
 
-function tabsFtsSelect(idExpression: string): string {
+export function tabsFtsSelect(idExpression: string): string {
     return `
         SELECT
             tabs.id,
@@ -86,7 +86,7 @@ function tabsFtsSelect(idExpression: string): string {
     `;
 }
 
-function tabsFtsSelectIn(idExpression: string): string {
+export function tabsFtsSelectIn(idExpression: string): string {
     return `
         SELECT
             tabs.id,
