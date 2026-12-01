@@ -385,6 +385,21 @@ export function createAppLocalStateMiddleware(ctx: AppContext) {
                 return next();
             }
 
+            if (req.method === 'GET' && req.path === '/') {
+                const query = ctx.utils.search.getSearchQuery(req);
+                const session = req.session;
+                res.locals.searchQuery = query;
+
+                if (
+                    query &&
+                    !session?.input &&
+                    !session?.errors &&
+                    Object.keys(session?.flash ?? {}).length === 0
+                ) {
+                    return next();
+                }
+            }
+
             // Set session input for form data before setting up locals
             if (FORM_DATA_METHODS.has(req.method) && req.session) {
                 req.session.input = req.body;
