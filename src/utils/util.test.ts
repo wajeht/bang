@@ -958,6 +958,18 @@ describe('formatDateInTimezone', () => {
         expect(result.timeInputValue).toBe('21:00');
     });
 
+    it('should format repeated wall-clock times during a half-hour DST change', () => {
+        for (const date of ['2025-04-05T14:45:00Z', '2025-04-05T15:15:00Z']) {
+            expect(dateUtils.formatDateInTimezone(date, 'Australia/Lord_Howe')).toEqual({
+                dateString: '4/6/2025',
+                timeString: '1:45 AM',
+                fullString: '4/6/2025, 1:45 AM',
+                dateInputValue: '2025-04-06',
+                timeInputValue: '01:45',
+            });
+        }
+    });
+
     it('should handle invalid date gracefully with fallback', () => {
         const invalidDate = 'invalid-date';
         const result = dateUtils.formatDateInTimezone(invalidDate, 'America/Chicago');
