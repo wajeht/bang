@@ -19,7 +19,7 @@ Before you can use the Bang command from your browser's search bar, you need to 
 1. In your browser settings, add a new search engine:
     - **Name**: Whatever you prefer (e.g., "Bang")
     - **Shortcut**: `bd` (or any keyword you prefer)
-    - **URL**: `http://bang.jaw.dev/?q=%s`
+    - **URL**: `https://bang.jaw.dev/?q=%s`
 
 2. Now you can use Bang directly from your browser's address bar:
    `!bm https://bang.jaw.dev`
