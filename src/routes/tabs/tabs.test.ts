@@ -253,6 +253,48 @@ describe('Tabs Routes', () => {
     });
 
     describe('Search Highlighting', () => {
+        it.each([2, 130])(
+            'should return all %i matching tab groups for the signed-in user',
+            async (size) => {
+                const { agent, user } = await authenticateAgent(app);
+
+                const { user: otherUser } = await authenticateAgent(app, {
+                    email: 'other@example.com',
+                });
+
+                await db('tabs').insert([
+                    { user_id: user.id, title: 'Reference start', trigger: '!reference-000' },
+                    {
+                        user_id: otherUser.id,
+                        title: 'Reference other',
+                        trigger: '!reference-other',
+                    },
+                ]);
+
+                const groups = [];
+
+                for (let index = 1; index < size; index++) {
+                    groups.push({
+                        user_id: user.id,
+                        title: 'Reference group',
+                        trigger: `!reference-${String(index).padStart(3, '0')}`,
+                    });
+                }
+
+                await db('tabs').insert(groups);
+
+                const { body } = await agent
+                    .get('/api/tabs')
+                    .query({ search: 'ref', per_page: 150, sort_key: 'trigger', direction: 'asc' })
+                    .expect(200);
+
+                expect(body.data).toHaveLength(size);
+                expect(body.pagination.total).toBe(size);
+                expect(body.data[0].user_id).toBe(user.id);
+                expect(body.data.at(-1).user_id).toBe(user.id);
+            },
+        );
+
         it('should highlight search terms in title and trigger', async () => {
             const { agent, user } = await authenticateAgent(app);
 
