@@ -3,10 +3,8 @@
 		const specScript = document.createElement("script");
 		specScript.type = "speculationrules";
 
-		// AGGRESSIVE SPECULATION RULES - Maximum Speed Configuration
+		// Wait for navigation intent before preparing another page.
 		const specRules = {
-			// === PRERENDER RULES ===
-			// Prerender core app pages - instant navigation
 			"prerender": [
 				{
 					"urls": [
@@ -23,12 +21,10 @@
 						"/privacy-policy",
 						"/terms-of-service"
 					],
-					"eagerness": "eager"
+					"eagerness": "moderate"
 				}
 			],
 
-			// === PREFETCH RULES ===
-			// Prefetch on hover - covers dynamic URLs and detail pages
 			"prefetch": [
 				{
 					// Detail pages with IDs
@@ -42,7 +38,7 @@
 							{ "href_matches": "/reminders/*/edit" }
 						]
 					},
-					"eagerness": "eager"
+					"eagerness": "moderate"
 				},
 				{
 					// Create pages
@@ -53,7 +49,7 @@
 						"/tabs/create",
 						"/reminders/create"
 					],
-					"eagerness": "eager"
+					"eagerness": "moderate"
 				}
 			]
 		};
