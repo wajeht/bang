@@ -322,7 +322,7 @@ describe('General Routes', () => {
         });
     });
 
-    it('should preserve large collections JSON when reusing compressed responses', async () => {
+    it('should preserve large collections JSON across concurrent compressed responses', async () => {
         const { agent, user } = await authenticateAgent(app);
         const content = 'Release reference 🏹.\n'.repeat(7_000);
 
@@ -337,13 +337,19 @@ describe('General Routes', () => {
 
         expect(Buffer.byteLength(identity.text)).toBeGreaterThan(128 * 1024);
 
-        for (let visit = 0; visit < 3; visit++) {
-            const gzip = await agent
-                .get('/api/collections')
-                .set('Accept-Encoding', 'gzip')
-                .expect(200)
-                .expect('Content-Encoding', 'gzip');
+        const pending = [];
 
+        for (let visit = 0; visit < 3; visit++) {
+            pending.push(
+                agent
+                    .get('/api/collections')
+                    .set('Accept-Encoding', 'gzip')
+                    .expect(200)
+                    .expect('Content-Encoding', 'gzip'),
+            );
+        }
+
+        for (const gzip of await Promise.all(pending)) {
             expect(gzip.text).toBe(identity.text);
             expect(gzip.headers.etag).toBe(identity.headers.etag);
         }
