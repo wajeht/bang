@@ -10,6 +10,8 @@ export function createGeneralRouter(ctx: AppContext) {
     const activeBangsPrefetch = new Set<string>();
     const sortedBangsCache = new Map<string, BangWithLowercase[]>();
 
+    const defaultCatalogRows = { html: '' };
+
     const bangsArray = Object.values(bangs);
 
     const bangsWithLowercase: BangWithLowercase[] = bangsArray.map((bang) => ({
@@ -180,11 +182,20 @@ export function createGeneralRouter(ctx: AppContext) {
             highlightedData = data;
         }
 
+        const useCachedRows =
+            ctx.config.app.env === 'production' &&
+            !hasSearch &&
+            sortKey === 't' &&
+            direction === 'asc' &&
+            pagination.currentPage === 1 &&
+            pagination.perPage === 100;
+
         return res.render('general/bangs-index.html', {
             layout: '_layouts/auth.html',
             user: req.session.user,
             path: req.path,
             data: highlightedData,
+            cachedRows: useCachedRows ? defaultCatalogRows : undefined,
             pagination,
             search: searchTerm,
             sortKey: sort_key,

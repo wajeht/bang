@@ -133,6 +133,7 @@
                     </tr>
                 </thead>
 
+<% const rows = cachedRows?.html || capture(function() { %>
                 <tbody>
                     <% for (let i = 0; i < data.length; i++) { %>
                         <tr>
@@ -169,6 +170,7 @@
                         </tr>
                     <% } %>
                 </tbody>
+<% }); if (cachedRows && !cachedRows.html) cachedRows.html = rows; %><%~ rows %>
             </table>
         <% } else { %>
             <div style="text-align: center; padding: 20px;">
