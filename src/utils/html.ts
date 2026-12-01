@@ -13,6 +13,7 @@ export function createHtml() {
     const REGEX_NL2BR = /(?:\r\n|\r|\n|\t| )/g;
     const REGEX_SCRIPT_UNSAFE = /[<>&\u2028\u2029]/g;
     const REGEX_HTML_CHARS = /[&<>"']/g;
+    const REGEX_ESCAPE_SENSITIVE_SEARCH = /[&<>"';]/;
 
     const HTML_ENTITIES = new Map(
         Object.entries({
@@ -23,6 +24,8 @@ export function createHtml() {
             "'": '&#39;',
         }),
     );
+
+    const ESCAPED_ENTITIES = [...HTML_ENTITIES.values()].join(' ');
 
     const NL2BR_MAP = new Map(
         Object.entries({
@@ -49,18 +52,29 @@ export function createHtml() {
             escapedWords.push(word.replace(REGEX_ESCAPE_SPECIAL, '\\$&'));
         }
 
-        return new RegExp(escapedWords.join('|'), 'gi');
+        const regex = new RegExp(escapedWords.join('|'), 'gi');
+
+        // Escaping first preserves matches when the query cannot touch an entity.
+        const escapeFirst =
+            !REGEX_ESCAPE_SENSITIVE_SEARCH.test(trimmedSearch) &&
+            ESCAPED_ENTITIES.search(regex) === -1;
+
+        return { regex, escapeFirst };
     }
 
-    function highlight(text: string, pattern: RegExp | undefined): string {
+    function highlight(text: string, pattern: ReturnType<typeof buildSearchPattern>): string {
         if (!pattern) return escapeHtml(text);
 
-        if (text.search(REGEX_HTML_CHARS) === -1) return text.replace(pattern, '<mark>$&</mark>');
+        const { regex, escapeFirst } = pattern;
+
+        if (escapeFirst) return escapeHtml(text).replace(regex, '<mark>$&</mark>');
+
+        if (text.search(REGEX_HTML_CHARS) === -1) return text.replace(regex, '<mark>$&</mark>');
 
         let result = '';
         let previousEnd = 0;
 
-        for (const match of text.matchAll(pattern)) {
+        for (const match of text.matchAll(regex)) {
             result += escapeHtml(text.slice(previousEnd, match.index));
             result += `<mark>${escapeHtml(match[0])}</mark>`;
             previousEnd = match.index + match[0].length;
