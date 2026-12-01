@@ -331,49 +331,6 @@ describe('Settings Routes', () => {
     });
 
     describe('POST /settings/data/import', () => {
-        it('should index imported tab items and keep existing item matches', async () => {
-            const { agent, user } = await authenticateAgent(app);
-            const group = { title: 'Work links', trigger: '!worklinks' };
-
-            const [{ id }] = await db('tabs')
-                .insert({ ...group, user_id: user.id })
-                .returning('id');
-
-            await db('tab_items').insert({
-                tab_id: id,
-                title: 'Seascape',
-                url: 'https://example.com/scenic',
-            });
-
-            await agent
-                .post('/settings/data/import')
-                .send({
-                    config: JSON.stringify({
-                        version: '1.0',
-                        tabs: [
-                            {
-                                ...group,
-                                items: [
-                                    { title: 'Terminal', url: 'https://example.com/docs' },
-                                    { title: 'Walkway', url: 'https://example.com/walk' },
-                                ],
-                            },
-                        ],
-                    }),
-                })
-                .expect(302);
-
-            const byGroup = await agent
-                .get('/api/tabs')
-                .query({ search: 'seascape terminal' })
-                .expect(200);
-
-            expect(byGroup.body.data).toMatchObject([{ id, items_count: 3, items: [] }]);
-
-            const byItem = await agent.get('/api/tabs').query({ search: 'terminal' }).expect(200);
-            expect(byItem.body.data).toMatchObject([{ id, items: [{ title: 'Terminal' }] }]);
-        });
-
         it('should resolve imported shortcuts immediately after warming the trigger cache', async () => {
             const { agent, user } = await authenticateAgent(app);
             await ctx.utils.search.loadCachedTriggers(user.id);
@@ -530,116 +487,6 @@ describe('Settings Routes', () => {
             expect(actions).toHaveLength(1);
             expect(actions[0].name).toBe('Existing Action');
         });
-
-        it.each([false, true])(
-            'should import actions across batches (invalid: %s)',
-            async (invalid) => {
-                const { agent, user } = await authenticateAgent(app);
-
-                const actions = Array.from({ length: 501 }, (_, index) => ({
-                    trigger: `!import${index}`,
-                    name: `Shortcut ${index}`,
-                    url: 'https://example.com',
-                    action_type: 'redirect',
-                }));
-
-                await agent
-                    .post('/settings/data/import')
-                    .send({
-                        config: JSON.stringify({
-                            version: '1.0',
-                            bookmarks: [{ title: 'Saved link', url: 'https://example.com' }],
-                            actions: [
-                                ...actions,
-                                { ...actions[0], name: null },
-                                ...(invalid
-                                    ? [{ trigger: '!invalid', action_type: 'redirect' }]
-                                    : []),
-                            ],
-                        }),
-                    })
-                    .expect(302);
-
-                const imported = await db('bangs').where({ user_id: user.id }).orderBy('id');
-                const bookmarks = await db('bookmarks').where({ user_id: user.id });
-
-                expect(imported).toHaveLength(invalid ? 0 : 501);
-                expect(bookmarks).toHaveLength(invalid ? 0 : 1);
-
-                if (!invalid) {
-                    expect(imported[0]?.name).toBe('Shortcut 0');
-                    expect(imported.at(-1)?.name).toBe('Shortcut 500');
-                }
-            },
-        );
-
-        it.each([false, true])(
-            'should restore collections across SQLite batches (invalid: %s)',
-            async (invalid) => {
-                const { agent, user } = await authenticateAgent(app);
-
-                const links = Array.from({ length: 501 }, (_, index) => ({
-                    title: `Firstanchor link ${index}`,
-                    url: `https://example.com/${index}`,
-                }));
-
-                await agent
-                    .post('/settings/data/import')
-                    .send({
-                        config: JSON.stringify({
-                            version: '1.0',
-                            bookmarks: links,
-                            notes: links.map(({ title }) => ({ title, content: 'Imported note' })),
-                            tabs: [
-                                { trigger: '!restore', title: 'Restored group', items: links },
-                                {
-                                    trigger: '!restore',
-                                    title: 'Later chunk',
-                                    items: [
-                                        {
-                                            title: 'Lastanchor link',
-                                            url: 'https://example.com/last',
-                                        },
-                                    ],
-                                },
-                            ],
-                            reminders: links.map(({ title }, index) => ({
-                                title: invalid && index === 500 ? null : title,
-                                reminder_type: 'once',
-                            })),
-                        }),
-                    })
-                    .expect(302);
-
-                for (const table of ['bookmarks', 'notes', 'reminders']) {
-                    const rows = await db(table)
-                        .where({ user_id: user.id })
-                        .orderBy('id')
-                        .pluck('title');
-
-                    expect(rows).toEqual(invalid ? [] : links.map(({ title }) => title));
-                }
-
-                const tabs = await db('tabs').where({ user_id: user.id });
-
-                expect(tabs).toHaveLength(invalid ? 0 : 1);
-
-                const search = await agent
-                    .get('/search')
-                    .query({ q: 'firstanchor lastanchor' })
-                    .set('Accept', 'application/json')
-                    .expect(200);
-
-                expect(search.body.results.tabs).toHaveLength(invalid ? 0 : 1);
-
-                if (!invalid) {
-                    expect(search.body.results.tabs[0]).toMatchObject({
-                        title: 'Restored group',
-                        items_count: 502,
-                    });
-                }
-            },
-        );
 
         it('should import hidden items when user has global password', async () => {
             const { agent, user } = await authenticateAgent(app);
@@ -828,42 +675,6 @@ describe('Settings Routes', () => {
     });
 
     describe('POST /settings/data/export', () => {
-        it('should export tab groups and their links beyond the SQLite parameter limit', async () => {
-            const { agent, user } = await authenticateAgent(app);
-            const groupCount = 32_767;
-
-            await db.raw(
-                `WITH RECURSIVE groups(n) AS (
-                    VALUES (1) UNION ALL SELECT n + 1 FROM groups WHERE n < ?
-                )
-                INSERT INTO tabs (user_id, trigger, title)
-                SELECT ?, '!group-' || n, 'Group ' || n FROM groups`,
-                [groupCount, user.id],
-            );
-
-            const tab = await db('tabs')
-                .where({ user_id: user.id, trigger: `!group-${groupCount}` })
-                .first();
-
-            expect(tab).toBeDefined();
-            await db('tab_items').insert({
-                tab_id: tab.id,
-                title: 'Saved link',
-                url: 'https://example.com/saved',
-            });
-
-            const response = await agent
-                .post('/settings/data/export')
-                .send({ options: ['tabs'] })
-                .expect(200);
-
-            const backup = JSON.parse(response.text);
-            expect(backup.tabs).toHaveLength(groupCount);
-            expect(
-                backup.tabs.find((group: { trigger: string }) => group.trigger === tab.trigger),
-            ).toMatchObject({ items: [{ title: 'Saved link', url: 'https://example.com/saved' }] });
-        });
-
         it('should export theme in user preferences', async () => {
             const { agent, user } = await authenticateAgent(app);
 

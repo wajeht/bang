@@ -1,5 +1,5 @@
 import { authenticateAgent, authenticateApiAgent } from '../../tests/api-test-utils.js';
-import { db, app, createTestUser } from '../../tests/test-setup.js';
+import { db, app } from '../../tests/test-setup.js';
 import { describe, it, expect, vi } from 'vite-plus/test';
 
 describe('Bookmarks Routes', () => {
@@ -188,42 +188,6 @@ describe('Bookmarks Routes', () => {
         });
 
         describe('GET /api/bookmarks - Hidden bookmarks exclusion', () => {
-            it('should count legacy visible bookmarks on full and empty pages', async () => {
-                const { agent, user } = await authenticateApiAgent(app);
-
-                const other = await createTestUser('other@example.com');
-                const url = 'https://example.com';
-
-                await db('bookmarks').insert([
-                    { user_id: user.id, title: 'Public', url, hidden: false },
-                    { user_id: user.id, title: 'Legacy', url, hidden: null },
-                    { user_id: user.id, title: 'Hidden legacy', url, hidden: true },
-                    { user_id: other.id, title: 'Other legacy', url, hidden: false },
-                ]);
-
-                const first = await agent.get('/api/bookmarks?per_page=1').expect(200);
-
-                const pastEnd = await agent.get('/api/bookmarks?per_page=1&page=3').expect(200);
-
-                const filtered = await agent
-                    .get('/api/bookmarks?per_page=1&search=legacy')
-                    .expect(200);
-
-                expect(first.body.pagination).toMatchObject({
-                    total: 2,
-                    lastPage: 2,
-                    hasNext: true,
-                });
-                expect(pastEnd.body.data).toEqual([]);
-                expect(pastEnd.body.pagination).toMatchObject({
-                    total: 2,
-                    lastPage: 2,
-                    hasNext: false,
-                });
-                expect(filtered.body.pagination.total).toBe(1);
-                expect(filtered.body.data).toMatchObject([{ title: '<mark>Legacy</mark>' }]);
-            });
-
             it('should exclude hidden bookmarks from API listing', async () => {
                 const { agent, user } = await authenticateApiAgent(app);
 

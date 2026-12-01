@@ -1,22 +1,15 @@
 import type { Request, Response } from 'express';
-import type { AppContext, Note } from '../../type.js';
+import type { AppContext } from '../../type.js';
 
 export function createNotesRouter(ctx: AppContext) {
     const router = ctx.libs.express.Router();
     const NOTE_CONTENT_PREVIEW_LENGTH = 200;
     const NOTE_CONTENT_PREVIEW_SOURCE_LIMIT = 4000;
-    const NOTE_PREVIEW_CACHE_SIZE = 2048;
-    const NOTE_RENDER_CACHE_SIZE = 4;
-    const NOTE_RENDER_CACHE_ENTRY_LIMIT = 512 * 1024;
-    const notePreviews = new Map<number, { source: string; text: string }>();
-    const renderedNotes = new Map<number, { source: string; html: string }>();
 
     const noteRenderer = new ctx.libs.Renderer();
     noteRenderer.code = function ({ text, lang }) {
-        const highlighter = lang ? ctx.libs.loadHighlighter() : undefined;
-
-        if (lang && highlighter?.getLanguage(lang)) {
-            const highlighted = highlighter.highlight(text, { language: lang }).value;
+        if (lang && ctx.libs.hljs.getLanguage(lang)) {
+            const highlighted = ctx.libs.hljs.highlight(text, { language: lang }).value;
 
             return `<pre><code class="hljs language-${lang}">${highlighted}</code></pre>`;
         }
@@ -67,8 +60,6 @@ export function createNotesRouter(ctx: AppContext) {
             user,
         );
 
-        const isApi = ctx.utils.request.isApiRequest(req);
-
         const { data, pagination } = await ctx.models.notes.all({
             user,
             perPage,
@@ -77,12 +68,10 @@ export function createNotesRouter(ctx: AppContext) {
             sortKey,
             direction,
             excludeHidden: !canViewHidden,
-            // Read one more character to know when the Markdown preview needs an ellipsis.
-            contentPreviewBytes: isApi ? undefined : (NOTE_CONTENT_PREVIEW_SOURCE_LIMIT + 1) * 4,
         });
 
-        if (isApi) {
-            await ctx.utils.html.applyHighlightingWithYields(data, ['title', 'content'], search);
+        if (ctx.utils.request.isApiRequest(req)) {
+            ctx.utils.html.applyHighlighting(data, ['title', 'content'], search);
             res.json({ data, pagination, search, sortKey, direction });
 
             return;
@@ -95,26 +84,10 @@ export function createNotesRouter(ctx: AppContext) {
                 const content = String(d.content ?? '');
                 const isSourceTruncated = content.length > NOTE_CONTENT_PREVIEW_SOURCE_LIMIT;
 
-                const source = content.slice(0, NOTE_CONTENT_PREVIEW_SOURCE_LIMIT);
-                const cached = d.hidden ? undefined : notePreviews.get(d.id);
-                let preview = cached?.source === source ? cached.text : undefined;
-
-                if (preview === undefined) {
-                    preview = await ctx.utils.util.convertMarkdownToPlainText(
-                        source,
-                        NOTE_CONTENT_PREVIEW_LENGTH,
-                    );
-
-                    if (!d.hidden && preview) {
-                        notePreviews.set(d.id, { source, text: preview });
-
-                        if (notePreviews.size > NOTE_PREVIEW_CACHE_SIZE) {
-                            const oldest = notePreviews.keys().next().value;
-
-                            if (oldest != null) notePreviews.delete(oldest);
-                        }
-                    }
-                }
+                let preview = await ctx.utils.util.convertMarkdownToPlainText(
+                    content.slice(0, NOTE_CONTENT_PREVIEW_SOURCE_LIMIT),
+                    NOTE_CONTENT_PREVIEW_LENGTH,
+                );
 
                 if (isSourceTruncated && preview && !preview.endsWith('...')) {
                     preview = `${preview}...`;
@@ -202,9 +175,8 @@ export function createNotesRouter(ctx: AppContext) {
 
     async function getNoteHandler(req: Request, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
-        const noteId = parseInt(String(req.params.id ?? ''));
 
-        let note = await ctx.models.notes.read(noteId, user.id);
+        let note = await ctx.models.notes.read(parseInt(String(req.params.id ?? '')), user.id);
 
         if (!note) {
             throw new ctx.errors.NotFoundError('Note not found');
@@ -279,34 +251,16 @@ export function createNotesRouter(ctx: AppContext) {
             return;
         }
 
-        const cached = note.hidden ? undefined : renderedNotes.get(noteId);
-        let content = '';
+        let content: string = '';
 
         try {
-            if (cached?.source === note.content) {
-                content = cached.html;
-            } else {
-                const escapedContent = note.content
-                    .replace(/<script/g, '&lt;script')
-                    .replace(/<\/script>/g, '&lt;/script&gt;')
-                    .replace(/<template/g, '&lt;template')
-                    .replace(/<\/template>/g, '&lt;/template&gt;');
+            const escapedContent = note.content
+                .replace(/<script/g, '&lt;script')
+                .replace(/<\/script>/g, '&lt;/script&gt;')
+                .replace(/<template/g, '&lt;template')
+                .replace(/<\/template>/g, '&lt;/template&gt;');
 
-                content = sharedMarked.parse(escapedContent, { async: false });
-
-                if (
-                    !note.hidden &&
-                    note.content.length + content.length <= NOTE_RENDER_CACHE_ENTRY_LIMIT
-                ) {
-                    renderedNotes.set(noteId, { source: note.content, html: content });
-
-                    if (renderedNotes.size > NOTE_RENDER_CACHE_SIZE) {
-                        const oldest = renderedNotes.keys().next().value;
-
-                        if (oldest != null) renderedNotes.delete(oldest);
-                    }
-                }
-            }
+            content = sharedMarked.parse(escapedContent, { async: false });
         } catch (_error) {
             content = '';
             ctx.logger.error(`cannot parse content into markdown`, { error: _error });
@@ -415,14 +369,6 @@ export function createNotesRouter(ctx: AppContext) {
     router.put('/api/notes/:id', ctx.middleware.authentication, updateNoteHandler);
     router.post('/notes/:id/update', ctx.middleware.authentication, updateNoteHandler);
 
-    function readNoteFlags(id: number, userId: number) {
-        return ctx
-            .db<Note>('notes')
-            .select('id', 'user_id', 'hidden', 'pinned')
-            .where({ id, user_id: userId })
-            .first();
-    }
-
     async function updateNoteHandler(req: Request, res: Response) {
         const { title, content, pinned, hidden } = req.body;
 
@@ -459,7 +405,7 @@ export function createNotesRouter(ctx: AppContext) {
             }
         }
 
-        const currentNote = await readNoteFlags(noteId, user.id);
+        const currentNote = await ctx.models.notes.read(noteId, user.id);
 
         if (!currentNote) {
             throw new ctx.errors.NotFoundError('Note not found');
@@ -557,7 +503,7 @@ export function createNotesRouter(ctx: AppContext) {
         const user = ctx.utils.request.requireUser(req.user);
         const noteId = parseInt(String(req.params.id ?? ''));
 
-        const currentNote = await readNoteFlags(noteId, user.id);
+        const currentNote = await ctx.models.notes.read(noteId, user.id);
 
         if (!currentNote) {
             throw new ctx.errors.NotFoundError('Note not found');
@@ -654,8 +600,7 @@ export function createNotesRouter(ctx: AppContext) {
             }
 
             const markdown = sharedMarked.parse(content, { async: false });
-            const { sanitize } = await ctx.libs.loadDompurify();
-            const sanitized = sanitize(markdown);
+            const sanitized = ctx.libs.dompurify.sanitize(markdown);
 
             res.json({ content: sanitized });
         },

@@ -102,29 +102,20 @@ export function createAdminRouter(ctx: AppContext) {
             const { perPage, page, search, sortKey, direction } =
                 ctx.utils.request.extractPaginationParams(req, 'admin');
 
-            const sortByDate = sortKey.split('.').at(-1)?.toLowerCase() === 'created_at';
-            // A substring search can read the table once instead of walking a date index.
-            const usersTable = search && sortByDate ? ctx.db.raw('users NOT INDEXED') : 'users';
-            const query = ctx.db.select('*').from(usersTable).orderBy(sortKey, direction);
+            const query = ctx.db.select('*').from('users');
 
             if (search) {
-                const pattern = `%${search}%`;
-
                 query.where((q) =>
                     q
-                        .whereRaw('CAST(username AS TEXT) LIKE ?', [pattern])
-                        .orWhereRaw('CAST(email AS TEXT) LIKE ?', [pattern]),
+                        .whereRaw('LOWER(username) LIKE ?', [`%${search.toLowerCase()}%`])
+                        .orWhereRaw('LOWER(email) LIKE ?', [`%${search.toLowerCase()}%`]),
                 );
             }
 
-            // Keep equal timestamps on the same page when scanning a date index.
-            if (sortByDate) query.orderBy('id', 'asc');
-
-            const { data, pagination } = await ctx.database.paginate(query, {
-                perPage,
-                currentPage: page,
-                isLengthAware: true,
-            });
+            const { data, pagination } = await ctx.database.paginate(
+                query.orderBy(sortKey || 'created_at', direction || 'desc'),
+                { perPage, currentPage: page, isLengthAware: true },
+            );
 
             return res.render('admin/admin-users-index.html', {
                 user: req.session?.user,

@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 
-export const FTS_OPTIONS = "tokenize='unicode61 remove_diacritics 2', prefix='2 3'";
+const FTS_OPTIONS = "tokenize='unicode61 remove_diacritics 2', prefix='2 3'";
 
 const SIMPLE_TABLES = [
     {
@@ -67,7 +67,7 @@ const FTS_TABLES = [
     'bookmarks_fts',
 ];
 
-export function tabsFtsSelect(idExpression: string): string {
+function tabsFtsSelect(idExpression: string): string {
     return `
         SELECT
             tabs.id,
@@ -86,7 +86,7 @@ export function tabsFtsSelect(idExpression: string): string {
     `;
 }
 
-export function tabsFtsSelectIn(idExpression: string): string {
+function tabsFtsSelectIn(idExpression: string): string {
     return `
         SELECT
             tabs.id,

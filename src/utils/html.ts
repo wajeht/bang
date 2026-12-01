@@ -1,7 +1,3 @@
-import { setImmediate, setTimeout } from 'node:timers/promises';
-
-const HIGHLIGHT_YIELD_MS = 8;
-
 export function createHtml() {
     const REGEX_WHITESPACE = /\s+/;
     const REGEX_ESCAPE_SPECIAL = /[.*+?^${}()|[\]\\]/g;
@@ -161,33 +157,6 @@ export function createHtml() {
             }
 
             return items;
-        },
-
-        async applyHighlightingWithYields<T extends object>(
-            items: T[],
-            fields: (keyof T)[],
-            searchTerm: string | null | undefined,
-        ) {
-            if (!searchTerm || !items.length) return;
-
-            const pattern = buildSearchPattern(searchTerm);
-            let firstYield = true;
-
-            for (const item of items) {
-                const start = performance.now();
-
-                highlightFields(item, fields, pattern);
-
-                if (performance.now() - start >= HIGHLIGHT_YIELD_MS) {
-                    // Let network and file callbacks run before processing more long results.
-                    if (firstYield) {
-                        firstYield = false;
-                        await setTimeout(0);
-                    } else {
-                        await setImmediate();
-                    }
-                }
-            }
         },
 
         stripHtmlTags(text: string | null | undefined): string {

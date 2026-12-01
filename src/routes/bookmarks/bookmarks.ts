@@ -108,7 +108,7 @@ export function createBookmarksRouter(ctx: AppContext) {
                 return res.redirect('/bookmarks');
             }
 
-            const htmlExport = ctx.utils.util.createBookmarkDocument(bookmarksData);
+            const htmlExport = await ctx.utils.util.generateBookmarkHtmlExport(userId);
 
             res.setHeader(
                 'Content-Disposition',
