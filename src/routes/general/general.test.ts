@@ -4,7 +4,7 @@ import {
     authenticateApiAgent,
 } from '../../tests/api-test-utils.js';
 import request from 'supertest';
-import { app, ctx, db } from '../../tests/test-setup.js';
+import { app, ctx, db, createTestUser } from '../../tests/test-setup.js';
 import { describe, it, expect } from 'vite-plus/test';
 
 describe('General Routes', () => {
@@ -183,11 +183,20 @@ describe('General Routes', () => {
                 { tab_id: id, title: 'Other link', url: 'https://example.com/two' },
             ]);
 
+            const other = await createTestUser('other@example.com');
+
+            await db('tabs').insert({
+                user_id: other.id,
+                title: 'onlyhere 100% other collection',
+                trigger: '!othersaved',
+            });
+
             const html = await agent.get('/search?q=onlyhere').expect(200);
 
             expect(html.text).toContain('Saved collection');
             expect(html.text).toContain('2 items');
             expect(html.text).toContain(`/tabs/${id}/launch`);
+            expect(html.text).not.toContain('other collection');
 
             const json = await agent.get('/search?q=onlyhere').accept('json').expect(200);
 
