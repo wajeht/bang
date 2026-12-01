@@ -24,6 +24,8 @@ const HTML_RESPONSE_CACHE_LIMIT = 256;
 // Leave room for more small pages while bounding the bytes retained by large pages.
 const HTML_RESPONSE_CACHE_BYTES = 16 * 1024 * 1024;
 
+const HTML_SEEN_LIMIT = 1024;
+
 const PREPARED_HTML_CACHE_LIMIT = 64;
 
 const RESPONSE_CAPTURE_LIMIT = 64;
@@ -169,6 +171,9 @@ function createBufferedCompression(response: Response) {
         (entry) => (entry.body?.length ?? 0) + (entry.compressed?.length ?? 0),
         HTML_RESPONSE_CACHE_BYTES,
     );
+
+    // First requests only need a key to qualify a later response for capture.
+    const seenHtml = createResponseCache<true>(HTML_SEEN_LIMIT);
 
     const cachedJson = createResponseCache<CachedBody>(JSON_CACHE_LIMIT);
 
@@ -394,8 +399,9 @@ function createBufferedCompression(response: Response) {
                         ? LARGE_JSON_CAPTURE_LIMIT - largeJobs.size
                         : RESPONSE_CAPTURE_LIMIT;
 
-                    if (!cached && !isLarge) {
-                        cache.set(key, {});
+                    if (!cached && !isLarge && !(isHtml && seenHtml.get(key))) {
+                        if (isHtml) seenHtml.set(key, true);
+                        else cache.set(key, {});
                     } else if (
                         !capturing.has(key) &&
                         !largeJobs.has(key) &&
