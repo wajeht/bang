@@ -1,3 +1,4 @@
+<% const { autocomplete, autofocus, error, helpText, id, label, name, placeholder, required, style, value } = it; _%>
 <div style="display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px;">
   <label for="<%= id %>"><%= label %><% if (typeof required !== 'undefined' && required) { %> <abbr style="color: red;" title="Required">*</abbr><% } %></label>
   <input
