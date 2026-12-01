@@ -253,6 +253,32 @@ describe('Tabs Routes', () => {
     });
 
     describe('Search Highlighting', () => {
+        it('should skip index writes when the searchable tab and link fields stay the same', async () => {
+            const { user } = await authenticateApiAgent(app);
+
+            const [tab] = await db('tabs')
+                .insert({ user_id: user.id, title: 'Searchable group', trigger: '!savedgroup' })
+                .returning('*');
+
+            const [item] = await db('tab_items')
+                .insert({ tab_id: tab.id, title: 'Searchable item', url: 'https://example.com' })
+                .returning('*');
+
+            await db.transaction(async (trx) => {
+                const [before] = await trx.raw('SELECT total_changes() AS count');
+                const updatedAt = '2026-01-01T00:00:00.000Z';
+
+                await trx('tabs').where('id', tab.id).update({ updated_at: updatedAt });
+                await trx('tab_items')
+                    .where('id', item.id)
+                    .update({ title: item.title, url: item.url, updated_at: updatedAt });
+
+                const [after] = await trx.raw('SELECT total_changes() AS count');
+
+                expect(after.count - before.count).toBe(2);
+            });
+        });
+
         it.each([2, 130])(
             'should return all %i matching tab groups for the signed-in user',
             async (size) => {
