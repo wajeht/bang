@@ -18,7 +18,11 @@ const BUFFERED_HTML_GZIP_LEVEL_THRESHOLD = 96 * 1024;
 
 const BUFFERED_HTML_MAX_PENDING_REQUESTS = 6;
 
+const BUFFERED_HTML_CACHE_LIMIT = 64;
+
 const REGEX_NO_TRANSFORM = /(?:^|,)\s*no-transform\s*(?:,|$)/i;
+
+const REGEX_NO_STORE = /(?:^|,)\s*no-store\s*(?:,|$)/i;
 
 // Leave weighted and uncommon Accept-Encoding values to compression's negotiation.
 const BUFFERED_HTML_ENCODINGS = new Map([
@@ -31,8 +35,15 @@ const BUFFERED_HTML_ENCODINGS = new Map([
 
 type ResponseBody = Uint8Array | string | (() => void) | null;
 
+interface CachedHtml {
+    body: Buffer;
+    compressed?: Buffer;
+}
+
 function createBufferedHtmlCompression() {
     let pending = 0;
+
+    const cachedHtml = new Map<string, CachedHtml>();
 
     function track(_req: Request, res: Response, next: NextFunction) {
         pending++;
@@ -57,7 +68,6 @@ function createBufferedHtmlCompression() {
             callback?: () => void,
         ) {
             if (
-                pending <= BUFFERED_HTML_MAX_PENDING_REQUESTS &&
                 !res.headersSent &&
                 res.statusCode === 200 &&
                 Buffer.isBuffer(body) &&
@@ -70,22 +80,52 @@ function createBufferedHtmlCompression() {
                 Number(res.getHeader('Content-Length')) === body.length &&
                 !REGEX_NO_TRANSFORM.test(res.get('Cache-Control') ?? '')
             ) {
-                // Finish buffered pages without waiting for a compression stream to drain.
-                const compressed =
-                    encoding === 'gzip'
-                        ? gzipSync(body, {
-                              level: body.length >= BUFFERED_HTML_GZIP_LEVEL_THRESHOLD ? 5 : 1,
-                          })
-                        : brotliCompressSync(body, {
-                              params: {
-                                  [constants.BROTLI_PARAM_QUALITY]: 4,
-                                  [constants.BROTLI_PARAM_SIZE_HINT]: body.length,
-                              },
-                          });
+                const etag = res.get('ETag');
 
-                res.setHeader('Content-Encoding', encoding);
-                res.removeHeader('Content-Length');
-                body = compressed;
+                const key =
+                    etag && req.sessionID && !REGEX_NO_STORE.test(res.get('Cache-Control') ?? '')
+                        ? `${encoding}:${req.sessionID}:${etag}`
+                        : undefined;
+
+                const cached = key ? cachedHtml.get(key) : undefined;
+                const match = cached?.body.equals(body) ? cached : undefined;
+                let compressed = match?.compressed;
+
+                if (!compressed && pending <= BUFFERED_HTML_MAX_PENDING_REQUESTS) {
+                    let level = body.length >= BUFFERED_HTML_GZIP_LEVEL_THRESHOLD ? 5 : 1;
+
+                    // On a repeat gzip response, use the streaming level so the bytes suit busy requests too.
+                    if (match) level = 6;
+
+                    compressed =
+                        encoding === 'gzip'
+                            ? gzipSync(body, { level })
+                            : brotliCompressSync(body, {
+                                  params: {
+                                      [constants.BROTLI_PARAM_QUALITY]: 4,
+                                      [constants.BROTLI_PARAM_SIZE_HINT]: body.length,
+                                  },
+                              });
+
+                    if (key) {
+                        if (!cached && cachedHtml.size >= BUFFERED_HTML_CACHE_LIMIT) {
+                            const oldest = cachedHtml.keys().next().value;
+
+                            if (oldest !== undefined) cachedHtml.delete(oldest);
+                        }
+
+                        cachedHtml.set(key, {
+                            body: match?.body ?? Buffer.from(body),
+                            compressed: encoding === 'br' || level === 6 ? compressed : undefined,
+                        });
+                    }
+                }
+
+                if (compressed) {
+                    res.setHeader('Content-Encoding', encoding);
+                    res.removeHeader('Content-Length');
+                    body = compressed;
+                }
             }
 
             // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Preserve Node's end() overloads.

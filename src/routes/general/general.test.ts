@@ -47,6 +47,31 @@ describe('General Routes', () => {
                 .expect(304);
         });
 
+        it('should compare response bytes before reusing compressed HTML with the same ETag', async () => {
+            const { agent } = await authenticateAgent(app);
+            const originalEtag = app.get('etag');
+
+            app.set('etag', () => 'W/"shared-tag"');
+
+            try {
+                const home = await agent.get('/').set('Accept-Encoding', 'gzip').expect(200);
+
+                await agent.get('/').set('Accept-Encoding', 'gzip').expect(200);
+
+                const about = await agent.get('/about').set('Accept-Encoding', 'gzip').expect(200);
+
+                const identity = await agent
+                    .get('/about')
+                    .set('Accept-Encoding', 'identity')
+                    .expect(200);
+
+                expect(about.headers.etag).toBe(home.headers.etag);
+                expect(about.text).toBe(identity.text);
+            } finally {
+                app.set('etag', originalEtag);
+            }
+        });
+
         it('should send plain searches to the default provider without loading triggers', async () => {
             const { agent, user } = await authenticateAgent(app);
             ctx.utils.search.invalidateTriggerCache(user.id);
