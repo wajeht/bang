@@ -175,10 +175,11 @@
     }
 
     const SEARCH_CONTENT_PREFIX_LENGTH = 4096;
-    const MAX_CACHED_MISS_LENGTH = 128;
+    const MAX_CACHED_QUERY_LENGTH = 128;
     const REGEX_ASCII_TEXT = /^[\x00-\x7F]+$/;
 
     const contentMisses = new WeakMap();
+    const contentHits = new WeakMap();
 
     function includesSearchContent(item, lowerQuery) {
       const text = item.content;
@@ -189,13 +190,24 @@
       const previousMiss = contentMisses.get(item);
       if (previousMiss && lowerQuery.startsWith(previousMiss)) return false;
 
+      if (contentHits.get(item)?.includes(lowerQuery)) return true;
+
       const prefix = text.slice(0, SEARCH_CONTENT_PREFIX_LENGTH);
       // Lowercasing an ASCII prefix gives the same characters as lowercasing the full text.
       if (REGEX_ASCII_TEXT.test(prefix) && prefix.toLowerCase().includes(lowerQuery)) return true;
 
-      const matches = text.toLowerCase().includes(lowerQuery);
-      if (!matches && lowerQuery.length <= MAX_CACHED_MISS_LENGTH) contentMisses.set(item, lowerQuery);
-      return matches;
+      const lowerText = text.toLowerCase();
+      const index = lowerText.indexOf(lowerQuery);
+      if (lowerQuery.length <= MAX_CACHED_QUERY_LENGTH) {
+        if (index === -1) {
+          contentMisses.set(item, lowerQuery);
+        } else {
+          // Copy the match window so the cache does not retain the full folded string.
+          const match = lowerText.slice(index, index + MAX_CACHED_QUERY_LENGTH);
+          contentHits.set(item, match.split('').join(''));
+        }
+      }
+      return index !== -1;
     }
 
     function renderMatches(value, data, dropdown, input, selectedIndex) {
