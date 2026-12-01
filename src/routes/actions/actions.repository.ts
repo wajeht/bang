@@ -94,11 +94,13 @@ export function createActionsRepository(ctx: AppContext): Actions {
                         for (let i = 0; i < searchTerms.length; i++) {
                             const term = searchTerms[i]!;
                             q.andWhere((subQ: any) => {
-                                subQ.whereRaw("LOWER(bangs.name) LIKE ? ESCAPE '\\'", [`%${term}%`])
-                                    .orWhereRaw("LOWER(bangs.trigger) LIKE ? ESCAPE '\\'", [
+                                subQ.whereRaw("CAST(bangs.name AS TEXT) LIKE ? ESCAPE '\\'", [
+                                    `%${term}%`,
+                                ])
+                                    .orWhereRaw("CAST(bangs.trigger AS TEXT) LIKE ? ESCAPE '\\'", [
                                         `%${term}%`,
                                     ])
-                                    .orWhereRaw("LOWER(bangs.url) LIKE ? ESCAPE '\\'", [
+                                    .orWhereRaw("CAST(bangs.url AS TEXT) LIKE ? ESCAPE '\\'", [
                                         `%${term}%`,
                                     ]);
                             });

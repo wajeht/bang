@@ -73,9 +73,11 @@ export function createNotesRepository(ctx: AppContext): Notes {
                         for (let i = 0; i < searchTerms.length; i++) {
                             const term = searchTerms[i]!;
                             q.andWhere((subQ: any) => {
-                                subQ.whereRaw("LOWER(title) LIKE ? ESCAPE '\\'", [
+                                subQ.whereRaw("CAST(title AS TEXT) LIKE ? ESCAPE '\\'", [
                                     `%${term}%`,
-                                ]).orWhereRaw("LOWER(content) LIKE ? ESCAPE '\\'", [`%${term}%`]);
+                                ]).orWhereRaw("CAST(content AS TEXT) LIKE ? ESCAPE '\\'", [
+                                    `%${term}%`,
+                                ]);
                             });
                         }
                     });
