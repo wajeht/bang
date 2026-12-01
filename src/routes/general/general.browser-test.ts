@@ -15,6 +15,38 @@ test('can get / page', async ({ page }) => {
     await expect(page).toHaveTitle(/Search/);
 });
 
+test('loads catalog screenshot previews on hover and keyboard focus', async ({ page }) => {
+    await loginUser(page, 'catalog-previews@example.com');
+    const requests: string[] = [];
+    await page.route('https://screenshot.jaw.dev/**', async (route) => {
+        requests.push(route.request().url());
+        await route.fulfill({
+            contentType: 'image/svg+xml',
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="158"/>',
+        });
+    });
+
+    await page.goto('/bangs?per_page=25');
+    const previews = page.locator('.preview');
+    const firstImage = previews.first().locator('.preview-img');
+    await expect(firstImage).toHaveCSS('display', 'none');
+    expect(requests).toEqual([]);
+
+    await previews.first().getByRole('link').hover();
+    await expect(firstImage).toBeVisible();
+    await expect.poll(() => requests.length).toBe(1);
+
+    await previews.nth(12).getByRole('link').focus();
+    const focusedImage = previews.nth(12).locator('.preview-img');
+    await expect(focusedImage).toBeVisible();
+    await expect
+        .poll(() => requests)
+        .toEqual([
+            await firstImage.evaluate((image: HTMLImageElement) => image.src),
+            await focusedImage.evaluate((image: HTMLImageElement) => image.src),
+        ]);
+});
+
 test('can open login dialog', async ({ page }) => {
     await page.goto('/');
     await openLoginDialog(page);
