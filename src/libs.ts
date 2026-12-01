@@ -10,7 +10,6 @@ import express from 'express';
 import dayjsBase from 'dayjs';
 import jwt from 'jsonwebtoken';
 import { Marked, Renderer } from 'marked';
-import hljs from 'highlight.js';
 import crypto from 'node:crypto';
 import flash from 'connect-flash';
 import utc from 'dayjs/plugin/utc.js';
@@ -20,7 +19,6 @@ import session from 'express-session';
 import compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import timezone from 'dayjs/plugin/timezone.js';
-import * as dompurify from 'isomorphic-dompurify';
 
 dayjsBase.extend(utc);
 
@@ -28,9 +26,17 @@ dayjsBase.extend(timezone);
 
 export const dayjs = dayjsBase;
 
-const expressJSDocSwagger: typeof import('express-jsdoc-swagger').default = createRequire(
-    import.meta.url,
-)('express-jsdoc-swagger');
+const require = createRequire(import.meta.url);
+
+const expressJSDocSwagger: typeof import('express-jsdoc-swagger').default = require('express-jsdoc-swagger');
+
+function loadHighlighter(): typeof import('highlight.js').default {
+    return require('highlight.js');
+}
+
+function loadDompurify() {
+    return import('isomorphic-dompurify');
+}
 
 export const libs = {
     expressJSDocSwagger,
@@ -43,10 +49,10 @@ export const libs = {
     nodemailer,
 
     // Markdown & syntax highlighting
-    hljs,
     Marked,
     Renderer,
-    dompurify,
+    loadHighlighter,
+    loadDompurify,
 
     // Scheduling
     cron,

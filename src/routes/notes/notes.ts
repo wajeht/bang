@@ -11,8 +11,10 @@ export function createNotesRouter(ctx: AppContext) {
 
     const noteRenderer = new ctx.libs.Renderer();
     noteRenderer.code = function ({ text, lang }) {
-        if (lang && ctx.libs.hljs.getLanguage(lang)) {
-            const highlighted = ctx.libs.hljs.highlight(text, { language: lang }).value;
+        const highlighter = lang ? ctx.libs.loadHighlighter() : undefined;
+
+        if (lang && highlighter?.getLanguage(lang)) {
+            const highlighted = highlighter.highlight(text, { language: lang }).value;
 
             return `<pre><code class="hljs language-${lang}">${highlighted}</code></pre>`;
         }
@@ -626,7 +628,8 @@ export function createNotesRouter(ctx: AppContext) {
             }
 
             const markdown = sharedMarked.parse(content, { async: false });
-            const sanitized = ctx.libs.dompurify.sanitize(markdown);
+            const { sanitize } = await ctx.libs.loadDompurify();
+            const sanitized = sanitize(markdown);
 
             res.json({ content: sanitized });
         },
