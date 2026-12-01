@@ -175,16 +175,27 @@
     }
 
     const SEARCH_CONTENT_PREFIX_LENGTH = 4096;
+    const MAX_CACHED_MISS_LENGTH = 128;
     const REGEX_ASCII_TEXT = /^[\x00-\x7F]+$/;
 
-    function includesSearchContent(text, lowerQuery) {
-      if (text.length > SEARCH_CONTENT_PREFIX_LENGTH) {
-        const prefix = text.slice(0, SEARCH_CONTENT_PREFIX_LENGTH);
-        // Lowercasing an ASCII prefix gives the same characters as lowercasing the full text.
-        if (REGEX_ASCII_TEXT.test(prefix) && prefix.toLowerCase().includes(lowerQuery)) return true;
-      }
+    const contentMisses = new WeakMap();
 
-      return text.toLowerCase().includes(lowerQuery);
+    function includesSearchContent(item, lowerQuery) {
+      const text = item.content;
+      if (!text) return false;
+      if (text.length <= SEARCH_CONTENT_PREFIX_LENGTH) return text.toLowerCase().includes(lowerQuery);
+
+      // Extending a query cannot match content already ruled out by its prefix.
+      const previousMiss = contentMisses.get(item);
+      if (previousMiss && lowerQuery.startsWith(previousMiss)) return false;
+
+      const prefix = text.slice(0, SEARCH_CONTENT_PREFIX_LENGTH);
+      // Lowercasing an ASCII prefix gives the same characters as lowercasing the full text.
+      if (REGEX_ASCII_TEXT.test(prefix) && prefix.toLowerCase().includes(lowerQuery)) return true;
+
+      const matches = text.toLowerCase().includes(lowerQuery);
+      if (!matches && lowerQuery.length <= MAX_CACHED_MISS_LENGTH) contentMisses.set(item, lowerQuery);
+      return matches;
     }
 
     function renderMatches(value, data, dropdown, input, selectedIndex) {
@@ -217,7 +228,7 @@
         const noteMatches = data.notes
             .filter(note =>
                 note.title.toLowerCase().includes(lowerValue) ||
-                (note.content && includesSearchContent(note.content, lowerValue))
+                includesSearchContent(note, lowerValue)
             )
             .map(note => ({...note, type: 'note', text: note.title})); // 'text' for sorting remains title for consistency
 
@@ -233,7 +244,7 @@
         const reminderMatches = data.reminders
             .filter(reminder =>
                 reminder.title.toLowerCase().includes(lowerValue) ||
-                (reminder.content && includesSearchContent(reminder.content, lowerValue))
+                includesSearchContent(reminder, lowerValue)
             )
             .map(reminder => ({...reminder, type: 'reminder', text: reminder.title}));
 
