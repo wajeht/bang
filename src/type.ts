@@ -255,6 +255,7 @@ export type ReminderTimingResult = {
 export type Search = (options: {
     res: express.Response;
     req: express.Request;
+    query?: string;
 }) => Promise<void | express.Response>;
 
 /**

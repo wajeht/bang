@@ -11,11 +11,12 @@ export function createRequestLoggerMiddleware(ctx: AppContext) {
 
         res.on('finish', () => {
             const duration = Date.now() - start;
-            const hasQuery = req.query && Object.keys(req.query).length > 0;
+            const query = req.query;
+            const hasQuery = query && Object.keys(query).length > 0;
 
             req.logger.info('request', {
                 path: req.path,
-                query: hasQuery ? JSON.stringify(req.query) : undefined,
+                query: hasQuery ? JSON.stringify(query) : undefined,
                 status: res.statusCode,
                 duration: `${duration}ms`,
                 userId: req.user?.id || 'anon',
