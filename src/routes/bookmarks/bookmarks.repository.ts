@@ -53,10 +53,7 @@ export function createBookmarksRepository(ctx: AppContext): Bookmarks {
                 if (ftsQuery) {
                     query.whereIn(
                         'id',
-                        ctx.db
-                            .select('rowid')
-                            .from('bookmarks_fts')
-                            .whereRaw('bookmarks_fts MATCH ?', [ftsQuery]),
+                        ctx.database.findIndexedIds('bookmarks', user.id, ftsQuery),
                     );
                 } else {
                     // Split search into terms and escape SQL wildcards
