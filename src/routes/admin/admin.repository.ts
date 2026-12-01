@@ -1,10 +1,14 @@
-import type { AppContext } from '../../type.js';
+import type { AppContext, Users } from '../../type.js';
 
-export function createUsersRepository(ctx: AppContext) {
+export function createUsersRepository(ctx: AppContext): Users {
     return {
-        read: async (id: number) => {
+        read: async (id, credential) => {
             try {
-                const user = await ctx.db('users').where({ id }).first();
+                const match = credential
+                    ? { id, api_key: credential.key, api_key_version: credential.version }
+                    : { id };
+
+                const user = await ctx.db('users').where(match).first();
 
                 if (user) {
                     // Convert SQLite integer values to booleans
