@@ -361,7 +361,8 @@ jobs:
             !contains(github.event.pull_request.labels.*.name, 'temp-deploy-with-auth'))
         permissions:
             deployments: write
-        uses: wajeht/docker-cd-deploy-workflow/.github/workflows/temp-cleanup.yaml@0bc04980ed44366020f68363a15a923b36307059 # v0.0.29
+            pull-requests: write
+        uses: wajeht/docker-cd-deploy-workflow/.github/workflows/temp-cleanup.yaml@5535d46153a4a7db5d95739ecb21eb3dc20f9226 # v0.0.30
         with:
             app-path: apps/bang
         secrets:
