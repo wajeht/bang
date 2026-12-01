@@ -205,6 +205,7 @@ export type Note = {
 
 export type NotesQueryParams = RepositoryQueryParams<{
     excludeHidden?: boolean;
+    contentPreviewBytes?: number;
 }>;
 
 export type Tab = {

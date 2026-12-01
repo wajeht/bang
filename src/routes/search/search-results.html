@@ -150,7 +150,7 @@
                                     <td style="padding: 10px;">-</td>
                                     <td style="padding: 10px;">-</td>
                                     <td style="padding: 10px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;">
-                                        <%~ note.content ? note.content.substring(0, 100) + (note.content.length > 100 ? '...' : '') : 'No content' %>
+                                        <%~ note.content ? note.content.substring(0, notePreviewLength) + (note.content.length > notePreviewLength ? '...' : '') : 'No content' %>
                                     </td>
                                     <td style="padding: 10px;">
                                         <%= note.pinned ? '📌 Pinned' : '📍 Unpinned' %>

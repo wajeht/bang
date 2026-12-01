@@ -16,7 +16,17 @@ export function createNotesRepository(ctx: AppContext): Notes {
             direction,
             excludeHidden = false,
             isLengthAware = true,
+            contentPreviewBytes,
         }: NotesQueryParams) => {
+            // Byte slicing preserves embedded NULs in existing notes.
+            const contentColumn =
+                contentPreviewBytes == null
+                    ? 'content'
+                    : ctx.db.raw(
+                          'CAST(SUBSTR(CAST(notes.content AS BLOB), 1, ?) AS TEXT) AS content',
+                          [contentPreviewBytes],
+                      );
+
             const query = ctx.db.select(
                 'id',
                 'user_id',
@@ -25,7 +35,7 @@ export function createNotesRepository(ctx: AppContext): Notes {
                 'updated_at',
                 'hidden',
                 'title',
-                'content',
+                contentColumn,
             );
 
             query.from('notes').where('user_id', user.id);
@@ -76,7 +86,7 @@ export function createNotesRepository(ctx: AppContext): Notes {
             query.orderBy('pinned', 'desc');
 
             if (ALLOWED_SORT_KEYS.has(sortKey)) {
-                query.orderBy(sortKey, direction);
+                query.orderBy(`notes.${sortKey}`, direction);
             } else {
                 query.orderBy('created_at', 'desc');
             }

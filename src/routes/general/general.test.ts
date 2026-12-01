@@ -1,6 +1,6 @@
 import { authenticateAgent, authenticateAdminAgent } from '../../tests/api-test-utils.js';
 import request from 'supertest';
-import { app } from '../../tests/test-setup.js';
+import { app, ctx, db } from '../../tests/test-setup.js';
 import { describe, it, expect } from 'vite-plus/test';
 
 describe('General Routes', () => {
@@ -48,6 +48,35 @@ describe('General Routes', () => {
 
         it('should handle empty search query', async () => {
             await request(app).get('/search').expect(302);
+        });
+
+        it('should preserve note preview highlighting and return full content in JSON', async () => {
+            const { agent, user } = await authenticateAgent(app);
+            const query = 'deploymentchecklist';
+            const content = `${'.'.repeat(92)} ${query} & ${'extra detail '.repeat(20)}`;
+            const laterMatch = `${'📝 Extra detail '.repeat(100)}${query}`;
+
+            await db('notes').insert([
+                { user_id: user.id, title: 'Release notes', content },
+                { user_id: user.id, title: 'Project notes', content: laterMatch },
+            ]);
+
+            const highlighted = ctx.utils.html.highlightSearchTerm(content, query) ?? '';
+            const html = await agent.get('/search').query({ q: query }).expect(200);
+            expect(html.text).toContain(`${highlighted.slice(0, 100)}...`);
+            expect(html.text).toContain('Project notes');
+
+            const json = await agent.get('/search').query({ q: query }).accept('json').expect(200);
+            expect(json.body.results.notes.data).toHaveLength(2);
+            expect(json.body.results.notes.data).toEqual(
+                expect.arrayContaining([
+                    expect.objectContaining({ title: 'Release notes', content: highlighted }),
+                    expect.objectContaining({
+                        title: 'Project notes',
+                        content: ctx.utils.html.highlightSearchTerm(laterMatch, query),
+                    }),
+                ]),
+            );
         });
     });
 
