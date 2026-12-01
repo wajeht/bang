@@ -1,12 +1,27 @@
 import type { AppContext } from '../type.js';
 
+const DATE_FORMAT_CACHE_SIZE = 512;
+
 export function createDate(context: AppContext) {
+    const formattedDates = new Map<string, FormatDateInTimezoneResult>();
+
     return {
         formatDateInTimezone(
             utcDateString: string | Date,
             timezone: string = 'UTC',
         ): FormatDateInTimezoneResult {
             try {
+                const cacheKey =
+                    utcDateString instanceof Date ||
+                    utcDateString.length > 64 ||
+                    timezone?.length > 64
+                        ? undefined
+                        : JSON.stringify([utcDateString, timezone]);
+
+                const cached = cacheKey == null ? undefined : formattedDates.get(cacheKey);
+
+                if (cached) return { ...cached };
+
                 let dayjsDate;
 
                 if (!(utcDateString instanceof Date)) {
@@ -30,7 +45,25 @@ export function createDate(context: AppContext) {
                 const dateInputValue = localDate.format('YYYY-MM-DD');
                 const timeInputValue = localDate.format('HH:mm');
 
-                return { dateString, timeString, fullString, dateInputValue, timeInputValue };
+                const result = {
+                    dateString,
+                    timeString,
+                    fullString,
+                    dateInputValue,
+                    timeInputValue,
+                };
+
+                if (cacheKey != null) {
+                    if (formattedDates.size >= DATE_FORMAT_CACHE_SIZE) {
+                        const oldest = formattedDates.keys().next().value;
+
+                        if (oldest != null) formattedDates.delete(oldest);
+                    }
+
+                    formattedDates.set(cacheKey, { ...result });
+                }
+
+                return result;
             } catch {
                 // Fallback to basic formatting
                 const date = context.libs.dayjs(utcDateString);
