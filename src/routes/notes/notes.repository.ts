@@ -87,7 +87,15 @@ export function createNotesRepository(ctx: AppContext): Notes {
                 query.orderBy('created_at', 'desc');
             }
 
-            return ctx.database.paginate(query, { perPage, currentPage: page, isLengthAware });
+            return ctx.database.paginate(query, {
+                perPage,
+                currentPage: page,
+                isLengthAware,
+                countTotal:
+                    isLengthAware && excludeHidden && !search
+                        ? () => ctx.database.countVisibleRows('notes', user.id)
+                        : undefined,
+            });
         },
 
         create: async (note: Note) => {

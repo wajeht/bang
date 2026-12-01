@@ -6,17 +6,6 @@ export function createBookmarksRepository(ctx: AppContext): Bookmarks {
     const ALLOWED_UPDATE_FIELDS = new Set(['title', 'url', 'pinned', 'hidden']);
     const ALLOWED_SORT_KEYS = new Set(['title', 'url', 'created_at', 'pinned', 'hidden']);
 
-    async function countVisibleBookmarks(userId: number) {
-        // The two disjoint index ranges avoid the row-ID deduplication in an OR count.
-        const [row] = await ctx.db.raw<Array<{ total: number }>>(
-            `SELECT (SELECT COUNT(*) FROM bookmarks WHERE user_id = ? AND hidden = 0)
-                  + (SELECT COUNT(*) FROM bookmarks WHERE user_id = ? AND hidden IS NULL) AS total`,
-            [userId, userId],
-        );
-
-        return row?.total ?? 0;
-    }
-
     return {
         all: async ({
             user,
@@ -99,7 +88,7 @@ export function createBookmarksRepository(ctx: AppContext): Bookmarks {
                 isLengthAware,
                 countTotal:
                     isLengthAware && excludeHidden && !search
-                        ? () => countVisibleBookmarks(user.id)
+                        ? () => ctx.database.countVisibleRows('bookmarks', user.id)
                         : undefined,
             });
         },
