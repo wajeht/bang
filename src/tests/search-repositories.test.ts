@@ -37,7 +37,7 @@ const SEARCH_CASES = [
     { search: '\\', matching: 'literal \\ marker', decoy: 'literal X marker' },
     { search: '\\%', matching: 'literal \\% marker', decoy: 'literal \\X marker' },
     { search: 'a %', matching: 'a literal % marker', decoy: 'a literal X marker' },
-    { search: 'budget %', matching: 'budget literal % marker', decoy: 'budget literal X marker' },
+    { search: 'budget %', matching: 'BUDGET literal % marker', decoy: 'budget literal X marker' },
     { search: 'budget _', matching: 'budget literal _ marker', decoy: 'budget literal X marker' },
     { search: 'budget \\', matching: 'budget literal \\ marker', decoy: 'budget literal X marker' },
     { search: 'budget_item', matching: 'budget_item marker', decoy: 'budgetXitem marker' },
@@ -77,6 +77,24 @@ describe.each(RESOURCES)('$model repository search', (resource) => {
             expect(result.data[0]?.id).toBe(expected.id);
         },
     );
+});
+
+it('should match literal text in a note stored as a SQLite BLOB', async () => {
+    const user = await createTestUser('legacy-note@example.com');
+    const [{ id }] = await db('notes')
+        .insert({ user_id: user.id, title: 'Legacy note', content: Buffer.from('BUDGET 50%') })
+        .returning('id');
+
+    const result = await ctx.models.notes.all({
+        user,
+        search: 'budget %',
+        perPage: 10,
+        page: 1,
+        sortKey: 'created_at',
+        direction: 'asc',
+    });
+
+    expect(result.data).toMatchObject([{ id }]);
 });
 
 it.each([

@@ -63,8 +63,10 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                         for (let i = 0; i < searchTerms.length; i++) {
                             const term = searchTerms[i]!;
                             q.andWhere((subQ: any) => {
-                                subQ.whereRaw("LOWER(tabs.title) LIKE ? ESCAPE '\\'", [`%${term}%`])
-                                    .orWhereRaw("LOWER(tabs.trigger) LIKE ? ESCAPE '\\'", [
+                                subQ.whereRaw("CAST(tabs.title AS TEXT) LIKE ? ESCAPE '\\'", [
+                                    `%${term}%`,
+                                ])
+                                    .orWhereRaw("CAST(tabs.trigger AS TEXT) LIKE ? ESCAPE '\\'", [
                                         `%${term}%`,
                                     ])
                                     .orWhereExists((subquery: any) => {
@@ -75,11 +77,11 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                                             .where((itemBuilder: any) => {
                                                 itemBuilder
                                                     .whereRaw(
-                                                        "LOWER(tab_items.title) LIKE ? ESCAPE '\\'",
+                                                        "CAST(tab_items.title AS TEXT) LIKE ? ESCAPE '\\'",
                                                         [`%${term}%`],
                                                     )
                                                     .orWhereRaw(
-                                                        "LOWER(tab_items.url) LIKE ? ESCAPE '\\'",
+                                                        "CAST(tab_items.url AS TEXT) LIKE ? ESCAPE '\\'",
                                                         [`%${term}%`],
                                                     );
                                             });
@@ -141,10 +143,10 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                             const pattern = `%${escapeLikePattern(term)}%`;
                             itemsQuery = itemsQuery.andWhere((builder) => {
                                 builder
-                                    .whereRaw("LOWER(tab_items.title) LIKE ? ESCAPE '\\'", [
+                                    .whereRaw("CAST(tab_items.title AS TEXT) LIKE ? ESCAPE '\\'", [
                                         pattern,
                                     ])
-                                    .orWhereRaw("LOWER(tab_items.url) LIKE ? ESCAPE '\\'", [
+                                    .orWhereRaw("CAST(tab_items.url AS TEXT) LIKE ? ESCAPE '\\'", [
                                         pattern,
                                     ]);
                             });
