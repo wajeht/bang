@@ -949,7 +949,16 @@ export function createSettingsRouter(ctx: AppContext) {
                                     }),
                                 );
 
+                                // Keep the parent search index in sync once for the whole batch.
+                                const isBatch = tabItems.length > 1;
+
+                                if (isBatch)
+                                    await trx('tab_item_imports').insert({ tab_id: tabId });
+
                                 await trx('tab_items').insert(tabItems);
+
+                                if (isBatch)
+                                    await trx('tab_item_imports').where('tab_id', tabId).delete();
                             }
                         }
                     }
