@@ -279,21 +279,21 @@ export function createDatabase(ctx: { config: Config; logger: Logger; libs: Libs
                 db.raw(
                     `
 (WITH owned(id) AS MATERIALIZED (
-    SELECT id FROM :table: WHERE user_id = :userId LIMIT 33
-), scope(eligible) AS MATERIALIZED (
-    SELECT CASE WHEN (SELECT count(*) FROM owned) BETWEEN 1 AND 32 THEN (
-            SELECT sum(${lengths.join(' + ')}) <= 32768 FROM owned CROSS JOIN :table: AS doc USING (id)
-        ) ELSE 0 END
+    SELECT id FROM :table: WHERE user_id = :userId LIMIT 257
+), scope(row_count, total_bytes) AS MATERIALIZED (
+    SELECT count(*), sum(${lengths.join(' + ')})
+    FROM owned CROSS JOIN :table: AS doc USING (id)
 )
 SELECT owned.id AS rowid FROM scope CROSS JOIN owned
 CROSS JOIN :index: AS f ON f.rowid = owned.id
-WHERE scope.eligible AND f.owner = :owner AND EXISTS (
+WHERE scope.row_count BETWEEN 1 AND 256 AND scope.total_bytes <= 32768
+    AND f.owner = :owner AND EXISTS (
     SELECT 1 FROM temp.search_tokens WHERE input = ${document.join(" || ' ' || ")}
         AND token GLOB :prefix
 )
 UNION ALL
 SELECT f.rowid FROM scope CROSS JOIN :index: AS f
-WHERE NOT scope.eligible AND EXISTS (SELECT 1 FROM owned)
+WHERE scope.row_count > 0 AND (scope.row_count > 256 OR scope.total_bytes > 32768)
     AND :index: MATCH :match)
                 `,
                     { table, index, userId, owner, prefix: `${term}*`, match },
