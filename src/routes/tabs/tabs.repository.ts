@@ -36,15 +36,17 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                 );
             }
 
-            if (search) {
-                const ftsQuery = ctx.utils.util.buildFtsQuery(search);
+            const ftsQuery = search ? ctx.utils.util.buildFtsQuery(search) : null;
 
+            if (search) {
                 if (ftsQuery) {
                     query.whereIn(
                         'tabs.id',
-                        ctx.db
-                            .select('rowid')
-                            .from('tabs_fts')
+                        ctx
+                            .db('tabs as candidate')
+                            .select('candidate.id')
+                            .join('tabs_fts', 'tabs_fts.rowid', 'candidate.id')
+                            .where('candidate.user_id', user.id)
                             .whereRaw('tabs_fts MATCH ?', [ftsQuery]),
                     );
                 } else {
@@ -134,8 +136,6 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                     .whereIn('tab_items.tab_id', tabIds);
 
                 if (search) {
-                    const ftsQuery = ctx.utils.util.buildFtsQuery(search);
-
                     if (ftsQuery) {
                         itemsQuery = itemsQuery
                             .join('tab_items_fts', 'tab_items_fts.rowid', 'tab_items.id')
