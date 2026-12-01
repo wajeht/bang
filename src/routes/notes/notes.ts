@@ -60,6 +60,8 @@ export function createNotesRouter(ctx: AppContext) {
             user,
         );
 
+        const isApi = ctx.utils.request.isApiRequest(req);
+
         const { data, pagination } = await ctx.models.notes.all({
             user,
             perPage,
@@ -68,9 +70,11 @@ export function createNotesRouter(ctx: AppContext) {
             sortKey,
             direction,
             excludeHidden: !canViewHidden,
+            // Read one more character to know when the Markdown preview needs an ellipsis.
+            contentPreviewBytes: isApi ? undefined : (NOTE_CONTENT_PREVIEW_SOURCE_LIMIT + 1) * 4,
         });
 
-        if (ctx.utils.request.isApiRequest(req)) {
+        if (isApi) {
             ctx.utils.html.applyHighlighting(data, ['title', 'content'], search);
             res.json({ data, pagination, search, sortKey, direction });
 

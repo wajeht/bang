@@ -26,6 +26,24 @@ describe('Notes Routes', () => {
             const response = await agent.get('/notes').expect(200);
             expect(response.text).toContain('Notes');
         });
+
+        it('should preview long notes and sort them by the full content', async () => {
+            const { agent, user } = await authenticateAgent(app);
+            const prefix = 'Preview text'.padEnd(17_000, ' ');
+
+            await db('notes').insert([
+                { user_id: user.id, title: 'Later note', content: `${prefix}zulu` },
+                { user_id: user.id, title: 'Earlier note', content: `${prefix}alpha` },
+            ]);
+
+            const response = await agent.get('/notes?sort_key=content&direction=asc').expect(200);
+            expect(response.text).toContain('Preview text...');
+            expect(response.text).toContain('Earlier note');
+            expect(response.text).toContain('Later note');
+            expect(response.text.indexOf('Earlier note')).toBeLessThan(
+                response.text.indexOf('Later note'),
+            );
+        });
     });
 
     describe('GET /api/notes', () => {
