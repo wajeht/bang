@@ -14,6 +14,8 @@ const LARGE_RESPONSE_BYTES = 1024 * 1024;
 
 const BUFFERED_HTML_LIMIT = 128 * 1024;
 
+const BUFFERED_HTML_GZIP_LEVEL_THRESHOLD = 96 * 1024;
+
 const BUFFERED_HTML_MAX_PENDING_REQUESTS = 6;
 
 const REGEX_NO_TRANSFORM = /(?:^|,)\s*no-transform\s*(?:,|$)/i;
@@ -71,7 +73,9 @@ function createBufferedHtmlCompression() {
                 // Finish buffered pages without waiting for a compression stream to drain.
                 const compressed =
                     encoding === 'gzip'
-                        ? gzipSync(body, { level: 1 })
+                        ? gzipSync(body, {
+                              level: body.length >= BUFFERED_HTML_GZIP_LEVEL_THRESHOLD ? 5 : 1,
+                          })
                         : brotliCompressSync(body, {
                               params: {
                                   [constants.BROTLI_PARAM_QUALITY]: 4,
