@@ -134,35 +134,35 @@ it.each([
     });
 });
 
-it.each([
-    { table: 'bookmarks', fields: { url: 'https://example.com' } },
-    { table: 'notes', fields: { content: 'Saved content' } },
-] as const)('should update $table search when the owner changes', async ({ table, fields }) => {
-    const firstOwner = await createTestUser('first-owner@example.com');
-    const secondOwner = await createTestUser('second-owner@example.com');
+it.each(RESOURCES.filter(({ model }) => model !== 'tabs'))(
+    'should update $model search when the owner changes',
+    async ({ table, model, titleColumn, fields }) => {
+        const firstOwner = await createTestUser('first-owner@example.com');
+        const secondOwner = await createTestUser('second-owner@example.com');
 
-    const [{ id }] = await db(table)
-        .insert({ user_id: firstOwner.id, title: 'Needle', ...fields })
-        .returning('id');
+        const [{ id }] = await db(table)
+            .insert({ user_id: firstOwner.id, [titleColumn]: 'Needle', ...fields })
+            .returning('id');
 
-    const options = {
-        search: 'nee',
-        perPage: 10,
-        page: 1,
-        sortKey: 'title',
-        direction: 'asc',
-    } as const;
+        const options = {
+            search: 'nee',
+            perPage: 10,
+            page: 1,
+            sortKey: titleColumn,
+            direction: 'asc',
+        } as const;
 
-    const before = await ctx.models[table].all({ ...options, user: firstOwner });
-    expect(before.data).toMatchObject([{ id }]);
+        const before = await ctx.models[model].all({ ...options, user: firstOwner });
+        expect(before.data).toMatchObject([{ id }]);
 
-    await db(table).where({ id }).update({ user_id: secondOwner.id });
+        await db(table).where({ id }).update({ user_id: secondOwner.id });
 
-    const previous = await ctx.models[table].all({ ...options, user: firstOwner });
-    const current = await ctx.models[table].all({ ...options, user: secondOwner });
-    expect(previous.data).toEqual([]);
-    expect(current.data).toMatchObject([{ id, user_id: secondOwner.id }]);
-});
+        const previous = await ctx.models[model].all({ ...options, user: firstOwner });
+        const current = await ctx.models[model].all({ ...options, user: secondOwner });
+        expect(previous.data).toEqual([]);
+        expect(current.data).toMatchObject([{ id, user_id: secondOwner.id }]);
+    },
+);
 
 describe('tab item search', () => {
     it.each(SEARCH_CASES)(
