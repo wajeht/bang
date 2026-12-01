@@ -22,6 +22,10 @@ const RESPONSE_CACHE_LIMIT = 64;
 
 const JSON_CACHE_LIMIT = 16;
 
+const LARGE_JSON_CACHE_LIMIT = 8;
+
+const LARGE_JSON_CAPTURE_LIMIT = 2;
+
 const REGEX_NO_TRANSFORM = /(?:^|,)\s*no-transform\s*(?:,|$)/i;
 
 const REGEX_NO_STORE = /(?:^|,)\s*no-store\s*(?:,|$)/i;
@@ -122,6 +126,9 @@ function createBufferedCompression(response: Response) {
     const cachedHtml = new Map<string, CachedBody>();
     const cachedJson = new Map<string, CachedBody>();
 
+    // A few large JSON responses should not evict frequently used smaller bodies.
+    const cachedLargeJson = new Map<string, CachedBody>();
+
     const capturedChunks = new WeakMap<Response, Buffer[]>();
 
     const capturing = new Set<string>();
@@ -197,14 +204,15 @@ function createBufferedCompression(response: Response) {
                 res.statusCode === 200 &&
                 Buffer.isBuffer(input) &&
                 input.length >= 1024 &&
-                input.length <= BUFFERED_RESPONSE_LIMIT;
+                input.length <= LARGE_RESPONSE_BYTES;
 
             const type = isBuffered ? res.get('Content-Type') : undefined;
             const isHtml = type?.startsWith('text/html;');
+            const isLarge = isBuffered && input.length > BUFFERED_RESPONSE_LIMIT;
 
             if (
                 isBuffered &&
-                (isHtml || type?.startsWith('application/json;')) &&
+                ((isHtml && !isLarge) || type?.startsWith('application/json;')) &&
                 !res.hasHeader('Content-Encoding') &&
                 !res.hasHeader('Content-Disposition') &&
                 !res.hasHeader('Content-Range') &&
@@ -218,7 +226,17 @@ function createBufferedCompression(response: Response) {
                         ? `${encoding}:${req.sessionID}:${etag}`
                         : undefined;
 
-                const cache = isHtml ? cachedHtml : cachedJson;
+                let cache = cachedJson;
+                let limit = JSON_CACHE_LIMIT;
+
+                if (isHtml) {
+                    cache = cachedHtml;
+                    limit = RESPONSE_CACHE_LIMIT;
+                } else if (isLarge) {
+                    cache = cachedLargeJson;
+                    limit = LARGE_JSON_CACHE_LIMIT;
+                }
+
                 const cached = key ? cache.get(key) : undefined;
                 const match = cached?.body?.equals(input) ? cached : undefined;
                 let compressed = match?.compressed;
@@ -252,12 +270,12 @@ function createBufferedCompression(response: Response) {
                     res.removeHeader('Content-Length');
                     body = compressed;
                 } else if (key && !res.destroyed) {
-                    const limit = isHtml ? RESPONSE_CACHE_LIMIT : JSON_CACHE_LIMIT;
+                    const captureLimit = isLarge ? LARGE_JSON_CAPTURE_LIMIT : RESPONSE_CACHE_LIMIT;
 
                     // A second visit justifies holding the response and stream output.
                     if (!cached) {
                         rememberResponse(cache, key, {}, limit);
-                    } else if (!capturing.has(key) && capturing.size < RESPONSE_CACHE_LIMIT) {
+                    } else if (!capturing.has(key) && capturing.size < captureLimit) {
                         capture(
                             res,
                             key,
