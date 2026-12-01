@@ -55,6 +55,15 @@ describe('HtmlUtils', () => {
             );
         });
 
+        it('should match terms against the original text when escaping creates a match', () => {
+            expect(htmlUtils.highlightSearchTerm('& amp <tag> 39', 'amp 39')).toBe(
+                '&amp; <mark>amp</mark> &lt;tag&gt; <mark>39</mark>',
+            );
+            expect(htmlUtils.highlightSearchTerm('>tag ;tag', ';tag')).toBe(
+                '&gt;tag <mark>;tag</mark>',
+            );
+        });
+
         it('should escape HTML in original text', () => {
             const result = htmlUtils.highlightSearchTerm('<script>test</script>', 'test');
             expect(result).toBe('&lt;script&gt;<mark>test</mark>&lt;/script&gt;');
