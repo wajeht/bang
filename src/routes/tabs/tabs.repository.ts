@@ -16,6 +16,7 @@ export function createTabsRepository(ctx: AppContext): Tabs {
             direction,
             isLengthAware = true,
             includeItems = true,
+            includeItemCount = false,
         }: TabsQueryParams) => {
             const query = ctx.db<Tab, Tab[]>('tabs').where('tabs.user_id', user.id);
             query.select(
@@ -27,7 +28,7 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                 'tabs.trigger',
             );
 
-            if (includeItems || sortKey === 'items_count') {
+            if (includeItems || includeItemCount || sortKey === 'items_count') {
                 query.select(
                     ctx.db.raw(
                         '(SELECT COUNT(*) FROM tab_items WHERE tab_items.tab_id = tabs.id) as items_count',

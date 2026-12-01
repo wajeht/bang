@@ -171,6 +171,31 @@ describe('General Routes', () => {
             await request(app).get('/search').expect(302);
         });
 
+        it('should find tabs by child links and show their item counts in HTML', async () => {
+            const { agent, user } = await authenticateAgent(app);
+
+            const [{ id }] = await db('tabs')
+                .insert({ user_id: user.id, title: 'Saved collection', trigger: '!saved' })
+                .returning('id');
+
+            await db('tab_items').insert([
+                { tab_id: id, title: 'onlyhere link', url: 'https://example.com/one' },
+                { tab_id: id, title: 'Other link', url: 'https://example.com/two' },
+            ]);
+
+            const html = await agent.get('/search?q=onlyhere').expect(200);
+
+            expect(html.text).toContain('Saved collection');
+            expect(html.text).toContain('2 items');
+            expect(html.text).toContain(`/tabs/${id}/launch`);
+
+            const json = await agent.get('/search?q=onlyhere').accept('json').expect(200);
+
+            expect(json.body.results.tabs).toMatchObject([
+                { id, items_count: 2, items: [{ title: '<mark>onlyhere</mark> link' }] },
+            ]);
+        });
+
         it('should preserve note preview highlighting and return full content in JSON', async () => {
             const { agent, user } = await authenticateAgent(app);
             const query = 'deploymentchecklist';

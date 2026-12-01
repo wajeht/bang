@@ -102,6 +102,8 @@ export function createSearchRouter(ctx: AppContext) {
                     sortKey: 'created_at',
                     direction: 'desc',
                     isLengthAware: false,
+                    includeItems: isApi,
+                    includeItemCount: true,
                 }),
 
                 ctx.models.reminders.all({
@@ -126,13 +128,13 @@ export function createSearchRouter(ctx: AppContext) {
 
         ctx.utils.html.applyHighlighting(tabsResult.data, ['title', 'trigger'], searchQuery);
 
-        for (const tab of tabsResult.data) {
-            if (tab.items) {
-                ctx.utils.html.applyHighlighting(tab.items, ['title', 'url'], searchQuery);
-            }
-        }
-
         if (isApi) {
+            for (const tab of tabsResult.data) {
+                if (tab.items) {
+                    ctx.utils.html.applyHighlighting(tab.items, ['title', 'url'], searchQuery);
+                }
+            }
+
             res.json({
                 searchQuery,
                 searchType,
