@@ -26,7 +26,9 @@ const HTML_RESPONSE_CACHE_BYTES = 16 * 1024 * 1024;
 
 const HTML_SEEN_LIMIT = 1024;
 
-const PREPARED_HTML_CACHE_LIMIT = 64;
+const PREPARED_HTML_CACHE_LIMIT = 256;
+
+const PREPARED_HTML_CACHE_BYTES = 8 * 1024 * 1024;
 
 const RESPONSE_CAPTURE_LIMIT = 64;
 
@@ -113,7 +115,12 @@ function createResponseCache<T>(
 }
 
 function reusePreparedHtml(response: Response) {
-    const preparedPages = createResponseCache<PreparedHtml | null>(PREPARED_HTML_CACHE_LIMIT);
+    const preparedPages = createResponseCache<PreparedHtml | null>(
+        PREPARED_HTML_CACHE_LIMIT,
+        (page) => (page ? page.bytes.length + page.text.length * 2 : 0),
+        PREPARED_HTML_CACHE_BYTES,
+    );
+
     const defaultEtag: (bytes: Buffer) => string = response.app.get('etag fn');
     const send = response.send;
 
