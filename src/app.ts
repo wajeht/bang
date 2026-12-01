@@ -103,6 +103,8 @@ export async function createApp() {
     const bufferedHtml = createBufferedHtmlCompression();
 
     if (ctx.config.app.env === 'production') {
+        app.enable('view cache');
+
         try {
             await ctx.database.inittializeDatabase();
         } catch (error) {
