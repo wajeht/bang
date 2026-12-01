@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 
-const FTS_OPTIONS = "tokenize='unicode61 remove_diacritics 2', prefix='2 3'";
+export const FTS_OPTIONS = "tokenize='unicode61 remove_diacritics 2', prefix='2 3'";
 
 const SIMPLE_TABLES = [
     {
