@@ -34,7 +34,11 @@ export function createTabsRouter(ctx: AppContext) {
         ctx.middleware.authentication,
         async (req: Request, res: Response) => {
             const user = ctx.utils.request.requireUser(req.user);
-            const tab = await ctx.models.tabs.read(parseInt(String(req.params.id ?? '')), user.id);
+
+            const tab = await ctx
+                .db('tabs')
+                .where({ id: parseInt(String(req.params.id ?? '')), user_id: user.id })
+                .first();
 
             if (!tab) {
                 throw new ctx.errors.NotFoundError('Tab group not found');
@@ -298,7 +302,10 @@ export function createTabsRouter(ctx: AppContext) {
         const user = ctx.utils.request.requireUser(req.user);
         const { title, trigger } = req.body;
 
-        const tab = await ctx.models.tabs.read(parseInt(String(req.params.id ?? '')), user.id);
+        const tab = await ctx
+            .db('tabs')
+            .where({ id: parseInt(String(req.params.id ?? '')), user_id: user.id })
+            .first();
 
         if (!tab) {
             throw new ctx.errors.NotFoundError('Tab group not found');

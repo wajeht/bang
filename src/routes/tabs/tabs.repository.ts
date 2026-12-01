@@ -221,6 +221,9 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                     }
                 }
 
+                // Each group only uses the ordering of its own links.
+                if (!search) itemsQuery.orderBy('tab_items.tab_id', 'asc');
+
                 const allItems = await itemsQuery.orderBy('tab_items.created_at', 'asc');
 
                 // Group items by tab_id for efficient assignment
