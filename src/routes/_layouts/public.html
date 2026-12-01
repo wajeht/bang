@@ -38,7 +38,7 @@
         </details>
       <% } else { %>
         <div style="position: absolute; right: 0; margin-right: 1rem;">
-          <a href="#" id="auth-link" onclick="document.getElementById('login-dialog').showModal(); return false;">🔑 Login</a>
+          <a href="#" id="auth-link" onclick="showLoginDialog(); return false;">🔑 Login</a>
         </div>
       <% } %>
     </header>
@@ -85,21 +85,32 @@
         </form>
       </dialog>
 
-      <% if (state.env === 'production') { %>
-        <script src="https://cdn.jsdelivr.net/npm/@cap.js/widget@0.1.61" defer></script>
-        <script>
-          document.addEventListener('DOMContentLoaded', () => {
-            const widget = document.getElementById('cap-widget');
-            const submit = document.getElementById('login-submit');
-            if (!widget || !submit) return;
-            widget.addEventListener('solve', () => { submit.disabled = false; });
-            widget.addEventListener('reset', () => { submit.disabled = true; });
-            widget.addEventListener('error', () => { submit.disabled = true; });
-          });
-        </script>
-      <% } %>
-
       <script>
+        const loginDialog = document.getElementById('login-dialog');
+
+        <% if (state.env === 'production') { %>
+          const widget = document.getElementById('cap-widget');
+          const submit = document.getElementById('login-submit');
+          widget.addEventListener('solve', () => { submit.disabled = false; });
+          widget.addEventListener('reset', () => { submit.disabled = true; });
+          widget.addEventListener('error', () => { submit.disabled = true; });
+        <% } %>
+
+        function showLoginDialog() {
+          if (!loginDialog.open) loginDialog.showModal();
+
+          <% if (state.env === 'production') { %>
+            if (document.getElementById('cap-widget-script')) return;
+
+            const script = document.createElement('script');
+            script.id = 'cap-widget-script';
+            script.src = 'https://cdn.jsdelivr.net/npm/@cap.js/widget@0.1.61';
+            script.async = true;
+            script.addEventListener('error', () => script.remove(), { once: true });
+            document.head.append(script);
+          <% } %>
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
           const emailInput = document.getElementById('email-input');
           const urlParams = new URLSearchParams(window.location.search);
@@ -120,14 +131,14 @@
           // }
 
           if (urlParams.get('modal') === 'login') {
-            document.getElementById('login-dialog').showModal()
+            showLoginDialog();
             urlParams.delete('modal');
             const newUrl = `${window.location.pathname}${urlParams.toString() ? '?' + urlParams.toString() : ''}`;
             history.replaceState({}, document.title, newUrl);
           }
 
           if (state.errors?.email && !urlParams.get('modal')) {
-            document.getElementById('login-dialog').showModal();
+            showLoginDialog();
           }
 
           // auto pre-fill the email if the user is logged in before and the email is in local storage
