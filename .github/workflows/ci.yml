@@ -268,7 +268,7 @@ jobs:
         if: github.event_name == 'push'
         needs: [lint, unit-test, browser-test, format, build]
         name: Deploy
-        uses: wajeht/docker-cd-deploy-workflow/.github/workflows/deploy.yaml@0bc04980ed44366020f68363a15a923b36307059 # v0.0.29
+        uses: wajeht/docker-cd-deploy-workflow/.github/workflows/deploy.yaml@3c2858ce1167b439b04fa4f123da9d02cfba8700 # v0.0.31
         with:
             app-path: apps/bang
             service-name: bang
@@ -339,7 +339,7 @@ jobs:
         needs: temp-build
         permissions:
             deployments: write
-        uses: wajeht/docker-cd-deploy-workflow/.github/workflows/temp-deploy.yaml@0bc04980ed44366020f68363a15a923b36307059 # v0.0.29
+        uses: wajeht/docker-cd-deploy-workflow/.github/workflows/temp-deploy.yaml@3c2858ce1167b439b04fa4f123da9d02cfba8700 # v0.0.31
         with:
             app-path: apps/bang
             service-name: bang
