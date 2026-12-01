@@ -16,7 +16,8 @@ export function createHtml() {
     const REGEX_HTML_AMPERSAND = /&/g;
     const REGEX_HTML_LT = /</g;
     const REGEX_HTML_GT = />/g;
-    const REGEX_HTML_QUOTES = /["']/g;
+    const REGEX_HTML_DOUBLE_QUOTE = /"/g;
+    const REGEX_HTML_APOSTROPHE = /'/g;
     const REGEX_ESCAPE_SENSITIVE_SEARCH = /[&<>"';]/;
     const LARGE_HTML_TEXT_LENGTH = 64 * 1024;
 
@@ -58,13 +59,21 @@ export function createHtml() {
             .replace(REGEX_HTML_AMPERSAND, getHtmlEntity('&'))
             .replace(REGEX_HTML_LT, getHtmlEntity('<'))
             .replace(REGEX_HTML_GT, getHtmlEntity('>'))
-            .replace(REGEX_HTML_QUOTES, getHtmlEntity);
+            .replace(REGEX_HTML_DOUBLE_QUOTE, getHtmlEntity('"'))
+            .replace(REGEX_HTML_APOSTROPHE, getHtmlEntity("'"));
     }
 
     function buildSearchPattern(searchTerm: string | null | undefined) {
         const trimmedSearch = searchTerm?.trim();
 
         if (!trimmedSearch) return undefined;
+
+        const escapedCharacter = HTML_ENTITIES.get(trimmedSearch);
+
+        if (escapedCharacter) {
+            // A complete entity in escaped text comes from exactly one input character.
+            return { regex: new RegExp(escapedCharacter, 'g'), escapeFirst: true };
+        }
 
         const escapedWords: string[] = [];
 
