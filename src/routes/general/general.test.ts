@@ -34,13 +34,11 @@ describe('General Routes', () => {
                 .set('Accept-Encoding', 'gzip, deflate')
                 .expect(200)
                 .expect('Content-Encoding', 'gzip')
+                .expect('Transfer-Encoding', 'chunked')
                 .expect('Vary', /Accept-Encoding/i);
 
             expect(gzip.text).toBe(identity.text);
             expect(gzip.headers.etag).toBe(identity.headers.etag);
-            expect(Number(gzip.headers['content-length'])).toBeLessThan(
-                Number(identity.headers['content-length']),
-            );
 
             await agent
                 .get('/')
