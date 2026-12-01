@@ -642,15 +642,15 @@ export function createUtil(context: AppContext) {
                     .select('id', 'trigger', 'title', 'created_at', 'updated_at')
                     .orderBy('created_at', 'asc');
 
-                const tabIds = tabs.map((tab: any) => tab.id);
-
-                if (tabIds.length === 0) {
+                if (tabs.length === 0) {
                     return [];
                 }
 
+                // Keep tab IDs in SQLite so large backups fit the parameter limit.
                 const tabItems = await db('tab_items')
-                    .whereIn('tab_id', tabIds)
+                    .whereIn('tab_id', db('tabs').select('id').where('user_id', userId))
                     .select('tab_id', 'title', 'url', 'created_at', 'updated_at')
+                    .orderBy('tab_id', 'asc')
                     .orderBy('created_at', 'asc');
 
                 const itemsByTabId = tabItems.reduce((acc: any, item: any) => {
