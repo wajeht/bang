@@ -117,14 +117,31 @@ export function createSqliteSessionStore(db: Knex) {
     const TOUCH_SQL =
         'update `sessions` set `expired` = ? where `sid` = ? and datetime(?) <= datetime(expired)';
 
-    const TOUCH_BATCH_SQL = `
+    const TOUCH_BATCH_VALUES = `
         WITH pending AS (
             SELECT json_extract(value, '$[0]') AS expiry,
                 json_extract(value, '$[1]') AS sid, json_extract(value, '$[2]') AS checked
             FROM json_each(?)
         )
+    `;
+
+    const TOUCH_BATCH_SQL = `
+        ${TOUCH_BATCH_VALUES}
         UPDATE sessions SET expired = pending.expiry FROM pending
         WHERE sessions.sid = pending.sid AND datetime(pending.checked) <= datetime(sessions.expired)
+    `;
+
+    // Session reads and cleanup compare whole seconds. Keep updating legacy timestamp formats.
+    const TOUCH_BATCH_NEEDED = `
+        ${TOUCH_BATCH_VALUES}
+        SELECT 1 FROM pending
+        CROSS JOIN sessions ON sessions.sid = pending.sid
+        WHERE datetime(pending.checked) <= datetime(sessions.expired)
+          AND (
+            substr(sessions.expired, 1, 19) IS NOT substr(pending.expiry, 1, 19)
+            OR substr(sessions.expired, 20) NOT GLOB '.[0-9][0-9][0-9]Z'
+          )
+        LIMIT 1
     `;
 
     const TOUCH_BATCH_LIMIT = 32;
@@ -138,6 +155,22 @@ export function createSqliteSessionStore(db: Knex) {
 
     let pending = new Map<string, Touch>();
     let acknowledgments: TouchAcknowledgment[] = [];
+    let previousWrite = Promise.resolve();
+
+    async function writeTouches(batch: Map<string, Touch>, first: Touch) {
+        if (batch.size === 1) {
+            await db.raw(TOUCH_SQL, first);
+
+            return;
+        }
+
+        const bindings = [JSON.stringify([...batch.values()])];
+        const [needed] = await db.raw(TOUCH_BATCH_NEEDED, bindings);
+
+        if (!needed) return;
+
+        await db.raw(TOUCH_BATCH_SQL, bindings);
+    }
 
     function flushTouches() {
         const first = pending.values().next().value;
@@ -149,10 +182,10 @@ export function createSqliteSessionStore(db: Knex) {
         pending = new Map();
         acknowledgments = [];
 
-        const write =
-            batch.size === 1
-                ? db.raw(TOUCH_SQL, first)
-                : db.raw(TOUCH_BATCH_SQL, [JSON.stringify([...batch.values()])]);
+        // A later batch must wait for both the expiry check and any write it requires.
+        const write = previousWrite.then(() => writeTouches(batch, first));
+
+        previousWrite = write.catch(() => undefined);
 
         void write.then(
             () => {
