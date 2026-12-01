@@ -3,6 +3,8 @@ import type { Tab, Tabs, TabsQueryParams, AppContext } from '../../type.js';
 
 const TAB_SEARCH_RANGE_LIMIT = 128;
 
+const TAB_ITEM_SEARCH_RANGE_WIDTH = 4096;
+
 export function createTabsRepository(ctx: AppContext): Tabs {
     const REGEX_WHITESPACE = /\s+/;
     const ALLOWED_UPDATE_FIELDS = new Set(['title', 'trigger']);
@@ -136,11 +138,15 @@ export function createTabsRepository(ctx: AppContext): Tabs {
             if (includeItems && result.data.length > 0) {
                 // Collect all tab IDs for batch query
                 const tabIds: number[] = [];
+                let itemCount = 0;
 
                 for (let i = 0; i < result.data.length; i++) {
                     const tab = result.data[i];
 
-                    if (tab?.id != null) tabIds.push(tab.id);
+                    if (tab?.id == null) continue;
+
+                    tabIds.push(tab.id);
+                    itemCount += tab.items_count ?? 0;
                 }
 
                 let itemsQuery = ctx.db
@@ -157,9 +163,45 @@ export function createTabsRepository(ctx: AppContext): Tabs {
 
                 if (search) {
                     if (ftsQuery) {
-                        itemsQuery = itemsQuery
-                            .join('tab_items_fts', 'tab_items_fts.rowid', 'tab_items.id')
-                            .whereRaw('tab_items_fts MATCH ?', [ftsQuery]);
+                        itemsQuery.whereRaw('tab_items_fts MATCH ?', [ftsQuery]);
+
+                        if (
+                            tabIds.length <= TAB_SEARCH_RANGE_LIMIT &&
+                            itemCount <= TAB_SEARCH_RANGE_LIMIT
+                        ) {
+                            const bounds = ctx
+                                .db('tab_items')
+                                .whereIn('tab_id', tabIds)
+                                .min({ first_id: 'id' })
+                                .max({ last_id: 'id' })
+                                .select(
+                                    ctx.db.raw('MAX(id) - MIN(id) <= ? AS narrow', [
+                                        TAB_ITEM_SEARCH_RANGE_WIDTH,
+                                    ]),
+                                );
+
+                            const matches = itemsQuery
+                                .from('tab_item_range')
+                                .joinRaw('CROSS JOIN tab_items_fts')
+                                .joinRaw(
+                                    'CROSS JOIN tab_items ON tab_items_fts.rowid = tab_items.id',
+                                );
+
+                            // Wide ranges still use a single unrestricted FTS scan.
+                            itemsQuery = ctx.db
+                                .withMaterialized('tab_item_range', bounds)
+                                .unionAll([
+                                    matches
+                                        .clone()
+                                        .where('narrow', 1)
+                                        .whereRaw(
+                                            'tab_items_fts.rowid BETWEEN first_id AND last_id',
+                                        ),
+                                    matches.where('narrow', 0),
+                                ]);
+                        } else {
+                            itemsQuery.join('tab_items_fts', 'tab_items_fts.rowid', 'tab_items.id');
+                        }
                     } else {
                         const rawTerms = search.toLowerCase().trim().split(REGEX_WHITESPACE);
 
