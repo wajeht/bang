@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { isDeepStrictEqual } from 'node:util';
 import type { LayoutOptions, User, AppContext } from '../type.js';
-import { ConnectSessionKnexStore } from 'connect-session-knex';
+import { createSqliteSessionStore } from '../db/session-store.js';
 
 export function createRequestLoggerMiddleware(ctx: AppContext) {
     return (req: Request, res: Response, next: NextFunction) => {
@@ -218,12 +218,7 @@ export function createSessionMiddleware(ctx: AppContext) {
         secret: ctx.config.session.secret,
         resave: false,
         saveUninitialized: false,
-        store: new ConnectSessionKnexStore({
-            knex: ctx.db,
-            tableName: 'sessions',
-            createTable: true, // create sessions table if does not exist already
-            cleanupInterval: 3600000, // 1 hour - less frequent to reduce lock contention
-        }),
+        store: createSqliteSessionStore(ctx.db),
         proxy: ctx.config.app.env === 'production',
         cookie: {
             path: '/',
