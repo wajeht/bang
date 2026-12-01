@@ -80,7 +80,7 @@ function createBufferedHtmlCompression() {
                           });
 
                 res.setHeader('Content-Encoding', encoding);
-                res.setHeader('Content-Length', compressed.length);
+                res.removeHeader('Content-Length');
                 body = compressed;
             }
 
