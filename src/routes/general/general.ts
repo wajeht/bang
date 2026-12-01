@@ -4,6 +4,7 @@ import type { Bang, AppContext, BangWithLowercase } from '../../type.js';
 
 export function createGeneralRouter(ctx: AppContext) {
     const activeBangsPrefetch = new Set<string>();
+    const sortedBangsCache = new Map<string, BangWithLowercase[]>();
 
     const bangsArray = Object.values(bangs);
 
@@ -114,46 +115,38 @@ export function createGeneralRouter(ctx: AppContext) {
             .catch('t')
             .parse(sort_key);
 
-        const key = sortKey;
-        const isAsc = direction === 'asc';
-        const sortMultiplier = isAsc ? 1 : -1;
-
-        let filteredBangs: BangWithLowercase[];
+        const sortMultiplier = direction === 'asc' ? 1 : -1;
+        const cacheKey = `${sortKey}:${sortMultiplier}`;
+        const cachedBangs = sortedBangsCache.get(cacheKey);
+        let sortedBangs: BangWithLowercase[];
 
         if (hasSearch) {
-            filteredBangs = [];
-            const len = bangsWithLowercase.length;
+            sortedBangs = [];
 
-            for (let i = 0; i < len; i++) {
-                const bang = bangsWithLowercase[i]!;
-
+            for (const bang of cachedBangs ?? bangsWithLowercase) {
                 if (
                     bang._tLower.includes(searchStr) ||
                     bang._sLower.includes(searchStr) ||
                     bang._dLower.includes(searchStr)
                 ) {
-                    filteredBangs.push(bang);
+                    sortedBangs.push(bang);
                 }
             }
         } else {
-            filteredBangs = bangsWithLowercase;
+            sortedBangs = cachedBangs ?? [...bangsWithLowercase];
         }
 
-        const sortedBangs = hasSearch
-            ? filteredBangs.sort((a, b) => {
-                  if (a[key] < b[key]) return -sortMultiplier;
+        if (!cachedBangs) {
+            sortedBangs.sort((a, b) => {
+                if (a[sortKey] < b[sortKey]) return -sortMultiplier;
 
-                  if (a[key] > b[key]) return sortMultiplier;
+                if (a[sortKey] > b[sortKey]) return sortMultiplier;
 
-                  return 0;
-              })
-            : [...filteredBangs].sort((a, b) => {
-                  if (a[key] < b[key]) return -sortMultiplier;
+                return 0;
+            });
 
-                  if (a[key] > b[key]) return sortMultiplier;
-
-                  return 0;
-              });
+            if (!hasSearch) sortedBangsCache.set(cacheKey, sortedBangs);
+        }
 
         const { data, ...pagination } = ctx.utils.util.paginate(sortedBangs, {
             page: Number(page),

@@ -41,6 +41,22 @@ describe('General Routes', () => {
         });
     });
 
+    describe('GET /bangs', () => {
+        it('should preserve search ordering after browsing the same sort order', async () => {
+            const { agent } = await authenticateAgent(app);
+            const browseUrl = '/bangs?sort_key=d&direction=desc&per_page=25';
+            const searchUrl = `${browseUrl}&search=google`;
+
+            const cold = await agent.get(searchUrl).expect(200);
+            await agent.get(browseUrl).expect(200);
+            const warm = await agent.get(searchUrl).expect(200);
+
+            const results = /<tbody>[\s\S]*?<\/tbody>/;
+            expect(cold.text.match(results)?.[0]).toContain('<mark>google</mark>');
+            expect(warm.text.match(results)?.[0]).toBe(cold.text.match(results)?.[0]);
+        });
+    });
+
     describe('GET /search', () => {
         it('should redirect to search results', async () => {
             await request(app).get('/search').query({ q: 'test query' }).expect(302);
