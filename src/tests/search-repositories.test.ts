@@ -79,6 +79,33 @@ describe.each(RESOURCES)('$model repository search', (resource) => {
     );
 });
 
+it('should update bookmark search when the owner changes', async () => {
+    const firstOwner = await createTestUser('bookmark-first@example.com');
+    const secondOwner = await createTestUser('bookmark-second@example.com');
+
+    const [{ id }] = await db('bookmarks')
+        .insert({ user_id: firstOwner.id, title: 'Needle', url: 'https://example.com/needle' })
+        .returning('id');
+
+    const options = {
+        search: 'nee',
+        perPage: 10,
+        page: 1,
+        sortKey: 'title',
+        direction: 'asc',
+    } as const;
+
+    const before = await ctx.models.bookmarks.all({ ...options, user: firstOwner });
+    expect(before.data).toMatchObject([{ id }]);
+
+    await db('bookmarks').where({ id }).update({ user_id: secondOwner.id });
+
+    const previous = await ctx.models.bookmarks.all({ ...options, user: firstOwner });
+    const current = await ctx.models.bookmarks.all({ ...options, user: secondOwner });
+    expect(previous.data).toEqual([]);
+    expect(current.data).toMatchObject([{ id, user_id: secondOwner.id }]);
+});
+
 describe('tab item search', () => {
     it.each(SEARCH_CASES)(
         'should match $search in child items without wildcard expansion',
