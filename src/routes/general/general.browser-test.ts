@@ -15,6 +15,48 @@ test('can get / page', async ({ page }) => {
     await expect(page).toHaveTitle(/Search/);
 });
 
+test('finds a deep note match after shortening the autocomplete query', async ({ page }) => {
+    await loginUser(page, 'autocomplete-preview@example.com');
+    await page.goto('/settings/account');
+    await page.getByRole('checkbox', { name: 'Autocomplete Search on Homepage' }).check();
+    await page
+        .locator('form[action="/settings/account"]')
+        .getByRole('button', { name: '💾 Save' })
+        .click();
+    await expect(page.locator('body')).toContainText('updated!');
+
+    const preview = 'MiXeD CASE starts here';
+
+    const response = await page.request.post('/api/notes', {
+        data: {
+            title: 'Autocomplete example',
+            content: `${preview}${' details'.repeat(600)} KELVIN and BURIED MARKER`,
+        },
+    });
+
+    await expect(response).toBeOK();
+
+    await page.goto('/');
+    const input = page.locator('#q');
+    const suggestion = page.locator('#bangsDropdown [data-type="note"]');
+
+    await input.fill('kelv');
+    await expect(suggestion).toBeVisible();
+
+    await input.fill('kelvin absent');
+    await expect(suggestion).toBeHidden();
+    await input.fill('kelvin absent again');
+    await expect(suggestion).toBeHidden();
+
+    await input.fill('kelvin');
+    await expect(suggestion).toBeVisible();
+    await expect(suggestion).toContainText(preview);
+
+    await input.fill('buried marker');
+    await expect(suggestion).toBeVisible();
+    await expect(suggestion).toContainText(preview);
+});
+
 test('loads catalog screenshot previews on hover and keyboard focus', async ({ page }) => {
     await loginUser(page, 'catalog-previews@example.com');
     const requests: string[] = [];
