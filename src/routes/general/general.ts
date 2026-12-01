@@ -301,6 +301,7 @@ export function createGeneralRouter(ctx: AppContext) {
                         search: tabsParams.search,
                         sortKey: tabsParams.sortKey,
                         direction: tabsParams.direction,
+                        includeItems: req.query.autocomplete !== 'true',
                     }),
                     ctx.models.reminders.all({
                         user,
