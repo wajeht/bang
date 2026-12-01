@@ -350,8 +350,12 @@ export function createCsrfMiddleware(ctx: AppContext) {
                 const previousToken = getTokenFromState(req);
                 res.locals.csrfToken = generateToken(req);
 
-                // Persist newly generated tokens. The session middleware handles subsequent changes.
-                if (req.session && previousToken !== res.locals.csrfToken) {
+                // API responses can save a new token with the rest of the session.
+                if (
+                    req.session &&
+                    previousToken !== res.locals.csrfToken &&
+                    !req.path.startsWith('/api/')
+                ) {
                     req.session.save((err) => {
                         if (err) {
                             ctx.logger
@@ -449,13 +453,13 @@ export function createAuthenticationMiddleware(ctx: AppContext) {
             }
 
             if (apiKey) {
-                const apiKeyPayload = await ctx.utils.auth.verifyApiKey(apiKey);
+                const verified = await ctx.utils.auth.verifyApiKey(apiKey);
 
-                if (!apiKeyPayload) {
+                if (!verified) {
                     throw new ctx.errors.UnauthorizedError('Invalid API key or Bearer token', req);
                 }
 
-                user = await ctx.models.users.read(apiKeyPayload.userId);
+                user = verified.user;
                 needsRefresh = true;
             }
 

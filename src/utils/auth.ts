@@ -1,4 +1,4 @@
-import type { ApiKeyPayload, MagicLinkPayload, AppContext } from '../type.js';
+import type { ApiKeyPayload, MagicLinkPayload, AppContext, User } from '../type.js';
 
 export function createAuth(context: AppContext) {
     const apiKeyPayload = context.libs.z.object({
@@ -16,24 +16,18 @@ export function createAuth(context: AppContext) {
     const logger = context.logger.tag('service', 'auth');
 
     return {
-        async verifyApiKey(apiKey: string): Promise<ApiKeyPayload | null> {
+        async verifyApiKey(apiKey: string): Promise<(ApiKeyPayload & { user: User }) | null> {
             try {
                 const decodedApiKeyPayload = apiKeyPayload.parse(
                     context.libs.jwt.verify(apiKey, context.config.app.apiKeySecret),
                 );
 
-                const app = await context
-                    .db('users')
-                    .where({
-                        id: decodedApiKeyPayload.userId,
-                        api_key: apiKey,
-                        api_key_version: decodedApiKeyPayload.apiKeyVersion,
-                    })
-                    .first();
+                const user = await context.models.users.read(decodedApiKeyPayload.userId, {
+                    key: apiKey,
+                    version: decodedApiKeyPayload.apiKeyVersion,
+                });
 
-                if (!app) return null;
-
-                return decodedApiKeyPayload;
+                return user ? { ...decodedApiKeyPayload, user } : null;
             } catch (error) {
                 logger.error('Failed to verify API key', { error });
 

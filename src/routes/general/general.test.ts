@@ -1,4 +1,8 @@
-import { authenticateAgent, authenticateAdminAgent } from '../../tests/api-test-utils.js';
+import {
+    authenticateAgent,
+    authenticateAdminAgent,
+    authenticateApiAgent,
+} from '../../tests/api-test-utils.js';
 import request from 'supertest';
 import { app, ctx, db } from '../../tests/test-setup.js';
 import { describe, it, expect } from 'vite-plus/test';
@@ -57,6 +61,34 @@ describe('General Routes', () => {
                 .expect(200)
                 .expect('Cache-Control', 'public, max-age=31536000, immutable');
             expect(queries).toEqual([]);
+        } finally {
+            db.off('query', recordQuery);
+        }
+    });
+
+    it('should verify the API user and save its new session once', async () => {
+        const { agent } = await authenticateApiAgent(app);
+        const queries: string[] = [];
+
+        function recordQuery(query: { sql: string }) {
+            queries.push(query.sql.toLowerCase().replaceAll('`', '').replaceAll('"', ''));
+        }
+
+        db.on('query', recordQuery);
+
+        try {
+            const response = await agent.get('/api/notes').expect(200);
+
+            expect(
+                queries.filter((sql) => sql.startsWith('select') && sql.includes(' from users')),
+            ).toHaveLength(1);
+            expect(
+                queries.filter((sql) => sql.startsWith('insert') && sql.includes(' into sessions')),
+            ).toHaveLength(1);
+
+            const cookie = response.headers['set-cookie']?.[0]?.split(';')[0];
+            expect(cookie).toMatch(/^connect\.sid=/);
+            await request(app).get('/notes').set('Cookie', cookie).expect(200);
         } finally {
             db.off('query', recordQuery);
         }
