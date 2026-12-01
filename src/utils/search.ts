@@ -182,20 +182,24 @@ export function createSearch(context: AppContext) {
                 return { bangTriggers: hit.bangs, tabTriggers: hit.tabs };
             }
 
-            const [bangRows, tabRows] = await Promise.all([
-                context.db('bangs').select('trigger').where({ user_id: userId }),
-                context.db('tabs').select('trigger').where({ user_id: userId }),
-            ]);
+            const [row] = await context.db.raw<{ bangs: string; tabs: string }[]>(
+                `SELECT
+                    (SELECT json_group_array(CAST(trigger AS TEXT)) FROM bangs WHERE user_id = ?) AS bangs,
+                    (SELECT json_group_array(CAST(trigger AS TEXT)) FROM tabs WHERE user_id = ?) AS tabs`,
+                [userId, userId],
+            );
 
+            const bangNames: string[] = JSON.parse(row?.bangs ?? '[]');
+            const tabNames: string[] = JSON.parse(row?.tabs ?? '[]');
             const bangs: Record<string, true> = Object.create(null);
             const tabs: Record<string, true> = Object.create(null);
 
-            for (let i = 0; i < bangRows.length; i++) {
-                bangs[bangRows[i].trigger] = true;
+            for (const trigger of bangNames) {
+                bangs[trigger] = true;
             }
 
-            for (let i = 0; i < tabRows.length; i++) {
-                tabs[tabRows[i].trigger] = true;
+            for (const trigger of tabNames) {
+                tabs[trigger] = true;
             }
 
             // Bound the cache to MAX users; evict oldest entry first
