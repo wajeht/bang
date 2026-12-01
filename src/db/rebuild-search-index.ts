@@ -1,35 +1,58 @@
 import type { Knex } from 'knex';
 
+const INDEX_COLUMNS = {
+    bangs: { name: 'name', trigger_text: 'trigger', url: 'url' },
+    bookmarks: { title: 'title', url: 'url' },
+    notes: { title: 'title', body: 'content' },
+    reminders: { title: 'title', body: 'content', frequency: 'frequency' },
+};
+
+interface SearchIndexOptions {
+    scoped: boolean;
+    skipUnchanged?: boolean;
+}
+
 export async function rebuildSearchIndex(
     knex: Knex,
-    table: 'bookmarks' | 'notes',
-    scoped: boolean,
+    table: keyof typeof INDEX_COLUMNS,
+    { scoped, skipUnchanged = true }: SearchIndexOptions,
 ) {
     const index = `${table}_fts`;
-    const sourceColumn = table === 'notes' ? 'content' : 'url';
-    const indexColumn = table === 'notes' ? 'body' : 'url';
-    const ownerColumn = scoped ? ', owner' : '';
-    const ownerValue = scoped ? ", char(0xe000) || replace(user_id, '-', 'n')" : '';
-    const newOwnerValue = scoped ? ", char(0xe000) || replace(new.user_id, '-', 'n')" : '';
+    const columns = Object.keys(INDEX_COLUMNS[table]);
+    const fields = Object.values(INDEX_COLUMNS[table]);
+    const values: string[] = [];
+    const newValues: string[] = [];
+
+    for (const field of fields) {
+        values.push(`COALESCE(${field}, '')`);
+        newValues.push(`COALESCE(new.${field}, '')`);
+    }
+
+    if (scoped) {
+        columns.push('owner');
+        fields.push('user_id');
+        values.push("char(0xe000) || replace(user_id, '-', 'n')");
+        newValues.push("char(0xe000) || replace(new.user_id, '-', 'n')");
+    }
+
+    const indexedColumns = columns.join(', ');
 
     const insertEntry = `
-        INSERT INTO ${index}(rowid, title, ${indexColumn}${ownerColumn})
-        VALUES (new.id, COALESCE(new.title, ''), COALESCE(new.${sourceColumn}, '')${newOwnerValue});
+        INSERT INTO ${index}(rowid, ${indexedColumns})
+        VALUES (new.id, ${newValues.join(', ')});
     `;
 
-    // Keep note pins and visibility changes from rewriting the indexed body.
-    const ownerUpdate = scoped ? ', user_id' : '';
-    const ownerChanged = scoped ? ' OR old.user_id IS NOT new.user_id' : '';
+    const update = skipUnchanged
+        ? `UPDATE OF id, rowid, _rowid_, oid, ${fields.join(', ')}`
+        : 'UPDATE';
 
-    const update =
-        table === 'notes'
-            ? `UPDATE OF id, rowid, _rowid_, oid, title, content${ownerUpdate}`
-            : 'UPDATE';
+    const changed = ['old.id IS NOT new.id'];
 
-    const when =
-        table === 'notes'
-            ? `WHEN old.id IS NOT new.id OR old.title IS NOT new.title OR old.content IS NOT new.content${ownerChanged}`
-            : '';
+    for (const field of fields) {
+        changed.push(`old.${field} IS NOT new.${field}`);
+    }
+
+    const when = skipUnchanged ? `WHEN ${changed.join(' OR ')}` : '';
 
     await knex.raw(`DROP TRIGGER IF EXISTS ${index}_ai`);
     await knex.raw(`DROP TRIGGER IF EXISTS ${index}_ad`);
@@ -37,12 +60,12 @@ export async function rebuildSearchIndex(
     await knex.raw(`DROP TABLE IF EXISTS ${index}`);
     await knex.raw(`
         CREATE VIRTUAL TABLE ${index} USING fts5(
-            title, ${indexColumn}${ownerColumn}, tokenize='unicode61 remove_diacritics 2', prefix='2 3'
+            ${indexedColumns}, tokenize='unicode61 remove_diacritics 2', prefix='2 3'
         )
     `);
     await knex.raw(`
-        INSERT INTO ${index}(rowid, title, ${indexColumn}${ownerColumn})
-        SELECT id, COALESCE(title, ''), COALESCE(${sourceColumn}, '')${ownerValue} FROM ${table}
+        INSERT INTO ${index}(rowid, ${indexedColumns})
+        SELECT id, ${values.join(', ')} FROM ${table}
     `);
     await knex.raw(`
         CREATE TRIGGER ${index}_ai AFTER INSERT ON ${table}

@@ -66,7 +66,7 @@ export function createActionsRepository(ctx: AppContext): Actions {
             }
 
             if (search) {
-                const ftsQuery = ctx.utils.util.buildFtsQuery(search);
+                const ftsQuery = ctx.utils.util.buildFtsQuery(search, user.id);
 
                 if (ftsQuery) {
                     query.whereIn(

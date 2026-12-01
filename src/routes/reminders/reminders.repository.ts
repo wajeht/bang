@@ -38,7 +38,7 @@ export function createRemindersRepository(ctx: AppContext): Reminders {
             query.from('reminders').where('user_id', user.id);
 
             if (search) {
-                const ftsQuery = ctx.utils.util.buildFtsQuery(search);
+                const ftsQuery = ctx.utils.util.buildFtsQuery(search, user.id);
 
                 if (ftsQuery) {
                     query.whereIn(
