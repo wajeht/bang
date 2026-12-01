@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import type { AppContext } from '../../type.js';
+import type { AppContext, Note } from '../../type.js';
 
 export function createNotesRouter(ctx: AppContext) {
     const router = ctx.libs.express.Router();
@@ -415,6 +415,14 @@ export function createNotesRouter(ctx: AppContext) {
     router.put('/api/notes/:id', ctx.middleware.authentication, updateNoteHandler);
     router.post('/notes/:id/update', ctx.middleware.authentication, updateNoteHandler);
 
+    function readNoteFlags(id: number, userId: number) {
+        return ctx
+            .db<Note>('notes')
+            .select('id', 'user_id', 'hidden', 'pinned')
+            .where({ id, user_id: userId })
+            .first();
+    }
+
     async function updateNoteHandler(req: Request, res: Response) {
         const { title, content, pinned, hidden } = req.body;
 
@@ -451,7 +459,7 @@ export function createNotesRouter(ctx: AppContext) {
             }
         }
 
-        const currentNote = await ctx.models.notes.read(noteId, user.id);
+        const currentNote = await readNoteFlags(noteId, user.id);
 
         if (!currentNote) {
             throw new ctx.errors.NotFoundError('Note not found');
@@ -549,7 +557,7 @@ export function createNotesRouter(ctx: AppContext) {
         const user = ctx.utils.request.requireUser(req.user);
         const noteId = parseInt(String(req.params.id ?? ''));
 
-        const currentNote = await ctx.models.notes.read(noteId, user.id);
+        const currentNote = await readNoteFlags(noteId, user.id);
 
         if (!currentNote) {
             throw new ctx.errors.NotFoundError('Note not found');
