@@ -73,6 +73,41 @@ describe('General Routes', () => {
                 db.off('query', recordQuery);
             }
         });
+
+        it('should refresh a missed built-in override after creation in a large collection', async () => {
+            const { agent, user } = await authenticateAgent(app);
+            const tabs = [];
+
+            for (let index = 0; index < 129; index++) {
+                tabs.push({ user_id: user.id, title: 'Tab group', trigger: `!group${index}` });
+            }
+
+            await db('tabs').insert(tabs);
+            ctx.utils.search.invalidateTriggerCache(user.id);
+
+            await agent
+                .get('/')
+                .query({ q: '!g release' })
+                .expect(302)
+                .expect('Location', 'https://www.google.com/search?q=release');
+
+            await agent
+                .post('/api/actions')
+                .set('Accept', 'application/json')
+                .send({
+                    name: 'Custom search',
+                    trigger: '!g',
+                    url: 'https://example.test/?q={{{s}}}',
+                    actionType: 'search',
+                })
+                .expect(201);
+
+            await agent
+                .get('/')
+                .query({ q: '!g release' })
+                .expect(302)
+                .expect('Location', 'https://example.test/?q=release');
+        });
     });
 
     describe('GET /healthz', () => {
