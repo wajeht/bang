@@ -1,3 +1,4 @@
+<% const { csrfToken, state } = it; _%>
 <% if (typeof state?.user !== 'undefined' && state?.user.autocomplete_search_on_homepage) { %>
   <script>
     const actionTemplate = (action, query) => {
