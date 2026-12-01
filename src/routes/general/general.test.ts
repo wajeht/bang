@@ -179,7 +179,7 @@ describe('General Routes', () => {
                 .returning('id');
 
             await db('tab_items').insert([
-                { tab_id: id, title: 'onlyhere link', url: 'https://example.com/one' },
+                { tab_id: id, title: 'onlyhere link 100%', url: 'https://example.com/one' },
                 { tab_id: id, title: 'Other link', url: 'https://example.com/two' },
             ]);
 
@@ -192,7 +192,17 @@ describe('General Routes', () => {
             const json = await agent.get('/search?q=onlyhere').accept('json').expect(200);
 
             expect(json.body.results.tabs).toMatchObject([
-                { id, items_count: 2, items: [{ title: '<mark>onlyhere</mark> link' }] },
+                { id, items_count: 2, items: [{ title: '<mark>onlyhere</mark> link 100%' }] },
+            ]);
+
+            const literal = await agent
+                .get('/search')
+                .query({ q: '100%' })
+                .accept('json')
+                .expect(200);
+
+            expect(literal.body.results.tabs).toMatchObject([
+                { id, items_count: 2, items: [{ title: 'onlyhere link <mark>100%</mark>' }] },
             ]);
         });
 

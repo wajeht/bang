@@ -122,21 +122,24 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                 }
 
                 let itemsQuery = ctx.db
-                    .select('id', 'tab_id', 'created_at', 'updated_at', 'title', 'url')
+                    .select(
+                        'tab_items.id',
+                        'tab_items.tab_id',
+                        'tab_items.created_at',
+                        'tab_items.updated_at',
+                        'tab_items.title',
+                        'tab_items.url',
+                    )
                     .from('tab_items')
-                    .whereIn('tab_id', tabIds);
+                    .whereIn('tab_items.tab_id', tabIds);
 
                 if (search) {
                     const ftsQuery = ctx.utils.util.buildFtsQuery(search);
 
                     if (ftsQuery) {
-                        itemsQuery = itemsQuery.whereIn(
-                            'id',
-                            ctx.db
-                                .select('rowid')
-                                .from('tab_items_fts')
-                                .whereRaw('tab_items_fts MATCH ?', [ftsQuery]),
-                        );
+                        itemsQuery = itemsQuery
+                            .join('tab_items_fts', 'tab_items_fts.rowid', 'tab_items.id')
+                            .whereRaw('tab_items_fts MATCH ?', [ftsQuery]);
                     } else {
                         const rawTerms = search.toLowerCase().trim().split(REGEX_WHITESPACE);
 
@@ -156,7 +159,7 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                     }
                 }
 
-                const allItems = await itemsQuery.orderBy('created_at', 'asc');
+                const allItems = await itemsQuery.orderBy('tab_items.created_at', 'asc');
 
                 // Group items by tab_id for efficient assignment
                 const itemsByTab: Record<number, any[]> = {};
