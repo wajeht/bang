@@ -42,9 +42,9 @@ describe('General Routes', () => {
     });
 
     describe('GET /bangs', () => {
-        it('should preserve search ordering after browsing the same sort order', async () => {
+        it('should preserve search ordering after browsing by rank', async () => {
             const { agent } = await authenticateAgent(app);
-            const browseUrl = '/bangs?sort_key=d&direction=desc&per_page=25';
+            const browseUrl = '/bangs?sort_key=r&direction=desc&per_page=25';
             const searchUrl = `${browseUrl}&search=google`;
 
             const cold = await agent.get(searchUrl).expect(200);
