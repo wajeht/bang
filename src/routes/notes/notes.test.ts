@@ -68,6 +68,25 @@ describe('Notes Routes', () => {
             expect(response.body.data[0].title).toBe('Test Note');
         });
 
+        it('should report the total on full, partial, and out-of-range pages', async () => {
+            const { agent, user } = await authenticateApiAgent(app);
+
+            await db('notes').insert([
+                { user_id: user.id, title: 'First', content: 'Note content' },
+                { user_id: user.id, title: 'Second', content: 'Note content' },
+                { user_id: user.id, title: 'Third', content: 'Note content' },
+            ]);
+
+            const first = await agent.get('/api/notes?per_page=2').expect(200);
+            const last = await agent.get('/api/notes?per_page=2&page=2').expect(200);
+            const pastEnd = await agent.get('/api/notes?per_page=2&page=3').expect(200);
+
+            expect(first.body.pagination).toMatchObject({ total: 3, lastPage: 2, hasNext: true });
+            expect(last.body.pagination).toMatchObject({ total: 3, lastPage: 2, hasNext: false });
+            expect(pastEnd.body.data).toHaveLength(0);
+            expect(pastEnd.body.pagination).toMatchObject({ total: 3, lastPage: 2 });
+        });
+
         it('should keep search in sync when pinning and editing notes', async () => {
             const { agent, user } = await authenticateApiAgent(app);
 
