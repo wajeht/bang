@@ -288,7 +288,7 @@ export type Tabs = Repository<Tab, TabsQueryParams>;
 export type Reminders = Repository<Reminder, RemindersQueryParams>;
 
 export type Users = {
-    read: (id: number) => Promise<User | null>;
+    read: (id: number, credential?: { key: string; version: number }) => Promise<User | null>;
     readByEmail: (email: string) => Promise<User | null>;
 };
 
