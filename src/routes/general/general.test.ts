@@ -176,6 +176,32 @@ describe('General Routes', () => {
         });
     });
 
+    it('should omit tab links only from autocomplete collections', async () => {
+        const { agent, user } = await authenticateAgent(app);
+
+        const [{ id }] = await db('tabs')
+            .insert({ user_id: user.id, title: 'Saved tab group', trigger: '!savedtabs' })
+            .returning('id');
+
+        await db('tab_items').insert({
+            tab_id: id,
+            title: 'Saved link',
+            url: 'https://example.com',
+        });
+
+        const suggestions = await agent.get('/api/collections?autocomplete=true').expect(200);
+        expect(suggestions.body.tabs.data).toMatchObject([
+            { id, title: 'Saved tab group', trigger: '!savedtabs' },
+        ]);
+        expect(suggestions.body.tabs.data[0]).not.toHaveProperty('items');
+        expect(suggestions.body.tabs.data[0]).not.toHaveProperty('items_count');
+
+        const collection = await agent.get('/api/collections').expect(200);
+        expect(collection.body.tabs.data).toMatchObject([
+            { id, items_count: 1, items: [{ title: 'Saved link', url: 'https://example.com' }] },
+        ]);
+    });
+
     describe('GET /metrics', () => {
         it('should redirect unauthenticated requests to login', async () => {
             const response = await request(app).get('/metrics').expect(302);
