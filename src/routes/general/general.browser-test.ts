@@ -30,7 +30,7 @@ test('finds a deep note match after shortening the autocomplete query', async ({
     const response = await page.request.post('/api/notes', {
         data: {
             title: 'Autocomplete example',
-            content: `${preview}${' details'.repeat(600)} KELVIN and BURIED MARKER`,
+            content: `${preview}${' details'.repeat(600)} KELVIN and BURIED MARKER${' details'.repeat(20)} KELVIN TAIL`,
         },
     });
 
@@ -51,6 +51,9 @@ test('finds a deep note match after shortening the autocomplete query', async ({
     await input.fill('kelvin');
     await expect(suggestion).toBeVisible();
     await expect(suggestion).toContainText(preview);
+
+    await input.fill('kelvin tail');
+    await expect(suggestion).toBeVisible();
 
     await input.fill('buried marker');
     await expect(suggestion).toBeVisible();
