@@ -228,7 +228,10 @@ export type TabItem = {
     updated_at?: string;
 };
 
-export type TabsQueryParams = RepositoryQueryParams<{ includeItems?: boolean }>;
+export type TabsQueryParams = RepositoryQueryParams<{
+    includeItems?: boolean;
+    includeItemCount?: boolean;
+}>;
 
 export type Reminder = {
     id?: number;
