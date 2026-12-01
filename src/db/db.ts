@@ -8,6 +8,7 @@ export interface PaginationOptions {
     perPage?: number;
     currentPage?: number;
     isLengthAware?: boolean;
+    countTotal?: () => Promise<number>;
 }
 
 export interface PaginationResult<T = unknown> {
@@ -28,7 +29,7 @@ let _db: Knex | null = null;
 
 async function paginateQuery<T extends {}>(
     query: Knex.QueryBuilder<T, T[]>,
-    { perPage = 10, currentPage = 1, isLengthAware = false }: PaginationOptions = {},
+    { perPage = 10, currentPage = 1, isLengthAware = false, countTotal }: PaginationOptions = {},
 ) {
     perPage = Math.max(1, Math.floor(perPage));
     currentPage = Math.max(1, Math.floor(currentPage));
@@ -51,14 +52,18 @@ async function paginateQuery<T extends {}>(
 
         // Only a full page or an empty page past the first leaves the total unknown.
         if (data.length === perPage || (offset > 0 && data.length === 0)) {
-            const countResult = await query
-                .clone()
-                .clearSelect()
-                .clearOrder()
-                .count('* as total')
-                .first();
+            if (countTotal) {
+                total = await countTotal();
+            } else {
+                const countResult = await query
+                    .clone()
+                    .clearSelect()
+                    .clearOrder()
+                    .count('* as total')
+                    .first();
 
-            total = +(countResult?.total ?? 0);
+                total = +(countResult?.total ?? 0);
+            }
         }
 
         pagination.total = total;
