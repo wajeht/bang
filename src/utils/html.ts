@@ -34,6 +34,41 @@ export function createHtml() {
         }),
     );
 
+    function escapeHtml(text: string): string {
+        return text.replace(REGEX_HTML_CHARS, (char) => HTML_ENTITIES.get(char) ?? char);
+    }
+
+    function buildSearchPattern(searchTerm: string | null | undefined) {
+        const trimmedSearch = searchTerm?.trim();
+
+        if (!trimmedSearch) return undefined;
+
+        const escapedWords: string[] = [];
+
+        for (const word of trimmedSearch.split(REGEX_WHITESPACE)) {
+            escapedWords.push(word.replace(REGEX_ESCAPE_SPECIAL, '\\$&'));
+        }
+
+        return new RegExp(escapedWords.join('|'), 'gi');
+    }
+
+    function highlight(text: string, pattern: RegExp | undefined): string {
+        if (!pattern) return escapeHtml(text);
+
+        if (text.search(REGEX_HTML_CHARS) === -1) return text.replace(pattern, '<mark>$&</mark>');
+
+        let result = '';
+        let previousEnd = 0;
+
+        for (const match of text.matchAll(pattern)) {
+            result += escapeHtml(text.slice(previousEnd, match.index));
+            result += `<mark>${escapeHtml(match[0])}</mark>`;
+            previousEnd = match.index + match[0].length;
+        }
+
+        return result + escapeHtml(text.slice(previousEnd));
+    }
+
     return {
         serializeForScript<T>(value: T): string {
             return (JSON.stringify(value) ?? 'null').replace(
@@ -42,52 +77,15 @@ export function createHtml() {
             );
         },
 
-        escapeHtml(text: string): string {
-            return text.replace(REGEX_HTML_CHARS, (char) => HTML_ENTITIES.get(char) || char);
-        },
+        escapeHtml,
 
         highlightSearchTerm(
             text: string | null | undefined,
             searchTerm: string | null | undefined,
         ) {
             if (text == null) return text;
-            const original = String(text);
 
-            const escaped = original.replace(
-                REGEX_HTML_CHARS,
-                (char) => HTML_ENTITIES.get(char) ?? char,
-            );
-
-            const trimmedSearch = searchTerm?.trim();
-
-            if (!trimmedSearch) return escaped;
-
-            const escapedWords: string[] = [];
-
-            for (const word of trimmedSearch.split(REGEX_WHITESPACE)) {
-                if (word) escapedWords.push(word.replace(REGEX_ESCAPE_SPECIAL, '\\$&'));
-            }
-
-            if (!escapedWords.length) return escaped;
-
-            const searchRegex = new RegExp(escapedWords.join('|'), 'gi');
-            let result = '';
-            let previousEnd = 0;
-
-            for (const match of original.matchAll(searchRegex)) {
-                result += original
-                    .slice(previousEnd, match.index)
-                    .replace(REGEX_HTML_CHARS, (char) => HTML_ENTITIES.get(char) ?? char);
-                result += `<mark>${match[0].replace(REGEX_HTML_CHARS, (char) => HTML_ENTITIES.get(char) ?? char)}</mark>`;
-                previousEnd = match.index + match[0].length;
-            }
-
-            return (
-                result +
-                original
-                    .slice(previousEnd)
-                    .replace(REGEX_HTML_CHARS, (char) => HTML_ENTITIES.get(char) ?? char)
-            );
+            return highlight(String(text), buildSearchPattern(searchTerm));
         },
 
         applyHighlighting<T extends object>(
@@ -96,12 +94,13 @@ export function createHtml() {
             searchTerm: string | null | undefined,
         ): T[] {
             if (!searchTerm || !items.length) return items;
+            const pattern = buildSearchPattern(searchTerm);
 
             for (const item of items) {
                 for (const field of fields) {
                     if (item[field] != null) {
                         Object.assign(item, {
-                            [field]: this.highlightSearchTerm(String(item[field]), searchTerm),
+                            [field]: highlight(String(item[field]), pattern),
                         });
                     }
                 }
