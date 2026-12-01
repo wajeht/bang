@@ -64,6 +64,9 @@ EXPOSE 80
 
 HEALTHCHECK --interval=30s --timeout=30s --start-period=120s --retries=3 CMD curl -f http://localhost:80/healthz || exit 1
 
-ENV APP_ENV production
+# Pair a larger V8 young generation with a limit on native allocator arenas.
+ENV APP_ENV=production \
+    MALLOC_ARENA_MAX=2 \
+    NODE_OPTIONS=--max-semi-space-size=8
 
 CMD ["node", "--env-file-if-exists=.env", "--no-warnings", "--max-old-space-size=512", "dist/src/server.js"]
