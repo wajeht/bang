@@ -5,7 +5,7 @@ export function createNotesRouter(ctx: AppContext) {
     const router = ctx.libs.express.Router();
     const NOTE_CONTENT_PREVIEW_LENGTH = 200;
     const NOTE_CONTENT_PREVIEW_SOURCE_LIMIT = 4000;
-    const NOTE_PREVIEW_CACHE_SIZE = 128;
+    const NOTE_PREVIEW_CACHE_SIZE = 2048;
     const NOTE_RENDER_CACHE_SIZE = 4;
     const NOTE_RENDER_CACHE_ENTRY_LIMIT = 512 * 1024;
     const notePreviews = new Map<number, { source: string; text: string }>();
