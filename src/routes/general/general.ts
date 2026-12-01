@@ -117,13 +117,13 @@ export function createGeneralRouter(ctx: AppContext) {
 
         const sortMultiplier = direction === 'asc' ? 1 : -1;
         const cacheKey = `${sortKey}:${sortMultiplier}`;
-        const cachedBangs = sortedBangsCache.get(cacheKey);
+        const cachedBangs = hasSearch ? undefined : sortedBangsCache.get(cacheKey);
         let sortedBangs: BangWithLowercase[];
 
         if (hasSearch) {
             sortedBangs = [];
 
-            for (const bang of cachedBangs ?? bangsWithLowercase) {
+            for (const bang of bangsWithLowercase) {
                 if (
                     bang._tLower.includes(searchStr) ||
                     bang._sLower.includes(searchStr) ||
