@@ -1,5 +1,10 @@
 import type { Request, Response } from 'express';
-import type { ApiKeyPayload, AppContext } from '../../type.js';
+import type { Action, ApiKeyPayload, AppContext } from '../../type.js';
+
+type ImportedAction = Pick<Action, 'trigger' | 'name' | 'url' | 'action_type' | 'hidden'>;
+
+// Knex compiles SQLite multi-row inserts as compound SELECTs.
+const ACTION_IMPORT_BATCH_SIZE = 500;
 
 export function createSettingsRouter(ctx: AppContext) {
     const VALID_TIMEZONES = new Set([
@@ -21,6 +26,8 @@ export function createSettingsRouter(ctx: AppContext) {
     const VALID_NOTE_VIEW_TYPES = new Set(['card', 'table']);
     const VALID_ACTION_TYPES = new Set(['search', 'redirect']);
     const REGEX_TIME_FORMAT = /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/;
+    const REGEX_TRIGGER_SURROGATE = /[\uD800-\uDFFF]/u;
+    const actionTriggerSchema = ctx.libs.z.string();
 
     const router = ctx.libs.express.Router();
 
@@ -862,29 +869,72 @@ export function createSettingsRouter(ctx: AppContext) {
 
                     // Import actions
                     if (importData.actions?.length > 0) {
-                        for (const action of importData.actions) {
-                            if (VALID_ACTION_TYPES.has(action.action_type)) {
-                                // Check if action already exists for this user
-                                const existingAction = await trx('bangs')
-                                    .where({
-                                        user_id: userId,
-                                        trigger: action.trigger,
-                                    })
-                                    .first();
+                        const actions: ImportedAction[] = [];
+                        const requestedTriggers: string[] = [];
 
-                                // Only insert if it doesn't already exist
-                                if (!existingAction) {
-                                    await trx('bangs').insert({
-                                        user_id: userId,
-                                        trigger: action.trigger,
-                                        name: action.name,
-                                        url: action.url,
-                                        action_type: action.action_type,
-                                        hidden: action.hidden || false,
-                                        created_at: ctx.db.fn.now(),
-                                    });
-                                }
+                        for (const action of importData.actions) {
+                            if (!VALID_ACTION_TYPES.has(action.action_type)) continue;
+
+                            actions.push(action);
+                            requestedTriggers.push(action.trigger);
+                        }
+
+                        // Keep SQLite's existing coercion for legacy trigger values.
+                        const canBatch =
+                            actions.length > 0 &&
+                            requestedTriggers.every(
+                                (trigger) =>
+                                    actionTriggerSchema.safeParse(trigger).success &&
+                                    !trigger.includes('\0') &&
+                                    !REGEX_TRIGGER_SURROGATE.test(trigger),
+                            );
+
+                        const triggers = canBatch
+                            ? new Set(
+                                  await trx('bangs')
+                                      .where({ user_id: userId })
+                                      .whereRaw('trigger IN (SELECT value FROM json_each(?))', [
+                                          JSON.stringify(requestedTriggers),
+                                      ])
+                                      .pluck('trigger'),
+                              )
+                            : null;
+
+                        const pending = [];
+
+                        for (const action of actions) {
+                            const { trigger } = action;
+
+                            const exists = triggers
+                                ? triggers.has(trigger)
+                                : await trx('bangs')
+                                      .where({ user_id: userId, trigger })
+                                      .first('id');
+
+                            if (exists) continue;
+
+                            const row = {
+                                user_id: userId,
+                                trigger,
+                                name: action.name,
+                                url: action.url,
+                                action_type: action.action_type,
+                                hidden: action.hidden || false,
+                                created_at: ctx.db.fn.now(),
+                            };
+
+                            if (triggers) {
+                                triggers.add(trigger);
+                                pending.push(row);
+                            } else {
+                                await trx('bangs').insert(row);
                             }
+                        }
+
+                        for (let i = 0; i < pending.length; i += ACTION_IMPORT_BATCH_SIZE) {
+                            await trx('bangs').insert(
+                                pending.slice(i, i + ACTION_IMPORT_BATCH_SIZE),
+                            );
                         }
                     }
 
