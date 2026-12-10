@@ -1,4 +1,3 @@
-import { queryString } from '../../utils/request.js';
 import { bangs } from '../../db/bang.js';
 import type { Request, Response } from 'express';
 import type { AppContext, BangWithLowercase } from '../../type.js';
@@ -112,7 +111,7 @@ export function createGeneralRouter(ctx: AppContext) {
             per_page = 100,
         } = req.query;
 
-        const searchTerm = queryString.parse(searchTermRaw);
+        const searchTerm = ctx.utils.request.queryString.parse(searchTermRaw);
         const searchStr = searchTerm.toLowerCase();
         const sortKey = sortKeySchema.parse(sort_key);
         const multiplier = direction === 'asc' ? 1 : -1;
