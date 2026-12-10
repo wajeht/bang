@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { Request } from 'express';
 import type { User, PageType, AppContext } from '../type.js';
 
@@ -8,6 +9,8 @@ interface HiddenItem {
 }
 
 type HiddenItemType = 'note' | 'bookmark' | 'bang';
+
+export const queryString = z.string().catch('');
 
 export function createRequest(context: AppContext) {
     type PreferenceKey = 'actions' | 'bookmarks' | 'notes' | 'tabs' | 'reminders' | 'users';
@@ -34,25 +37,16 @@ export function createRequest(context: AppContext) {
             const prefs = user.column_preferences[prefKey];
             const defaultPerPage = prefs?.default_per_page || (pageType === 'reminders' ? 20 : 10);
 
-            const rawDirection = context.libs.z
-                .string()
-                .catch('')
-                .parse(req.query.direction)
-                ?.toLowerCase();
+            const query = req.query;
 
-            const direction = rawDirection === 'asc' ? 'asc' : 'desc';
+            const direction =
+                queryString.parse(query.direction ?? '').toLowerCase() === 'asc' ? 'asc' : 'desc';
 
             return {
-                perPage:
-                    parseInt(context.libs.z.string().catch('').parse(req.query.per_page), 10) ||
-                    defaultPerPage ||
-                    10,
-                page: parseInt(context.libs.z.string().catch('').parse(req.query.page), 10) || 1,
-                search: (
-                    context.libs.z.string().catch('').parse(req.query.search) || ''
-                ).toLowerCase(),
-                sortKey:
-                    context.libs.z.string().catch('').parse(req.query.sort_key) || 'created_at',
+                perPage: parseInt(queryString.parse(query.per_page ?? ''), 10) || defaultPerPage,
+                page: parseInt(queryString.parse(query.page ?? ''), 10) || 1,
+                search: queryString.parse(query.search ?? '').toLowerCase(),
+                sortKey: queryString.parse(query.sort_key ?? '') || 'created_at',
                 direction,
             };
         },

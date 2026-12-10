@@ -47,9 +47,19 @@ async function paginateQuery<T extends {}>(
     };
 
     if (isLengthAware) {
-        const countQuery = query.clone().clearSelect().clearOrder().count('* as total').first();
-        const countResult = await countQuery;
-        const total = +(countResult?.total || 0);
+        // A short page reveals the total, except when its offset is past the end.
+        let total = offset + data.length;
+
+        if (!Number.isFinite(offset) || data.length === perPage || (offset > 0 && !data.length)) {
+            const count = await query
+                .clone()
+                .clearSelect()
+                .clearOrder()
+                .count('* as total')
+                .first();
+
+            total = Number(count?.total ?? 0);
+        }
 
         pagination.total = total;
         pagination.lastPage = Math.ceil(total / perPage);

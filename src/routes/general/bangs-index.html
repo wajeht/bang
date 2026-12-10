@@ -40,97 +40,25 @@
             <table class="results-table" style="width: 100%; border-collapse: collapse; background-color: var(--background-color);">
                 <thead style="position: sticky; top: 0; background: var(--background-color); z-index: 2;">
                     <tr>
-                        <!-- Suggestion/Name (s) -->
+                        <% for (const [key, label, name] of [
+                            ['s', '📝 Name', 'suggestion'], ['t', '🔥 Trigger', 'trigger'],
+                            ['d', '🌐 Domain', 'domain'], ['u', '🔗 URL', 'URL'],
+                            ['c', '🏷️ Category', 'Category'], ['sc', '📂 Subcategory', 'Subcategory'],
+                            ['r', '📊 Rank', 'Rank']
+                        ]) { const active = sortKey === key; const descending = active && direction === 'asc'; %>
                         <th scope="col">
-                            <a href="/bangs?page=<%= pagination.currentPage %>&per_page=<%= pagination.perPage %>&sort_key=s&direction=<%= (sortKey === 's' && direction === 'asc') ? 'desc' : 'asc' %>&search=<%= search %>"
+                            <a href="/bangs?page=<%= pagination.currentPage %>&per_page=<%= pagination.perPage %>&sort_key=<%= key %>&direction=<%= descending ? 'desc' : 'asc' %>&search=<%= search %>"
                                style="text-decoration: none; color: inherit; display: flex; align-items: center; gap: 5px;"
-                               aria-label="Sort by suggestion <%= (sortKey === 's' && direction === 'asc') ? 'descending' : 'ascending' %>">
-                                📝 Name
-                                <% if (sortKey === 's') { %>
-                                    <span aria-label="<%= direction === 'asc' ? 'Sorted ascending' : 'Sorted descending' %>"><%= direction === 'asc' ? '🔼' : '🔽' %></span>
+                               aria-label="Sort by <%= name %> <%= descending ? 'descending' : 'ascending' %>">
+                                <%= label %>
+                                <% if (active) { %>
+                                    <span aria-label="<%= descending ? 'Sorted ascending' : 'Sorted descending' %>"><%= descending ? '🔼' : '🔽' %></span>
                                 <% } else { %>
                                     <span class="sort-icon" aria-label="Not sorted">⏺️</span>
                                 <% } %>
                             </a>
                         </th>
-                        <!-- Trigger (t) -->
-                        <th scope="col">
-                            <a href="/bangs?page=<%= pagination.currentPage %>&per_page=<%= pagination.perPage %>&sort_key=t&direction=<%= (sortKey === 't' && direction === 'asc') ? 'desc' : 'asc' %>&search=<%= search %>"
-                               style="text-decoration: none; color: inherit; display: flex; align-items: center; gap: 5px;"
-                               aria-label="Sort by trigger <%= (sortKey === 't' && direction === 'asc') ? 'descending' : 'ascending' %>">
-                                🔥 Trigger
-                                <% if (sortKey === 't') { %>
-                                    <span aria-label="<%= direction === 'asc' ? 'Sorted ascending' : 'Sorted descending' %>"><%= direction === 'asc' ? '🔼' : '🔽' %></span>
-                                <% } else { %>
-                                    <span class="sort-icon" aria-label="Not sorted">⏺️</span>
-                                <% } %>
-                            </a>
-                        </th>
-                        <!-- Domain (d) -->
-                        <th scope="col">
-                            <a href="/bangs?page=<%= pagination.currentPage %>&per_page=<%= pagination.perPage %>&sort_key=d&direction=<%= (sortKey === 'd' && direction === 'asc') ? 'desc' : 'asc' %>&search=<%= search %>"
-                               style="text-decoration: none; color: inherit; display: flex; align-items: center; gap: 5px;"
-                               aria-label="Sort by domain <%= (sortKey === 'd' && direction === 'asc') ? 'descending' : 'ascending' %>">
-                                🌐 Domain
-                                <% if (sortKey === 'd') { %>
-                                    <span aria-label="<%= direction === 'asc' ? 'Sorted ascending' : 'Sorted descending' %>"><%= direction === 'asc' ? '🔼' : '🔽' %></span>
-                                <% } else { %>
-                                    <span class="sort-icon" aria-label="Not sorted">⏺️</span>
-                                <% } %>
-                            </a>
-                        </th>
-                        <!-- URL (u) -->
-                        <th scope="col">
-                             <a href="/bangs?page=<%= pagination.currentPage %>&per_page=<%= pagination.perPage %>&sort_key=u&direction=<%= (sortKey === 'u' && direction === 'asc') ? 'desc' : 'asc' %>&search=<%= search %>"
-                               style="text-decoration: none; color: inherit; display: flex; align-items: center; gap: 5px;"
-                               aria-label="Sort by URL <%= (sortKey === 'u' && direction === 'asc') ? 'descending' : 'ascending' %>">
-                                🔗 URL
-                                <% if (sortKey === 'u') { %>
-                                    <span aria-label="<%= direction === 'asc' ? 'Sorted ascending' : 'Sorted descending' %>"><%= direction === 'asc' ? '🔼' : '🔽' %></span>
-                                <% } else { %>
-                                    <span class="sort-icon" aria-label="Not sorted">⏺️</span>
-                                <% } %>
-                            </a>
-                        </th>
-                        <!-- Category (c) -->
-                        <th scope="col">
-                             <a href="/bangs?page=<%= pagination.currentPage %>&per_page=<%= pagination.perPage %>&sort_key=c&direction=<%= (sortKey === 'c' && direction === 'asc') ? 'desc' : 'asc' %>&search=<%= search %>"
-                               style="text-decoration: none; color: inherit; display: flex; align-items: center; gap: 5px;"
-                               aria-label="Sort by Category <%= (sortKey === 'c' && direction === 'asc') ? 'descending' : 'ascending' %>">
-                                🏷️ Category
-                                <% if (sortKey === 'c') { %>
-                                    <span aria-label="<%= direction === 'asc' ? 'Sorted ascending' : 'Sorted descending' %>"><%= direction === 'asc' ? '🔼' : '🔽' %></span>
-                                <% } else { %>
-                                    <span class="sort-icon" aria-label="Not sorted">⏺️</span>
-                                <% } %>
-                            </a>
-                        </th>
-                        <!-- Subcategory (sc) -->
-                        <th scope="col">
-                             <a href="/bangs?page=<%= pagination.currentPage %>&per_page=<%= pagination.perPage %>&sort_key=sc&direction=<%= (sortKey === 'sc' && direction === 'asc') ? 'desc' : 'asc' %>&search=<%= search %>"
-                               style="text-decoration: none; color: inherit; display: flex; align-items: center; gap: 5px;"
-                               aria-label="Sort by Subcategory <%= (sortKey === 'sc' && direction === 'asc') ? 'descending' : 'ascending' %>">
-                                📂 Subcategory
-                                <% if (sortKey === 'sc') { %>
-                                    <span aria-label="<%= direction === 'asc' ? 'Sorted ascending' : 'Sorted descending' %>"><%= direction === 'asc' ? '🔼' : '🔽' %></span>
-                                <% } else { %>
-                                    <span class="sort-icon" aria-label="Not sorted">⏺️</span>
-                                <% } %>
-                            </a>
-                        </th>
-                        <!-- Rank (r) -->
-                        <th scope="col">
-                             <a href="/bangs?page=<%= pagination.currentPage %>&per_page=<%= pagination.perPage %>&sort_key=r&direction=<%= (sortKey === 'r' && direction === 'asc') ? 'desc' : 'asc' %>&search=<%= search %>"
-                               style="text-decoration: none; color: inherit; display: flex; align-items: center; gap: 5px;"
-                               aria-label="Sort by Rank <%= (sortKey === 'r' && direction === 'asc') ? 'descending' : 'ascending' %>">
-                                📊 Rank
-                                <% if (sortKey === 'r') { %>
-                                    <span aria-label="<%= direction === 'asc' ? 'Sorted ascending' : 'Sorted descending' %>"><%= direction === 'asc' ? '🔼' : '🔽' %></span>
-                                <% } else { %>
-                                    <span class="sort-icon" aria-label="Not sorted">⏺️</span>
-                                <% } %>
-                            </a>
-                        </th>
+                        <% } %>
                     </tr>
                 </thead>
 

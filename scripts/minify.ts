@@ -31,57 +31,17 @@ interface MinificationSummary {
     totalReduction: string;
 }
 
-function getAllJsFiles(dir: string, files: string[] = []): string[] {
-    const entries = fs.readdirSync(dir, { withFileTypes: true });
+function findFiles(dir: string, extension: string): string[] {
+    const files = fs.readdirSync(dir, { withFileTypes: true, recursive: true });
 
-    for (const entry of entries) {
-        const fullPath = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-            getAllJsFiles(fullPath, files);
-        } else if (
-            entry.name.endsWith('.js') &&
-            !entry.name.endsWith('.min.js') &&
-            !entry.name.endsWith('.svg')
-        ) {
-            files.push(fullPath);
-        }
-    }
-
-    return files;
-}
-
-function getAllHtmlFiles(dir: string, files: string[] = []): string[] {
-    const entries = fs.readdirSync(dir, { withFileTypes: true });
-
-    for (const entry of entries) {
-        const fullPath = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-            getAllHtmlFiles(fullPath, files);
-        } else if (entry.name.endsWith('.html') && !entry.name.endsWith('.svg')) {
-            files.push(fullPath);
-        }
-    }
-
-    return files;
-}
-
-function getAllCssFiles(dir: string, files: string[] = []): string[] {
-    const entries = fs.readdirSync(dir, { withFileTypes: true });
-
-    for (const entry of entries) {
-        const fullPath = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-            getAllCssFiles(fullPath, files);
-        } else if (
-            entry.name.endsWith('.css') &&
-            !entry.name.endsWith('.min.css') &&
-            !entry.name.endsWith('.svg')
-        ) {
-            files.push(fullPath);
-        }
-    }
-
-    return files;
+    return files
+        .filter(
+            (file) =>
+                !file.isDirectory() &&
+                file.name.endsWith(`.${extension}`) &&
+                (extension === 'html' || !file.name.endsWith(`.min.${extension}`)),
+        )
+        .map((file) => path.join(file.parentPath, file.name));
 }
 
 function printMinificationTable(summaries: MinificationSummary[]): void {
@@ -137,21 +97,57 @@ function printMinificationTable(summaries: MinificationSummary[]): void {
     logger.table(grandTotalData);
 }
 
-async function minifyJavaScript(): Promise<MinificationSummary> {
-    const distJsFiles = getAllJsFiles(distDir);
-    const publicJsFiles = getAllJsFiles(publicDir);
-    const jsFiles = [...distJsFiles, ...publicJsFiles];
+async function minifyFiles(
+    type: MinificationSummary['type'],
+    files: string[],
+    transform: (file: string) => Promise<void>,
+): Promise<MinificationSummary> {
     const results: MinificationResult[] = [];
     let totalOriginalSize = 0;
     let totalMinifiedSize = 0;
+    logger.info(`🔄 Processing ${files.length} ${type} files...`);
 
-    logger.info(`🔄 Processing ${jsFiles.length} JavaScript files...`);
-
-    for (const file of jsFiles) {
+    for (const file of files) {
+        let root = publicDir;
+        if (type === 'HTML') root = viewsDir;
+        if (file.startsWith(distDir)) root = distDir;
+        const relative = path.relative(root, file);
         const originalSize = fs.statSync(file).size;
         totalOriginalSize += originalSize;
-
         try {
+            await transform(file);
+            const minifiedSize = fs.statSync(file).size;
+            totalMinifiedSize += minifiedSize;
+            results.push({
+                file: relative,
+                originalSize,
+                minifiedSize,
+                reduction: ((1 - minifiedSize / originalSize) * 100).toFixed(1),
+                status: 'success',
+            });
+        } catch (error) {
+            results.push({
+                file: relative,
+                originalSize,
+                minifiedSize: originalSize,
+                reduction: '0.0',
+                status: 'error',
+                error: error instanceof Error ? error.message : 'Unknown error',
+            });
+            totalMinifiedSize += originalSize;
+        }
+    }
+    const totalReduction = totalOriginalSize
+        ? ((1 - totalMinifiedSize / totalOriginalSize) * 100).toFixed(1)
+        : '0.0';
+    return { type, results, totalOriginalSize, totalMinifiedSize, totalReduction };
+}
+
+function minifyJavaScript() {
+    return minifyFiles(
+        'JavaScript',
+        [...findFiles(distDir, 'js'), ...findFiles(publicDir, 'js')],
+        async (file) => {
             const isBrowserFile = file.startsWith(publicDir);
 
             if (isBrowserFile) {
@@ -181,53 +177,11 @@ async function minifyJavaScript(): Promise<MinificationSummary> {
                 });
                 fs.writeFileSync(file, out.code ?? code, 'utf8');
             }
-
-            const minifiedSize = fs.statSync(file).size;
-            totalMinifiedSize += minifiedSize;
-
-            const reduction = ((1 - minifiedSize / originalSize) * 100).toFixed(1);
-
-            const baseDir = isBrowserFile ? publicDir : distDir;
-            results.push({
-                file: path.relative(baseDir, file),
-                originalSize,
-                minifiedSize,
-                reduction,
-                status: 'success',
-            });
-        } catch (error) {
-            const baseDir = file.startsWith(publicDir) ? publicDir : distDir;
-            results.push({
-                file: path.relative(baseDir, file),
-                originalSize,
-                minifiedSize: originalSize,
-                reduction: '0.0',
-                status: 'error',
-                error: error instanceof Error ? error.message : 'Unknown error',
-            });
-            totalMinifiedSize += originalSize;
-        }
-    }
-
-    const totalReduction = ((1 - totalMinifiedSize / totalOriginalSize) * 100).toFixed(1);
-
-    return {
-        type: 'JavaScript',
-        results,
-        totalOriginalSize,
-        totalMinifiedSize,
-        totalReduction,
-    };
+        },
+    );
 }
 
-async function minifyHtmlFiles(): Promise<MinificationSummary> {
-    const htmlFiles = getAllHtmlFiles(viewsDir);
-    const results: MinificationResult[] = [];
-    let totalOriginalSize = 0;
-    let totalMinifiedSize = 0;
-
-    logger.info(`🔄 Processing ${htmlFiles.length} HTML files...`);
-
+function minifyHtmlFiles() {
     const defaultMinifyOptions = {
         collapseWhitespace: true,
         removeComments: true,
@@ -269,76 +223,16 @@ async function minifyHtmlFiles(): Promise<MinificationSummary> {
         },
     };
 
-    for (const file of htmlFiles) {
-        const needsSpecialJsHandling = filesWithSpecialJsHandling.some((specialFile) =>
-            file.includes(specialFile),
-        );
-
-        const minifyOptions = needsSpecialJsHandling
+    return minifyFiles('HTML', findFiles(viewsDir, 'html'), async (file) => {
+        const options = filesWithSpecialJsHandling.some((name) => file.includes(name))
             ? specialJsMinifyOptions
             : defaultMinifyOptions;
-        const originalContent = fs.readFileSync(file, 'utf8');
-        const originalSize = Buffer.byteLength(originalContent, 'utf8');
-        totalOriginalSize += originalSize;
-
-        try {
-            const minifiedContent = (await minifyHtml(originalContent, minifyOptions)) as string;
-            fs.writeFileSync(file, minifiedContent, 'utf8');
-
-            const minifiedSize = Buffer.byteLength(minifiedContent, 'utf8');
-            totalMinifiedSize += minifiedSize;
-
-            const reduction = ((1 - minifiedSize / originalSize) * 100).toFixed(1);
-
-            results.push({
-                file: path.relative(viewsDir, file),
-                originalSize,
-                minifiedSize,
-                reduction,
-                status: 'success',
-            });
-        } catch (error) {
-            results.push({
-                file: path.relative(viewsDir, file),
-                originalSize,
-                minifiedSize: originalSize,
-                reduction: '0.0',
-                status: 'error',
-                error: error instanceof Error ? error.message : 'Unknown error',
-            });
-            totalMinifiedSize += originalSize;
-        }
-    }
-
-    const totalReduction = ((1 - totalMinifiedSize / totalOriginalSize) * 100).toFixed(1);
-
-    return {
-        type: 'HTML',
-        results,
-        totalOriginalSize,
-        totalMinifiedSize,
-        totalReduction,
-    };
+        const result = await minifyHtml(fs.readFileSync(file, 'utf8'), options);
+        fs.writeFileSync(file, result);
+    });
 }
 
-async function minifyCssFiles(): Promise<MinificationSummary> {
-    const cssFiles = getAllCssFiles(publicDir);
-    const results: MinificationResult[] = [];
-    let totalOriginalSize = 0;
-    let totalMinifiedSize = 0;
-
-    logger.info(`🔄 Processing ${cssFiles.length} CSS files...`);
-
-    if (cssFiles.length === 0) {
-        return {
-            type: 'CSS',
-            results: [],
-            totalOriginalSize: 0,
-            totalMinifiedSize: 0,
-            totalReduction: '0.0',
-        };
-    }
-
+function minifyCssFiles() {
     const cleanCSS = new CleanCSS({
         level: {
             1: {
@@ -373,66 +267,13 @@ async function minifyCssFiles(): Promise<MinificationSummary> {
         sourceMap: false,
     });
 
-    for (const file of cssFiles) {
-        const originalContent = fs.readFileSync(file, 'utf8');
-        const originalSize = Buffer.byteLength(originalContent, 'utf8');
-        totalOriginalSize += originalSize;
-
-        try {
-            const output = await cleanCSS.minify(originalContent);
-
-            if (output.errors.length > 0) {
-                results.push({
-                    file: path.relative(publicDir, file),
-                    originalSize,
-                    minifiedSize: originalSize,
-                    reduction: '0.0',
-                    status: 'error',
-                    error: output.errors.join(', '),
-                });
-                totalMinifiedSize += originalSize;
-                continue;
-            }
-
-            fs.writeFileSync(file, output.styles, 'utf8');
-            const minifiedSize = Buffer.byteLength(output.styles, 'utf8');
-            totalMinifiedSize += minifiedSize;
-
-            const reduction = ((1 - minifiedSize / originalSize) * 100).toFixed(1);
-
-            results.push({
-                file: path.relative(publicDir, file),
-                originalSize,
-                minifiedSize,
-                reduction,
-                status: 'success',
-            });
-
-            if (output.warnings.length > 0) {
-                logger.warn(`⚠ Warnings for ${path.relative(publicDir, file)}:`, output.warnings);
-            }
-        } catch (error) {
-            results.push({
-                file: path.relative(publicDir, file),
-                originalSize,
-                minifiedSize: originalSize,
-                reduction: '0.0',
-                status: 'error',
-                error: error instanceof Error ? error.message : 'Unknown error',
-            });
-            totalMinifiedSize += originalSize;
-        }
-    }
-
-    const totalReduction = ((1 - totalMinifiedSize / totalOriginalSize) * 100).toFixed(1);
-
-    return {
-        type: 'CSS',
-        results,
-        totalOriginalSize,
-        totalMinifiedSize,
-        totalReduction,
-    };
+    return minifyFiles('CSS', findFiles(publicDir, 'css'), async (file) => {
+        const output = await cleanCSS.minify(fs.readFileSync(file, 'utf8'));
+        if (output.errors.length) throw new Error(output.errors.join(', '));
+        fs.writeFileSync(file, output.styles);
+        if (output.warnings.length)
+            logger.warn(`⚠ Warnings for ${path.relative(publicDir, file)}:`, output.warnings);
+    });
 }
 
 async function minifyAll(): Promise<void> {

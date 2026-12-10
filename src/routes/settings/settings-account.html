@@ -56,7 +56,7 @@
     <fieldset style="width: 32.5%; max-width: 32.5%; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; background-color: var(--background-color);">
       <legend>Account Information</legend>
 
-      <%~ include('../_components/inputs/text.html', {
+      <%~ include('../_components/inputs/input.html', {
         id: 'username',
         name: 'username',
         label: '👤 Username',
@@ -66,7 +66,8 @@
         error: state.errors && state.errors.username ? state.errors.username : undefined
       }) %>
 
-      <%~ include('../_components/inputs/email.html', {
+      <%~ include('../_components/inputs/input.html', {
+        type: 'email',
         id: 'email',
         name: 'email',
         label: '📧 Email',
@@ -154,7 +155,8 @@
       <input type="hidden" id="csrfToken" name="csrfToken" value="<%= csrfToken %>" />
 
       <% if (user.hidden_items_password) { %>
-        <%~ include('../_components/inputs/password.html', {
+        <%~ include('../_components/inputs/input.html', {
+          type: 'password',
           id: 'currentPassword',
           name: 'currentPassword',
           label: '🔑 Current Password',
@@ -165,7 +167,8 @@
         }) %>
       <% } %>
 
-      <%~ include('../_components/inputs/password.html', {
+      <%~ include('../_components/inputs/input.html', {
+        type: 'password',
         id: 'newPassword',
         name: 'newPassword',
         label: '🔑 New Password',
@@ -178,7 +181,8 @@
       }) %>
 
       <% if (user.hidden_items_password) { %>
-        <%~ include('../_components/inputs/password.html', {
+        <%~ include('../_components/inputs/input.html', {
+          type: 'password',
           id: 'confirmPassword',
           name: 'confirmPassword',
           label: '🔑 Confirm New Password',

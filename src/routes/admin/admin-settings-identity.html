@@ -14,7 +14,7 @@
     <fieldset style="width: 32.5%; max-width: 32.5%; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; background-color: var(--background-color);">
       <legend>App Identity</legend>
 
-      <%~ include('../_components/inputs/text.html', {
+      <%~ include('../_components/inputs/input.html', {
         id: 'app_name',
         name: 'app_name',
         label: '📛 App Name',
@@ -25,7 +25,7 @@
         error: state.errors && state.errors.app_name ? state.errors.app_name : undefined
       }) %>
 
-      <%~ include('../_components/inputs/text.html', {
+      <%~ include('../_components/inputs/input.html', {
         id: 'app_url',
         name: 'app_url',
         label: '🔗 App URL',
