@@ -1,8 +1,7 @@
-import { escapeLikePattern } from '../../utils/sql-like.js';
+import { filterCollection, pickUpdateFields } from '../../db/collection-query.js';
 import type { Bookmark, Bookmarks, BookmarksQueryParams, AppContext } from '../../type.js';
 
 export function createBookmarksRepository(ctx: AppContext): Bookmarks {
-    const REGEX_WHITESPACE = /\s+/;
     const ALLOWED_UPDATE_FIELDS = new Set(['title', 'url', 'pinned', 'hidden']);
     const ALLOWED_SORT_KEYS = new Set(['title', 'url', 'created_at', 'pinned', 'hidden']);
 
@@ -36,43 +35,7 @@ export function createBookmarksRepository(ctx: AppContext): Bookmarks {
                 });
             }
 
-            if (search) {
-                const ftsQuery = ctx.utils.util.buildFtsQuery(search);
-
-                if (ftsQuery) {
-                    query.whereIn(
-                        'id',
-                        ctx.db
-                            .select('rowid')
-                            .from('bookmarks_fts')
-                            .whereRaw('bookmarks_fts MATCH ?', [ftsQuery]),
-                    );
-                } else {
-                    // Split search into terms and escape SQL wildcards
-                    const rawTerms = search.toLowerCase().trim().split(REGEX_WHITESPACE);
-                    const searchTerms: string[] = [];
-
-                    for (let i = 0; i < rawTerms.length; i++) {
-                        const term = rawTerms[i];
-
-                        if (term && term.length > 0) {
-                            searchTerms.push(escapeLikePattern(term));
-                        }
-                    }
-
-                    // Each term must match either title or url
-                    query.where((q: any) => {
-                        for (let i = 0; i < searchTerms.length; i++) {
-                            const term = searchTerms[i]!;
-                            q.andWhere((subQ: any) => {
-                                subQ.whereRaw("LOWER(title) LIKE ? ESCAPE '\\'", [
-                                    `%${term}%`,
-                                ]).orWhereRaw("LOWER(url) LIKE ? ESCAPE '\\'", [`%${term}%`]);
-                            });
-                        }
-                    });
-                }
-            }
+            if (search) filterCollection(ctx, query, search, 'bookmarks', ['title', 'url']);
 
             // Always sort by pinned first (pinned bookmarks at top), then by the requested sort
             query.orderBy('pinned', 'desc');
@@ -103,32 +66,11 @@ export function createBookmarksRepository(ctx: AppContext): Bookmarks {
                 .where({ id, user_id: userId })
                 .first();
 
-            if (!bookmark) {
-                return null;
-            }
-
-            return bookmark;
+            return bookmark ?? null;
         },
 
         update: async (id: number, userId: number, updates: Partial<Bookmark>) => {
-            // Filter to only allowed update fields
-            const updateData: Partial<Bookmark> = {};
-            const entries = Object.entries(updates);
-
-            for (let i = 0; i < entries.length; i++) {
-                const entry = entries[i];
-
-                if (!entry) continue;
-                const [key, value] = entry;
-
-                if (ALLOWED_UPDATE_FIELDS.has(key)) {
-                    Object.assign(updateData, { [key]: value });
-                }
-            }
-
-            if (Object.keys(updateData).length === 0) {
-                throw new Error('No valid fields provided for update');
-            }
+            const updateData = pickUpdateFields(updates, ALLOWED_UPDATE_FIELDS);
 
             const [updatedBookmark] = await ctx
                 .db('bookmarks')
@@ -136,11 +78,7 @@ export function createBookmarksRepository(ctx: AppContext): Bookmarks {
                 .update(updateData)
                 .returning('*');
 
-            if (!updatedBookmark) {
-                return null;
-            }
-
-            return updatedBookmark;
+            return updatedBookmark ?? null;
         },
 
         delete: async (ids: number[], userId: number) => {

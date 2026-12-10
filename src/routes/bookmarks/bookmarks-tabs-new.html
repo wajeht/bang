@@ -30,7 +30,7 @@
                     error: state.errors && state.errors.tab_id ? state.errors.tab_id : undefined
                 }) %>
             <% } else { %>
-                <%~ include('../_components/inputs/text.html', {
+                <%~ include('../_components/inputs/input.html', {
                     id: 'disabled_tab',
                     name: 'disabled_tab',
                     value: 'No tab groups available',

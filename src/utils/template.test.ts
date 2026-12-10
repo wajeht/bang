@@ -27,7 +27,7 @@ describe('TemplateUtils', () => {
     describe('engine', () => {
         it('should render a component template with escaped output', async () => {
             const viewsDir = path.join(process.cwd(), 'src/routes');
-            const filePath = path.join(viewsDir, '_components/inputs/text.html');
+            const filePath = path.join(viewsDir, '_components/inputs/input.html');
 
             const html = await renderTemplate(filePath, {
                 id: 'test-input',
@@ -58,7 +58,7 @@ describe('TemplateUtils', () => {
 
         it('should escape HTML in escaped output tags', async () => {
             const viewsDir = path.join(process.cwd(), 'src/routes');
-            const filePath = path.join(viewsDir, '_components/inputs/text.html');
+            const filePath = path.join(viewsDir, '_components/inputs/input.html');
 
             const html = await renderTemplate(filePath, {
                 id: 'xss-test',

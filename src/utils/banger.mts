@@ -47,9 +47,13 @@ export async function fetchBangsFromSource(url: string, fetcher = fetch): Promis
 }
 
 export function generateBangFile(bangs: Map<string, Bang>): string {
-    const plainObject = Object.fromEntries(bangs);
+    const rows = [];
 
-    return `export const bangs: Record<string, any> = ${JSON.stringify(plainObject, null, 2)};`;
+    for (const [trigger, bang] of bangs) {
+        rows.push(`    [${JSON.stringify(trigger)}]: ${JSON.stringify(bang)},`);
+    }
+
+    return `export const bangs: Record<string, any> = {\n${rows.join('\n')}\n};\n`;
 }
 
 export function getDefaultSources(): BangSource[] {

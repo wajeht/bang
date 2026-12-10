@@ -62,7 +62,8 @@
         <form action="/login" method="POST" style="display: flex; flex-direction: column; gap: 15px; margin-top: 20px;">
           <input type="hidden" name="csrfToken" value="<%= csrfToken %>" />
 
-          <%~ include('../_components/inputs/email.html', {
+          <%~ include('../_components/inputs/input.html', {
+            type: 'email',
             id: 'email-input',
             name: 'email',
             label: '📧 Email Address',

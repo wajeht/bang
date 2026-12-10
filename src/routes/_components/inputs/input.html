@@ -1,0 +1,27 @@
+<% const { type = 'text', autofocus, minlength, autocomplete = { email: 'email', password: 'current-password', url: 'url' }[type], error, helpText, id, label, name, placeholder, readonly, required, style, value } = it; _%>
+<div style="display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px;">
+  <label for="<%= id %>"><%= label %><% if (required) { %> <abbr style="color: red;" title="Required">*</abbr><% } %></label>
+  <input
+    type="<%= type %>"
+    id="<%= id %>"
+    name="<%= name %>"
+    <% if (placeholder !== undefined) { %>placeholder="<%= placeholder %>"<% } %>
+    <% if (value !== undefined) { %>value="<%= value %>"<% } %>
+    <% if (required) { %>required<% } %>
+    <% if (readonly) { %>readonly<% } %>
+    <% if (autocomplete !== undefined) { %>autocomplete="<%= autocomplete %>"<% } %>
+    <% if (autofocus) { %>autofocus<% } %>
+    <% if (minlength !== undefined) { %>minlength="<%= minlength %>"<% } %>
+    <% if (style !== undefined) { %>style="<%= style %>"<% } %>
+    <% if (error) { %>aria-invalid="true"<% } %>
+    <% if (helpText !== undefined || error) { %>
+    aria-describedby="<% if (helpText !== undefined) { %><%= id %>-help<% } %><% if (error) { %> <%= id %>-error<% } %>"
+    <% } %>
+  >
+  <% if (helpText !== undefined) { %>
+    <small id="<%= id %>-help"><%= helpText %></small>
+  <% } %>
+  <% if (error) { %>
+    <small id="<%= id %>-error" style="color: var(--input-error-color);" role="alert"><%= error %></small>
+  <% } %>
+</div>

@@ -195,6 +195,7 @@ describe('banger', () => {
 
             expect(result).toContain('export const bangs');
             expect(result).toContain('"test"');
+            expect(result.trim().split('\n')).toHaveLength(3);
         });
     });
 

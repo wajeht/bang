@@ -1,8 +1,7 @@
-import { escapeLikePattern } from '../../utils/sql-like.js';
+import { filterCollection, pickUpdateFields } from '../../db/collection-query.js';
 import type { Reminder, Reminders, RemindersQueryParams, AppContext } from '../../type.js';
 
 export function createRemindersRepository(ctx: AppContext): Reminders {
-    const REGEX_WHITESPACE = /\s+/;
     const ALLOWED_SORT_KEYS = new Set(['title', 'content', 'due_date', 'frequency', 'created_at']);
 
     const ALLOWED_UPDATE_FIELDS = new Set([
@@ -37,45 +36,12 @@ export function createRemindersRepository(ctx: AppContext): Reminders {
 
             query.from('reminders').where('user_id', user.id);
 
-            if (search) {
-                const ftsQuery = ctx.utils.util.buildFtsQuery(search);
-
-                if (ftsQuery) {
-                    query.whereIn(
-                        'id',
-                        ctx.db
-                            .select('rowid')
-                            .from('reminders_fts')
-                            .whereRaw('reminders_fts MATCH ?', [ftsQuery]),
-                    );
-                } else {
-                    // Split search into terms and escape SQL wildcards
-                    const rawTerms = search.toLowerCase().trim().split(REGEX_WHITESPACE);
-                    const searchTerms: string[] = [];
-
-                    for (let i = 0; i < rawTerms.length; i++) {
-                        const term = rawTerms[i];
-
-                        if (term && term.length > 0) {
-                            searchTerms.push(escapeLikePattern(term));
-                        }
-                    }
-
-                    // Each term must match title, content, or frequency
-                    query.where((q: any) => {
-                        for (let i = 0; i < searchTerms.length; i++) {
-                            const term = searchTerms[i]!;
-                            q.andWhere((subQ: any) => {
-                                subQ.whereRaw("LOWER(title) LIKE ? ESCAPE '\\'", [`%${term}%`])
-                                    .orWhereRaw("LOWER(content) LIKE ? ESCAPE '\\'", [`%${term}%`])
-                                    .orWhereRaw("LOWER(frequency) LIKE ? ESCAPE '\\'", [
-                                        `%${term}%`,
-                                    ]);
-                            });
-                        }
-                    });
-                }
-            }
+            if (search)
+                filterCollection(ctx, query, search, 'reminders', [
+                    'title',
+                    'content',
+                    'frequency',
+                ]);
 
             if (ALLOWED_SORT_KEYS.has(sortKey)) {
                 query.orderBy(sortKey, direction);
@@ -103,32 +69,11 @@ export function createRemindersRepository(ctx: AppContext): Reminders {
                 .where({ id, user_id: userId })
                 .first();
 
-            if (!reminder) {
-                return null;
-            }
-
-            return reminder;
+            return reminder ?? null;
         },
 
         update: async (id: number, userId: number, updates: Partial<Reminder>) => {
-            // Filter to only allowed update fields
-            const updateData: Partial<Reminder> = {};
-            const entries = Object.entries(updates);
-
-            for (let i = 0; i < entries.length; i++) {
-                const entry = entries[i];
-
-                if (!entry) continue;
-                const [key, value] = entry;
-
-                if (ALLOWED_UPDATE_FIELDS.has(key)) {
-                    Object.assign(updateData, { [key]: value });
-                }
-            }
-
-            if (Object.keys(updateData).length === 0) {
-                throw new Error('No valid fields provided for update');
-            }
+            const updateData = pickUpdateFields(updates, ALLOWED_UPDATE_FIELDS);
 
             const [updatedReminder] = await ctx
                 .db('reminders')
@@ -136,11 +81,7 @@ export function createRemindersRepository(ctx: AppContext): Reminders {
                 .update(updateData)
                 .returning('*');
 
-            if (!updatedReminder) {
-                return null;
-            }
-
-            return updatedReminder;
+            return updatedReminder ?? null;
         },
 
         delete: async (ids: number[], userId: number) => {

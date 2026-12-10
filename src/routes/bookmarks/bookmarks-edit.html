@@ -15,7 +15,7 @@
 
           <input type="hidden" id="csrfToken" name="csrfToken" value="<%= csrfToken %>" />
 
-          <%~ include('../_components/inputs/text.html', {
+          <%~ include('../_components/inputs/input.html', {
               id: 'title',
               name: 'title',
               label: '📝 Name',
@@ -26,7 +26,8 @@
               error: state.errors && state.errors.title ? state.errors.title : undefined
           }) %>
 
-          <%~ include('../_components/inputs/url.html', {
+          <%~ include('../_components/inputs/input.html', {
+              type: 'url',
               id: 'url',
               name: 'url',
               label: '🌐 URL',

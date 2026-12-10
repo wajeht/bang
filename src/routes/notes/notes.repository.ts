@@ -1,8 +1,7 @@
-import { escapeLikePattern } from '../../utils/sql-like.js';
+import { filterCollection, pickUpdateFields } from '../../db/collection-query.js';
 import type { Note, Notes, NotesQueryParams, AppContext } from '../../type.js';
 
 export function createNotesRepository(ctx: AppContext): Notes {
-    const REGEX_WHITESPACE = /\s+/;
     const ALLOWED_UPDATE_FIELDS = new Set(['title', 'content', 'pinned', 'hidden']);
     const ALLOWED_SORT_KEYS = new Set(['title', 'content', 'created_at', 'pinned', 'hidden']);
 
@@ -34,43 +33,7 @@ export function createNotesRepository(ctx: AppContext): Notes {
                 query.whereRaw('(hidden = 0 OR hidden IS NULL)');
             }
 
-            if (search) {
-                const ftsQuery = ctx.utils.util.buildFtsQuery(search);
-
-                if (ftsQuery) {
-                    query.whereIn(
-                        'id',
-                        ctx.db
-                            .select('rowid')
-                            .from('notes_fts')
-                            .whereRaw('notes_fts MATCH ?', [ftsQuery]),
-                    );
-                } else {
-                    // Split search into terms and escape SQL wildcards
-                    const rawTerms = search.toLowerCase().trim().split(REGEX_WHITESPACE);
-                    const searchTerms: string[] = [];
-
-                    for (let i = 0; i < rawTerms.length; i++) {
-                        const term = rawTerms[i];
-
-                        if (term && term.length > 0) {
-                            searchTerms.push(escapeLikePattern(term));
-                        }
-                    }
-
-                    // Each term must match either title or content
-                    query.where((q: any) => {
-                        for (let i = 0; i < searchTerms.length; i++) {
-                            const term = searchTerms[i]!;
-                            q.andWhere((subQ: any) => {
-                                subQ.whereRaw("LOWER(title) LIKE ? ESCAPE '\\'", [
-                                    `%${term}%`,
-                                ]).orWhereRaw("LOWER(content) LIKE ? ESCAPE '\\'", [`%${term}%`]);
-                            });
-                        }
-                    });
-                }
-            }
+            if (search) filterCollection(ctx, query, search, 'notes', ['title', 'content']);
 
             // Always sort by pinned first (pinned notes at top), then by the requested sort
             query.orderBy('pinned', 'desc');
@@ -101,32 +64,11 @@ export function createNotesRepository(ctx: AppContext): Notes {
                 .where({ id, user_id: userId })
                 .first();
 
-            if (!note) {
-                return null;
-            }
-
-            return note;
+            return note ?? null;
         },
 
         update: async (id: number, userId: number, updates: Partial<Note>) => {
-            // Filter to only allowed update fields
-            const updateData: Partial<Note> = {};
-            const entries = Object.entries(updates);
-
-            for (let i = 0; i < entries.length; i++) {
-                const entry = entries[i];
-
-                if (!entry) continue;
-                const [key, value] = entry;
-
-                if (ALLOWED_UPDATE_FIELDS.has(key)) {
-                    Object.assign(updateData, { [key]: value });
-                }
-            }
-
-            if (Object.keys(updateData).length === 0) {
-                throw new Error('No valid fields provided for update');
-            }
+            const updateData = pickUpdateFields(updates, ALLOWED_UPDATE_FIELDS);
 
             const [updatedNote] = await ctx
                 .db('notes')
@@ -134,11 +76,7 @@ export function createNotesRepository(ctx: AppContext): Notes {
                 .update(updateData)
                 .returning('*');
 
-            if (!updatedNote) {
-                return null;
-            }
-
-            return updatedNote;
+            return updatedNote ?? null;
         },
 
         delete: async (ids: number[], userId: number) => {
