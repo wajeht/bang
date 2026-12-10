@@ -1,4 +1,3 @@
-import { queryString } from '../../utils/request.js';
 import type { Request, Response } from 'express';
 import type { AppContext } from '../../type.js';
 
@@ -13,7 +12,7 @@ export function createSearchRouter(ctx: AppContext) {
 
     router.get('/search', ctx.middleware.authentication, async (req: Request, res: Response) => {
         const user = ctx.utils.request.requireUser(req.user);
-        const searchQuery = queryString.parse(req.query.q ?? '').trim();
+        const searchQuery = ctx.utils.request.queryString.parse(req.query.q ?? '').trim();
         const searchType = searchTypeSchema.parse(req.query.type ?? 'global');
 
         if (!searchQuery || searchType !== 'global') {
