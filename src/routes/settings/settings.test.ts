@@ -409,14 +409,13 @@ describe('Settings Routes', () => {
             expect(
                 await db('bangs').where({ user_id: user.id, trigger: '!rollback' }).first(),
             ).toBeUndefined();
-            const queries = vi.fn();
-            ctx.db.on('query', queries);
+            const acquire = vi.spyOn(ctx.db.client, 'acquireConnection');
 
             try {
                 expect(await ctx.utils.search.findUserTriggers(user.id, '!rollback')).toEqual([]);
-                expect(queries).not.toHaveBeenCalled();
+                expect(acquire).not.toHaveBeenCalled();
             } finally {
-                ctx.db.off('query', queries);
+                acquire.mockRestore();
             }
         });
 

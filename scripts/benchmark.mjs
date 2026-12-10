@@ -1,34 +1,10 @@
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
+import { withBenchmarkApp } from './benchmark-app.mjs';
 import { createHash } from 'node:crypto';
 
-// Exercise production handlers and template caches against a fresh, in-memory SQLite database.
-process.env.APP_ENV = 'production';
-process.env.NODE_ENV = 'testing';
-const { knexConfig } = await import('../dist/src/db/knexfile.js');
-assert.equal(knexConfig.connection.filename, ':memory:');
-const { createApp } = await import('../dist/src/app.js');
-const { createUser } = await import('../src/tests/test-db.ts');
 const { createRequestFixture } = await import('../src/tests/http-fixtures.ts');
-const { app, ctx } = await createApp();
-const server = app.listen(0, '127.0.0.1');
-await once(server, 'listening');
 
-try {
-    const user = await createUser(ctx.db, 'benchmark@example.test');
-    const origin = `http://127.0.0.1:${server.address().port}`;
-    const token = ctx.utils.auth.generateMagicLink({ email: user.email });
-    const login = await fetch(`${origin}/auth/magic/${token}`, {
-        redirect: 'manual',
-        headers: { 'x-forwarded-proto': 'https' },
-    });
-    assert.equal(login.status, 302);
-    const cookie = login.headers
-        .getSetCookie()
-        .map((value) => value.split(';')[0])
-        .join('; ');
-    assert.ok(cookie);
-    await login.text();
+await withBenchmarkApp(async ({ ctx, user, origin, cookie }) => {
     await ctx
         .db('bookmarks')
         .insert({ user_id: user.id, title: 'Benchmark', url: 'https://example.test' });
@@ -162,9 +138,4 @@ try {
             }),
         );
     }
-} finally {
-    await new Promise((resolve, reject) =>
-        server.close((error) => (error ? reject(error) : resolve())),
-    );
-    await ctx.db.destroy();
-}
+});

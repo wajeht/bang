@@ -4432,18 +4432,17 @@ describe('Bang Search Performance', () => {
         });
 
         await searchUtils.search({ req: reqCold, res });
-        const queries = vi.fn();
-        ctx.db.on('query', queries);
+        const acquire = vi.spyOn(ctx.db.client, 'acquireConnection');
 
         try {
             reqCold.query = { q: '!g another search' };
             await searchUtils.search({ req: reqCold, res });
-            expect(queries).not.toHaveBeenCalled();
+            expect(acquire).not.toHaveBeenCalled();
             expect(res.redirect).toHaveBeenLastCalledWith(
                 'https://www.google.com/search?q=another%20search',
             );
         } finally {
-            ctx.db.off('query', queries);
+            acquire.mockRestore();
         }
     });
 
