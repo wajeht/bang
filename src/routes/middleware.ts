@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import type { LayoutOptions, User, AppContext } from '../type.js';
-import { ConnectSessionKnexStore } from 'connect-session-knex';
+import { SqliteSessionStore } from '../db/session-store.js';
 
 export function createRequestLoggerMiddleware(ctx: AppContext) {
     return (req: Request, res: Response, next: NextFunction) => {
@@ -11,11 +11,11 @@ export function createRequestLoggerMiddleware(ctx: AppContext) {
 
         res.on('finish', () => {
             const duration = Date.now() - start;
-            const hasQuery = req.query && Object.keys(req.query).length > 0;
+            const query = req.query;
 
             req.logger.info('request', {
                 path: req.path,
-                query: hasQuery ? JSON.stringify(req.query) : undefined,
+                query: Object.keys(query).length ? JSON.stringify(query) : undefined,
                 status: res.statusCode,
                 duration: `${duration}ms`,
                 userId: req.user?.id || 'anon',
@@ -216,12 +216,7 @@ export function createSessionMiddleware(ctx: AppContext) {
         secret: ctx.config.session.secret,
         resave: false,
         saveUninitialized: false,
-        store: new ConnectSessionKnexStore({
-            knex: ctx.db,
-            tableName: 'sessions',
-            createTable: true, // create sessions table if does not exist already
-            cleanupInterval: 3600000, // 1 hour - less frequent to reduce lock contention
-        }),
+        store: new SqliteSessionStore(ctx.db),
         proxy: ctx.config.app.env === 'production',
         cookie: {
             path: '/',

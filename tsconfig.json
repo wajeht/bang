@@ -34,7 +34,7 @@
         "**/*.spec.ts",
         "**/*.browser-test.ts",
         "src/tests/**/*",
-        "scripts/benchmark.mjs",
+        "scripts/benchmark*.mjs",
         "tools/oxlint/anti-slop",
         "dist",
         "coverage",
