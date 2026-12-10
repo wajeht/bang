@@ -30,6 +30,8 @@ const mockLogger = (): any => ({
     error: () => {},
 });
 
+const RESERVED_TRIGGERS = ['!add', '!bm', '!note', '!del', '!edit', '!find', '!remind'];
+
 describe('search', () => {
     beforeAll(async () => {
         ctx = await createContext();
@@ -1257,10 +1259,10 @@ describe('search', () => {
             );
         });
 
-        it('should prevent creation of system bang commands', async () => {
+        it.each(RESERVED_TRIGGERS)('should prevent creation of %s', async (trigger) => {
             const req = createRequestFixture({
                 logger: mockLogger(),
-                query: { q: '!add !bm https://newsite.com' },
+                query: { q: `!add ${trigger} https://newsite.com` },
                 user: testUser,
             });
 
@@ -1274,7 +1276,7 @@ describe('search', () => {
 
             expect(res.status).toHaveBeenCalledWith(422);
             expect(res.send).toHaveBeenCalledWith(
-                expect.stringContaining('!bm is a bang&#39;s systems command'),
+                expect.stringContaining(`${trigger} is a bang&#39;s systems command`),
             );
         });
 
@@ -2358,28 +2360,31 @@ describe('search', () => {
                 );
             });
 
-            it('should return error when trying to use system command as new trigger', async () => {
-                const req = createRequestFixture({
-                    logger: mockLogger(),
-                    query: { q: '!edit !editme !add' },
-                    user: testUser,
-                });
+            it.each(RESERVED_TRIGGERS)(
+                'should prevent renaming a trigger to %s',
+                async (trigger) => {
+                    const req = createRequestFixture({
+                        logger: mockLogger(),
+                        query: { q: `!edit !editme ${trigger}` },
+                        user: testUser,
+                    });
 
-                const res = createResponseFixture({
-                    set: vi.fn().mockReturnThis(),
-                    status: vi.fn().mockReturnThis(),
-                    send: vi.fn(),
-                });
+                    const res = createResponseFixture({
+                        set: vi.fn().mockReturnThis(),
+                        status: vi.fn().mockReturnThis(),
+                        send: vi.fn(),
+                    });
 
-                await searchUtils.search({ req, res });
+                    await searchUtils.search({ req, res });
 
-                expect(res.status).toHaveBeenCalledWith(422);
-                expect(res.send).toHaveBeenCalledWith(
-                    expect.stringContaining(
-                        '!add is a system command and cannot be used as a trigger',
-                    ),
-                );
-            });
+                    expect(res.status).toHaveBeenCalledWith(422);
+                    expect(res.send).toHaveBeenCalledWith(
+                        expect.stringContaining(
+                            `${trigger} is a system command and cannot be used as a trigger`,
+                        ),
+                    );
+                },
+            );
 
             it('should return error when new trigger already exists', async () => {
                 const req = createRequestFixture({
@@ -3778,6 +3783,17 @@ describe('parseSearchQuery', () => {
             url: null,
             searchTerm: '',
             rawRemainder: '',
+        });
+    });
+
+    it.each([
+        ['My\thttps://example.com/p?q=a%20b#x\n\tbookmark', 'https://example.com/p?q=a%20b#x'],
+        ['My\u00a0example.com\u2003bookmark', 'https://example.com'],
+    ])('should extract a pasted URL from %j and preserve the raw text', (rawRemainder, url) => {
+        expect(searchUtils.parseSearchQuery(`!bm ${rawRemainder}`)).toMatchObject({
+            url,
+            searchTerm: 'My bookmark',
+            rawRemainder,
         });
     });
 

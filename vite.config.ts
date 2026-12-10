@@ -37,7 +37,7 @@ export default defineConfig({
         ],
     },
     lint: {
-        plugins: ['unicorn', 'typescript', 'oxc'],
+        plugins: ['unicorn', 'typescript', 'oxc', 'import'],
         jsPlugins: [{ name: 'anti-slop', specifier: './tools/oxlint/anti-slop/index.ts' }],
         rules: {
             'oxc/no-accumulating-spread': 'error',
@@ -59,6 +59,14 @@ export default defineConfig({
             'anti-slop/no-widen-then-assert': 'error',
             'anti-slop/require-readable-spacing': 'error',
             'anti-slop/require-safety-comment-for-type-assertion': 'error',
+            eqeqeq: ['error', 'always', { null: 'ignore' }],
+            'import/first': 'error',
+            'import/no-absolute-path': 'error',
+            'prefer-const': 'error',
+            'no-throw-literal': 'error',
+            'no-extend-native': 'error',
+            'prefer-rest-params': 'error',
+            'typescript/no-namespace': 'error',
             'constructor-super': 'warn',
             'for-direction': 'warn',
             'no-async-promise-executor': 'warn',
@@ -164,6 +172,17 @@ export default defineConfig({
             'unicorn/prefer-set-size': 'warn',
             'unicorn/prefer-string-starts-ends-with': 'warn',
         },
+        overrides: [
+            {
+                files: ['src/**/*.ts', 'src/**/*.mts'],
+                excludeFiles: ['src/db/knexfile.ts'],
+                rules: { 'import/no-default-export': 'error' },
+            },
+            {
+                files: ['src/routes/**/*.ts'],
+                rules: { 'no-console': 'error' },
+            },
+        ],
         ignorePatterns: [
             '.agent/**',
             '.agents/**',

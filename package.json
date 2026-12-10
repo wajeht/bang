@@ -36,7 +36,7 @@
         "format:check": "vp fmt --check .",
         "format:verbose": "vp fmt --write .",
         "format": "vp fmt --write . > /dev/null",
-        "lint:check": "vp lint .",
+        "lint:check": "vp lint --deny-warnings .",
         "lint": "vp lint --fix .",
         "db:prepare:dev": "node --env-file-if-exists=.env --run db:migrate:latest && node --env-file-if-exists=.env --run db:seed:run",
         "db:prepare:prod": "node --env-file-if-exists=.env --run db:migrate:latest:prod",

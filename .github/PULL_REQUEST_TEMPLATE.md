@@ -1,12 +1,5 @@
-## Screencast/Screenshot
+## Summary
 
-<!-- If applicable, add a screencast or screenshot of the changes made. -->
+<!-- Include a screenshot or screencast for visible changes. -->
 
-## Description
-
-<!-- A short overview of your changes here. -->
-
-## Checklist
-
-- [ ] Any local log statements have been removed.
-- [ ] Tests have been added for any changes made.
+## Test plan
