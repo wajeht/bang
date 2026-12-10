@@ -1,10 +1,18 @@
 import { bangs as bangsTable } from '../db/bang.js';
+import { prepareQuery } from '../db/prepared-query.js';
 import { validateActionShortcut } from './action-shortcut.js';
 import type { Request, Response } from 'express';
 import type { Bang, Search, ReminderTimingResult, AppContext, User } from '../type.js';
 
 export function createSearch(context: AppContext) {
     const TRIGGER_CACHE_MAX = 1000;
+
+    const findTriggers = prepareQuery<UserTrigger>(
+        context.db,
+        `SELECT 'bang' AS kind, id, url, action_type, hidden FROM bangs WHERE user_id = ? AND trigger = ?
+        UNION ALL SELECT 'tab', id, NULL, NULL, NULL FROM tabs WHERE user_id = ? AND trigger = ?`,
+    );
+
     const querySchema = context.libs.z.string().catch('');
 
     interface TriggerCacheEntry {
@@ -182,13 +190,7 @@ export function createSearch(context: AppContext) {
 
             if (entry.misses.has(trigger)) return [];
 
-            // Both tables have a unique index on (user_id, trigger).
-            const rows = await context.db.raw<UserTrigger[]>(
-                `SELECT 'bang' AS kind, id, url, action_type, hidden FROM bangs WHERE user_id = ? AND trigger = ?
-                 UNION ALL
-                 SELECT 'tab', id, NULL, NULL, NULL FROM tabs WHERE user_id = ? AND trigger = ?`,
-                [userId, trigger, userId, trigger],
-            );
+            const rows = await findTriggers(userId, trigger, userId, trigger);
 
             if (rows.length === 0 && trigger.length <= 128) {
                 if (entry.misses.size >= 128) entry.misses.clear();
