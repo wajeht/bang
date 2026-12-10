@@ -17,7 +17,7 @@
         "dev:only": "APP_ENV=development node --env-file-if-exists=.env --import=tsx --watch --watch-preserve-output ./src/server.ts",
         "dev": "APP_ENV=development node --env-file-if-exists=.env --run db:prepare:dev && node --env-file-if-exists=.env --run extract:readme && APP_ENV=development exec node --env-file-if-exists=.env --import=tsx --watch --watch-preserve-output ./src/server.ts",
         "build:server": "rm -rf ./dist && tsgo",
-        "build:server:prod": "tsgo -p tsconfig.json",
+        "build:server:prod": "rm -rf ./dist/src/db/migrations && tsgo -p tsconfig.json",
         "build": "node --env-file-if-exists=.env --run extract:readme && node --run build:server",
         "build:prod": "node --env-file-if-exists=.env --run extract:readme && node --run build:server:prod && node --env-file-if-exists=.env --run minify",
         "extract:readme": "node --env-file-if-exists=.env --import=tsx scripts/extract-readme.ts",

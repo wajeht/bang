@@ -19,7 +19,8 @@ let knexConfig: Knex.Config = {
     connection: path.resolve(__dirname, 'sqlite', 'db.sqlite'),
     migrations: {
         migrationSource: new CustomMigrationSource(migrationsPath),
-        tableName: 'knex_migrations',
+        // Keep the previous migration history intact when adopting an existing database.
+        tableName: 'bang_schema_migrations',
     },
     seeds: { directory: path.resolve(__dirname, './seeds') },
     // debug: _developmentEnvironmentOnly,

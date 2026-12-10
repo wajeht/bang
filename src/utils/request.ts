@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import type { Request } from 'express';
 import type { User, PageType, AppContext } from '../type.js';
 
@@ -10,9 +9,9 @@ interface HiddenItem {
 
 type HiddenItemType = 'note' | 'bookmark' | 'bang';
 
-export const queryString = z.string().catch('');
-
 export function createRequest(context: AppContext) {
+    const queryString = context.libs.z.string().catch('');
+
     type PreferenceKey = 'actions' | 'bookmarks' | 'notes' | 'tabs' | 'reminders' | 'users';
 
     const PAGE_TYPE_TO_PREFERENCE: Record<PageType | 'admin', PreferenceKey> = {
@@ -25,6 +24,7 @@ export function createRequest(context: AppContext) {
     };
 
     return {
+        queryString,
         requireUser(user: User | null | undefined): User {
             if (!user) throw new context.errors.UnauthorizedError();
 

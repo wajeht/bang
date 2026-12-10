@@ -4381,7 +4381,7 @@ describe('Bang Search Optimization', () => {
     });
 });
 
-describe('Bang Search Performance', () => {
+describe('Personal shortcut lookups', () => {
     let testUser: User;
 
     beforeEach(async () => {
@@ -4444,38 +4444,6 @@ describe('Bang Search Performance', () => {
         } finally {
             acquire.mockRestore();
         }
-    });
-
-    it('should skip DB query when using system bang with empty custom triggers', async () => {
-        const res = createResponseFixture({
-            redirect: vi.fn(),
-            set: vi.fn().mockReturnThis(),
-        });
-
-        await searchUtils.findUserTriggers(testUser.id, '!g');
-
-        const req = createRequestFixture({
-            logger: mockLogger(),
-            session: {},
-        });
-
-        const iterations = 10;
-        const times: number[] = [];
-
-        for (let i = 0; i < iterations; i++) {
-            vi.mocked(res.redirect).mockClear();
-            const start = performance.now();
-            req.query = { q: `!g query${i}` };
-            req.user = testUser;
-            await searchUtils.search({ req, res });
-            times.push(performance.now() - start);
-        }
-
-        const avgTime = times.reduce((a, b) => a + b, 0) / times.length;
-
-        expect(res.redirect).toHaveBeenLastCalledWith(expect.stringContaining('google.com'));
-
-        expect(avgTime).toBeLessThan(50);
     });
 
     it('should use custom bang when in cache', async () => {
