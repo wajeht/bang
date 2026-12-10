@@ -33,7 +33,7 @@
                 error: state.errors && state.errors.actionType ? state.errors.actionType : undefined
             }) %>
 
-            <%~ include('../_components/inputs/text.html', {
+            <%~ include('../_components/inputs/input.html', {
                 id: 'trigger',
                 name: 'trigger',
                 label: '⚡ Trigger',
@@ -44,7 +44,8 @@
                 error: state.errors && state.errors.trigger ? state.errors.trigger : undefined
             }) %>
 
-            <%~ include('../_components/inputs/url.html', {
+            <%~ include('../_components/inputs/input.html', {
+                type: 'url',
                 id: 'url',
                 name: 'url',
                 label: '🌐 URL',

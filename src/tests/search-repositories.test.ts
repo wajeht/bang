@@ -111,3 +111,43 @@ describe('tab item search', () => {
         },
     );
 });
+
+it('should count full and out-of-range pages and infer totals from short pages', async () => {
+    const user = await createTestUser('pagination@example.test');
+    const query = db('bookmarks').where({ user_id: user.id }).orderBy('id');
+    const countQueries: string[] = [];
+
+    function recordCount({ sql }: { sql: string }) {
+        if (sql.includes('count(*)')) countQueries.push(sql);
+    }
+
+    db.on('query', recordCount);
+    try {
+        const empty = await ctx.database.paginate(query, { perPage: 2, isLengthAware: true });
+        expect(empty.pagination.total).toBe(0);
+        expect(countQueries).toHaveLength(0);
+        await db('bookmarks').insert(
+            ['a', 'b', 'c'].map((title) => ({
+                user_id: user.id,
+                title,
+                url: 'https://example.test',
+            })),
+        );
+
+        for (const [currentPage, expectedQueries] of [
+            [1, 1],
+            [2, 1],
+            [3, 2],
+        ] as const) {
+            const { pagination } = await ctx.database.paginate(query, {
+                perPage: 2,
+                currentPage,
+                isLengthAware: true,
+            });
+            expect(pagination).toMatchObject({ total: 3, lastPage: 2, hasNext: currentPage === 1 });
+            expect(countQueries).toHaveLength(expectedQueries);
+        }
+    } finally {
+        db.off('query', recordCount);
+    }
+});

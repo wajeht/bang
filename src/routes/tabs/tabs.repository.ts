@@ -1,3 +1,4 @@
+import { filterCollection, pickUpdateFields } from '../../db/collection-query.js';
 import { escapeLikePattern } from '../../utils/sql-like.js';
 import type { Tab, Tabs, TabsQueryParams, AppContext } from '../../type.js';
 
@@ -117,40 +118,13 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                     if (tab?.id != null) tabIds.push(tab.id);
                 }
 
-                let itemsQuery = ctx.db
+                const itemsQuery = ctx.db
                     .select('id', 'tab_id', 'created_at', 'updated_at', 'title', 'url')
                     .from('tab_items')
                     .whereIn('tab_id', tabIds);
 
-                if (search) {
-                    const ftsQuery = ctx.utils.util.buildFtsQuery(search);
-
-                    if (ftsQuery) {
-                        itemsQuery = itemsQuery.whereIn(
-                            'id',
-                            ctx.db
-                                .select('rowid')
-                                .from('tab_items_fts')
-                                .whereRaw('tab_items_fts MATCH ?', [ftsQuery]),
-                        );
-                    } else {
-                        const rawTerms = search.toLowerCase().trim().split(REGEX_WHITESPACE);
-
-                        for (const term of rawTerms) {
-                            if (!term) continue;
-                            const pattern = `%${escapeLikePattern(term)}%`;
-                            itemsQuery = itemsQuery.andWhere((builder) => {
-                                builder
-                                    .whereRaw("LOWER(tab_items.title) LIKE ? ESCAPE '\\'", [
-                                        pattern,
-                                    ])
-                                    .orWhereRaw("LOWER(tab_items.url) LIKE ? ESCAPE '\\'", [
-                                        pattern,
-                                    ]);
-                            });
-                        }
-                    }
-                }
+                if (search)
+                    filterCollection(ctx, itemsQuery, search, 'tab_items', ['title', 'url']);
 
                 const allItems = await itemsQuery.orderBy('created_at', 'asc');
 
@@ -222,24 +196,7 @@ export function createTabsRepository(ctx: AppContext): Tabs {
         },
 
         update: async (id: number, userId: number, updates: Partial<Tab>) => {
-            // Filter to only allowed update fields
-            const updateData: Partial<Tab> = {};
-            const entries = Object.entries(updates);
-
-            for (let i = 0; i < entries.length; i++) {
-                const entry = entries[i];
-
-                if (!entry) continue;
-                const [key, value] = entry;
-
-                if (ALLOWED_UPDATE_FIELDS.has(key)) {
-                    Object.assign(updateData, { [key]: value });
-                }
-            }
-
-            if (Object.keys(updateData).length === 0) {
-                throw new Error('No valid fields provided for update');
-            }
+            const updateData = pickUpdateFields(updates, ALLOWED_UPDATE_FIELDS);
 
             const [updatedTab] = await ctx
                 .db('tabs')
@@ -247,11 +204,7 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                 .update(updateData)
                 .returning('*');
 
-            if (!updatedTab) {
-                return null;
-            }
-
-            return updatedTab;
+            return updatedTab ?? null;
         },
 
         delete: async (ids: number[], userId: number) => {

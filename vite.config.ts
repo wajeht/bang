@@ -28,6 +28,7 @@ export default defineConfig({
             'dist',
             'public/js/*',
             'src/routes/**/*.html',
+            'src/db/bang.ts',
             'package-lock.json',
             'db.sqlite',
             'db.sqlite-shm',

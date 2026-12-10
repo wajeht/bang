@@ -12,6 +12,26 @@ beforeAll(() => {
     requestUtils = ctx.utils.request;
 });
 
+it('should use pagination defaults for repeated query parameters', () => {
+    const req = createRequestFixture({
+        user: createUserFixture(),
+        query: {
+            per_page: ['100', '5'],
+            sort_key: ['title', 'url'],
+            search: ['one', 'two'],
+            direction: ['ASC'],
+        },
+    });
+
+    expect(requestUtils.extractPaginationParams(req, 'bookmarks')).toEqual({
+        page: 1,
+        perPage: 10,
+        sortKey: 'created_at',
+        search: '',
+        direction: 'desc',
+    });
+});
+
 describe.concurrent('extractIdsForDelete', () => {
     it('should extract single ID from params', () => {
         const req = createRequestFixture({

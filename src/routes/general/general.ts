@@ -1,6 +1,7 @@
+import { queryString } from '../../utils/request.js';
 import { bangs } from '../../db/bang.js';
 import type { Request, Response } from 'express';
-import type { Bang, AppContext, BangWithLowercase } from '../../type.js';
+import type { AppContext, BangWithLowercase } from '../../type.js';
 
 export function createGeneralRouter(ctx: AppContext) {
     const activeBangsPrefetch = new Set<string>();
@@ -15,6 +16,10 @@ export function createGeneralRouter(ctx: AppContext) {
         _sLower: bang.s.toLowerCase(),
         _dLower: bang.d.toLowerCase(),
     }));
+
+    const sortKeySchema = ctx.libs.z.enum(['t', 's', 'd', 'c', 'sc', 'r', 'u']).catch('t');
+    // The built-in catalog is immutable. Only seven columns and two directions can be cached.
+    const browseOrders = new Map<string, BangWithLowercase[]>();
 
     const router = ctx.libs.express.Router();
 
@@ -107,55 +112,37 @@ export function createGeneralRouter(ctx: AppContext) {
             per_page = 100,
         } = req.query;
 
-        const searchTerm = ctx.libs.z.string().catch('').parse(searchTermRaw);
+        const searchTerm = queryString.parse(searchTermRaw);
         const searchStr = searchTerm.toLowerCase();
-        const hasSearch = searchStr.length > 0;
+        const sortKey = sortKeySchema.parse(sort_key);
+        const multiplier = direction === 'asc' ? 1 : -1;
+        const order = `${sortKey}:${multiplier}`;
+        let sortedBangs = searchStr ? undefined : browseOrders.get(order);
 
-        const sortKey = ctx.libs.z
-            .enum(['t', 's', 'd', 'c', 'sc', 'r', 'u'])
-            .catch('t')
-            .parse(sort_key);
+        if (!sortedBangs) {
+            sortedBangs = searchStr
+                ? bangsWithLowercase.filter(
+                      (bang) =>
+                          bang._tLower.includes(searchStr) ||
+                          bang._sLower.includes(searchStr) ||
+                          bang._dLower.includes(searchStr),
+                  )
+                : [...bangsWithLowercase];
+            sortedBangs.sort((a, b) => {
+                const left = a[sortKey];
+                const right = b[sortKey];
 
-        const key = sortKey;
-        const isAsc = direction === 'asc';
-        const sortMultiplier = isAsc ? 1 : -1;
+                if (left == null || right == null) return 0;
 
-        let filteredBangs: BangWithLowercase[];
+                if (left < right) return -multiplier;
 
-        if (hasSearch) {
-            filteredBangs = [];
-            const len = bangsWithLowercase.length;
+                if (left > right) return multiplier;
 
-            for (let i = 0; i < len; i++) {
-                const bang = bangsWithLowercase[i]!;
+                return 0;
+            });
 
-                if (
-                    bang._tLower.includes(searchStr) ||
-                    bang._sLower.includes(searchStr) ||
-                    bang._dLower.includes(searchStr)
-                ) {
-                    filteredBangs.push(bang);
-                }
-            }
-        } else {
-            filteredBangs = bangsWithLowercase;
+            if (!searchStr) browseOrders.set(order, sortedBangs);
         }
-
-        const sortedBangs = hasSearch
-            ? filteredBangs.sort((a, b) => {
-                  if (a[key] < b[key]) return -sortMultiplier;
-
-                  if (a[key] > b[key]) return sortMultiplier;
-
-                  return 0;
-              })
-            : [...filteredBangs].sort((a, b) => {
-                  if (a[key] < b[key]) return -sortMultiplier;
-
-                  if (a[key] > b[key]) return sortMultiplier;
-
-                  return 0;
-              });
 
         const { data, ...pagination } = ctx.utils.util.paginate(sortedBangs, {
             page: Number(page),
@@ -163,34 +150,17 @@ export function createGeneralRouter(ctx: AppContext) {
             total: sortedBangs.length,
         });
 
-        // Only highlight the paginated data
-        let highlightedData: Bang[];
-
-        if (hasSearch) {
-            const dataLen = data.length;
-            // oxlint-disable-next-line unicorn/no-new-array
-            highlightedData = new Array(dataLen);
-            const searchTermStr = searchTerm;
-
-            for (let i = 0; i < dataLen; i++) {
-                const bang = data[i]!;
-                highlightedData[i] = {
-                    c: ctx.utils.html.highlightSearchTerm(bang.c, searchTermStr) ?? bang.c,
-                    d: ctx.utils.html.highlightSearchTerm(bang.d, searchTermStr) ?? bang.d,
-                    r: bang.r,
-                    s: ctx.utils.html.highlightSearchTerm(bang.s, searchTermStr) ?? bang.s,
-                    sc: ctx.utils.html.highlightSearchTerm(bang.sc, searchTermStr) ?? bang.sc,
-                    t: ctx.utils.html.highlightSearchTerm(bang.t, searchTermStr) ?? bang.t,
-                    u: ctx.utils.html.highlightSearchTerm(bang.u, searchTermStr) ?? bang.u,
-                };
-            }
-        } else {
-            highlightedData = data;
-        }
+        const highlightedData = searchStr
+            ? ctx.utils.html.applyHighlighting(
+                  data.map((bang) => ({ ...bang })),
+                  ['c', 'd', 's', 'sc', 't', 'u'],
+                  searchTerm,
+              )
+            : data;
 
         const useCachedRows =
             ctx.config.app.env === 'production' &&
-            !hasSearch &&
+            !searchStr &&
             sortKey === 't' &&
             direction === 'asc' &&
             pagination.currentPage === 1 &&
@@ -287,57 +257,30 @@ export function createGeneralRouter(ctx: AppContext) {
                 await Promise.all([
                     ctx.models.actions.all({
                         user,
-                        perPage: actionsParams.perPage,
-                        page: actionsParams.page,
-                        search: actionsParams.search,
-                        sortKey: actionsParams.sortKey,
-                        direction: actionsParams.direction,
+                        ...actionsParams,
                         excludeHidden: true,
                     }),
                     ctx.models.bookmarks.all({
                         user,
-                        perPage: bookmarksParams.perPage,
-                        page: bookmarksParams.page,
-                        search: bookmarksParams.search,
-                        sortKey: bookmarksParams.sortKey,
-                        direction: bookmarksParams.direction,
+                        ...bookmarksParams,
                         excludeHidden: true,
                     }),
                     ctx.models.notes.all({
                         user,
-                        perPage: notesParams.perPage,
-                        page: notesParams.page,
-                        search: notesParams.search,
-                        sortKey: notesParams.sortKey,
-                        direction: notesParams.direction,
+                        ...notesParams,
                         excludeHidden: true,
                     }),
                     ctx.models.tabs.all({
                         user,
-                        perPage: tabsParams.perPage,
-                        page: tabsParams.page,
-                        search: tabsParams.search,
-                        sortKey: tabsParams.sortKey,
-                        direction: tabsParams.direction,
+                        ...tabsParams,
                     }),
                     ctx.models.reminders.all({
                         user,
-                        perPage: remindersParams.perPage,
-                        page: remindersParams.page,
-                        search: remindersParams.search,
-                        sortKey: remindersParams.sortKey,
-                        direction: remindersParams.direction,
+                        ...remindersParams,
                     }),
                 ]);
 
-            // CACHING STRATEGY: Browser-based HTTP caching
-            // This eliminates the need for complex client-side cache management
             res.set({
-                // Cache-Control header breakdown:
-                // - 'private': Cache only in user's browser, not in shared proxies
-                // - 'max-age=60': Cache is fresh for 60 seconds (1 minute)
-                // - 'stale-while-revalidate=300': After 60s, browser can use stale cache
-                //   while fetching fresh data in background for up to 300s (5 minutes)
                 'Cache-Control': 'private, max-age=60, stale-while-revalidate=300',
 
                 // Keep cached autocomplete responses separate across credentials and encodings.
@@ -350,9 +293,9 @@ export function createGeneralRouter(ctx: AppContext) {
                 notes: notesResult,
                 tabs: tabsResult,
                 reminders: remindersResult,
-                search: actionsParams.search, // or bookmarksParams.search, the same search for both
-                sortKey: actionsParams.sortKey, // or bookmarksParams.sortKey, the same sortKey for both
-                direction: actionsParams.direction, // or bookmarksParams.direction, the same direction for both
+                search: actionsParams.search,
+                sortKey: actionsParams.sortKey,
+                direction: actionsParams.direction,
             });
 
             return;
