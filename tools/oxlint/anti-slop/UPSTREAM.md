@@ -3,25 +3,9 @@
 Installed on 2026-09-19 from the bundled assets in
 `.agents/skills/install-anti-slop/assets/anti-slop/`.
 
-- Source repository: unknown; the supplied bundle contains no top-level repository identity.
-- Source commit: unknown; the supplied skill is not tracked in this repository.
+- The local skill lock identifies the installer as `dmmulroy/anti-slop`. The supplied bundle contains no source revision.
 - Recoverable pristine source: `UPSTREAM.snapshot.tar.gz` beside this file, containing all 38 copied files before any local edits.
 - Snapshot SHA-256: `d324c1eec61e1d282c9860d2ef4b066e0734bf3bb609cf63786eb176c44ede32`.
-- Installed generic plugin: `tools/oxlint/anti-slop/index.ts`.
-- Installed optional Effect plugin: `tools/oxlint/anti-slop/effect/index.ts` (not enabled; this project has no direct Effect dependency).
-- Source deviations: none. Every copied file was byte-compared with its source.
-
-## Integration
-
-The generic plugin is registered in `vite.config.ts`. All 18 generic rules plus
-`oxc/no-accumulating-spread` are errors. Existing lint rules and ignores remain.
-Agent tooling and vendored plugin files are ignored by both lint and formatting.
-The application TypeScript build excludes this tooling directory because these
-runtime-loaded TypeScript rules use `.ts` import extensions.
-
-`@oxlint/plugins` is pinned to 1.83.0, matching Oxlint 1.83.0 supplied by
-Vite+ 0.3.3. Vite+'s own nested helper dependency is unchanged. Upgrade the
-project's helper pin alongside future Oxlint upgrades.
 
 ## Nested upstream license
 

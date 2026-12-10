@@ -1,8 +1,19 @@
 import { authenticateAgent, authenticateApiAgent } from '../../tests/api-test-utils.js';
-import { db, app } from '../../tests/test-setup.js';
+import { db, app, ctx } from '../../tests/test-setup.js';
 import { describe, it, expect, vi } from 'vite-plus/test';
 
 describe('Tabs Routes', () => {
+    it('should resolve a new tab group after a cached miss', async () => {
+        const { agent, user } = await authenticateApiAgent(app);
+        const trigger = '!research';
+        expect(await ctx.utils.search.findUserTriggers(user.id, trigger)).toEqual([]);
+
+        await agent.post('/api/tabs').send({ title: 'Research', trigger }).expect(201);
+        expect(await ctx.utils.search.findUserTriggers(user.id, trigger)).toMatchObject([
+            { kind: 'tab' },
+        ]);
+    });
+
     describe('Bulk Delete', () => {
         describe('POST /tabs/delete', () => {
             it('should delete multiple tab groups', async () => {
