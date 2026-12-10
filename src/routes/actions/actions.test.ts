@@ -60,18 +60,20 @@ describe('Action creation validation', () => {
         'should accept %s with the same normalized trigger through command, form, and API creation',
         async (url) => {
             const { agent, user } = await authenticateAgent(app);
-            await ctx.utils.search.loadCachedTriggers(user.id);
+            await ctx.utils.search.findUserTriggers(user.id, '!command123');
 
             await agent
                 .get('/')
                 .query({ q: `!add Command123 ${url}` })
                 .expect(200);
             await agent.get('/').query({ q: '!command123' }).expect(302).expect('Location', url);
+            await ctx.utils.search.findUserTriggers(user.id, '!form123');
             await agent
                 .post('/actions')
                 .send({ name: 'Form shortcut', trigger: 'Form123', url, actionType: 'redirect' })
                 .expect(302);
             await agent.get('/').query({ q: '!form123' }).expect(302).expect('Location', url);
+            await ctx.utils.search.findUserTriggers(user.id, '!api123');
             await agent
                 .post('/api/actions')
                 .set('Accept', 'application/json')

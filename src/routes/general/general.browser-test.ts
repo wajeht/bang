@@ -15,6 +15,28 @@ test('can get / page', async ({ page }) => {
     await expect(page).toHaveTitle(/Search/);
 });
 
+test('resolves address-bar navigation and a personal override of a built-in bang', async ({
+    page,
+}) => {
+    await loginUser(page, 'address-bar@example.com');
+    await page.goto('/?q=%40notes');
+    await expect(page).toHaveURL(/\/notes$/);
+    const notesUrl = page.url();
+    await expect(
+        await page.request.post('/api/actions', {
+            data: {
+                trigger: '!g',
+                name: 'My Google',
+                actionType: 'search',
+                url: `${notesUrl}?search={query}`,
+            },
+        }),
+    ).toBeOK();
+    await page.goto('/?' + new URLSearchParams({ q: '!g café & tea' }));
+    await expect(page).toHaveURL(`${notesUrl}?search=caf%C3%A9%20%26%20tea`);
+    await expect(page.getByRole('searchbox', { name: 'Search notes' })).toHaveValue('café & tea');
+});
+
 test('finds a deep note match after shortening the autocomplete query', async ({ page }) => {
     await loginUser(page, 'autocomplete-preview@example.com');
     await page.goto('/settings/account');

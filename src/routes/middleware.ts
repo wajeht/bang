@@ -581,7 +581,7 @@ export function createCapMiddleware(ctx: AppContext) {
 }
 
 export function createStaticAssetsMiddleware(ctx: AppContext) {
-    return ctx.libs.express.static('./public', {
+    const serve = ctx.libs.express.static('./public', {
         maxAge: '365d', // 1 year
         etag: true,
         lastModified: true,
@@ -593,4 +593,10 @@ export function createStaticAssetsMiddleware(ctx: AppContext) {
             }
         },
     });
+
+    return (req: Request, res: Response, next: NextFunction) => {
+        if (req.path === '/') return next();
+
+        return serve(req, res, next);
+    };
 }
