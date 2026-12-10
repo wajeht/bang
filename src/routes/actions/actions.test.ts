@@ -165,8 +165,9 @@ describe('Actions API', () => {
                 .expect(401);
         });
 
-        it('should create a new action', async () => {
-            const { agent } = await authenticateApiAgent(app);
+        it('should resolve a new action after a cached miss', async () => {
+            const { agent, user } = await authenticateApiAgent(app);
+            expect(await ctx.utils.search.findUserTriggers(user.id, '!test')).toEqual([]);
 
             const actionData = {
                 name: 'Test Action',
@@ -180,6 +181,9 @@ describe('Actions API', () => {
             expect(response.headers['content-type']).toMatch(/application\/json/);
             expect(response.body).toHaveProperty('message');
             expect(response.body.message).toContain('Action !test created successfully!');
+            expect(await ctx.utils.search.findUserTriggers(user.id, '!test')).toMatchObject([
+                { kind: 'bang', url: actionData.url },
+            ]);
         });
 
         it('should prefetch assets when creating redirect action', async () => {

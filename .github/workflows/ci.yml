@@ -170,8 +170,18 @@ jobs:
             - name: Rebuild native modules
               run: npm rebuild bcrypt better-sqlite3 esbuild --ignore-scripts=false
 
+            - name: Check Oxlint plugin compatibility
+              run: |
+                  node --input-type=commonjs <<'NODE'
+                  const assert = require('node:assert/strict');
+                  const { createRequire } = require('node:module');
+                  const vite = createRequire(require.resolve('vite-plus/package.json'));
+                  const oxlint = vite('oxlint/package.json').version;
+                  assert.equal(require('./package.json').devDependencies['@oxlint/plugins'], oxlint);
+                  NODE
+
             - name: Lint codes
-              run: node --run lint
+              run: node --run lint:check
 
     format:
         name: Format

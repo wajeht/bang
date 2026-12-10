@@ -41,33 +41,7 @@ Run development server
 $ npm run dev
 ```
 
-Run test
-
-```bash
-$ npm test
-```
-
-Format code
-
-```bash
-$ npm run format
-```
-
-Lint code
-
-```bash
-$ npm run lint
-```
-
-Check formatting, lint rules, and types before committing
-
-```bash
-$ npm run check
-```
-
-Linting includes the vendored anti-slop rules configured in `vite.config.ts`.
-See [anti-slop maintenance notes](../tools/oxlint/anti-slop/UPSTREAM.md) for
-provenance, dependency pins, and update instructions.
+Run `npm run` to list the test, build and formatting commands. The lint configuration is in `vite.config.ts`. [Vendored rule provenance](../tools/oxlint/anti-slop/UPSTREAM.md)
 
 Renovate skips the Vite+ stack because its dependencies follow the versions
 bundled in each Vite+ release. Use the target release's migrator to upgrade.
@@ -75,10 +49,6 @@ bundled in each Vite+ release. Use the target release's migrator to upgrade.
 ```bash
 $ npm exec --yes --package=vite-plus@latest -- vp migrate --no-agent --no-editor --no-hooks --no-interactive
 ```
-
-Review the diff and make sure `@oxlint/plugins` matches the version shown by
-`npm exec -- vp toolchain oxlint`. Then run `npm run check`, `npm run build`,
-and `npm run test:coverage`.
 
 ## 🐳 Docker
 

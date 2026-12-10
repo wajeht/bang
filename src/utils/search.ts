@@ -276,7 +276,8 @@ export function createSearch(context: AppContext) {
             const commandType: 'bang' | 'direct' =
                 firstCharCode === searchConfig.charCodes.bang ? 'bang' : 'direct';
 
-            const remaining: string = trimmed.slice(trigger.length).trim();
+            const rawRemainder = trimmed.slice(trigger.length).trim();
+            const remaining = rawRemainder.replace(searchConfig.regex.whitespace, ' ');
 
             // direct commands
             if (commandType === 'direct') {
@@ -285,8 +286,8 @@ export function createSearch(context: AppContext) {
                     trigger,
                     triggerWithoutPrefix: trigger.slice(1),
                     url: null,
-                    searchTerm: remaining.replace(searchConfig.regex.whitespace, ' '),
-                    rawRemainder: remaining,
+                    searchTerm: remaining,
+                    rawRemainder,
                 };
             }
 
@@ -368,8 +369,8 @@ export function createSearch(context: AppContext) {
                 trigger,
                 triggerWithoutPrefix: trigger.slice(1),
                 url,
-                searchTerm: searchTerm.replace(searchConfig.regex.whitespace, ' ').trim(),
-                rawRemainder: remaining,
+                searchTerm,
+                rawRemainder,
             };
         },
 

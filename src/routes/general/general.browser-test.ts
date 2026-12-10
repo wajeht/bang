@@ -15,6 +15,17 @@ test('can get / page', async ({ page }) => {
     await expect(page).toHaveTitle(/Search/);
 });
 
+test('keeps the search field within narrow viewports', async ({ page }) => {
+    await page.goto('/');
+    const search = page.locator('#q');
+
+    for (const width of [320, 375, 414, 768]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect(search).toBeInViewport({ ratio: 1 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+});
+
 test('resolves address-bar navigation and a personal override of a built-in bang', async ({
     page,
 }) => {
