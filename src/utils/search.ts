@@ -8,8 +8,7 @@ export function createSearch(context: AppContext) {
     const querySchema = context.libs.z.string().catch('');
 
     interface TriggerCacheEntry {
-        bangs: Record<string, true>;
-        tabs: Record<string, true>;
+        misses: Set<string>;
         cachedAt: number;
     }
 
@@ -164,54 +163,39 @@ export function createSearch(context: AppContext) {
             return req.user ?? req.session?.user ?? undefined;
         },
 
-        /**
-         * Load and cache user's bang and tab triggers in process memory for O(1) lookup.
-         * The cache is keyed by userId and shared across the worker process.
-         */
-        async loadCachedTriggers(
-            userId: number,
-        ): Promise<{ bangTriggers: Record<string, true>; tabTriggers: Record<string, true> }> {
+        async findUserTriggers(userId: number, trigger: string): Promise<UserTrigger[]> {
             const now = Date.now();
-            const hit = triggerCache.get(userId);
+            let entry = triggerCache.get(userId);
+            triggerCache.delete(userId);
 
-            if (hit && now - hit.cachedAt < searchConfig.triggersCacheTtl) {
-                // LRU touch: re-insert to move to recency tail
-                triggerCache.delete(userId);
-                triggerCache.set(userId, hit);
-
-                return { bangTriggers: hit.bangs, tabTriggers: hit.tabs };
+            if (!entry || now - entry.cachedAt >= searchConfig.triggersCacheTtl) {
+                entry = { misses: new Set(), cachedAt: now };
             }
 
-            const [row] = await context.db.raw<{ bangs: string; tabs: string }[]>(
-                `SELECT
-                    (SELECT json_group_array(CAST(trigger AS TEXT)) FROM bangs WHERE user_id = ?) AS bangs,
-                    (SELECT json_group_array(CAST(trigger AS TEXT)) FROM tabs WHERE user_id = ?) AS tabs`,
-                [userId, userId],
-            );
+            triggerCache.set(userId, entry);
 
-            const bangNames: string[] = JSON.parse(row?.bangs ?? '[]');
-            const tabNames: string[] = JSON.parse(row?.tabs ?? '[]');
-            const bangs: Record<string, true> = Object.create(null);
-            const tabs: Record<string, true> = Object.create(null);
-
-            for (const trigger of bangNames) {
-                bangs[trigger] = true;
-            }
-
-            for (const trigger of tabNames) {
-                tabs[trigger] = true;
-            }
-
-            // Bound the cache to MAX users; evict oldest entry first
-            if (triggerCache.size >= TRIGGER_CACHE_MAX) {
+            if (triggerCache.size > TRIGGER_CACHE_MAX) {
                 const oldest = triggerCache.keys().next().value;
 
                 if (oldest !== undefined) triggerCache.delete(oldest);
             }
 
-            triggerCache.set(userId, { bangs, tabs, cachedAt: now });
+            if (entry.misses.has(trigger)) return [];
 
-            return { bangTriggers: bangs, tabTriggers: tabs };
+            // Both tables have a unique index on (user_id, trigger).
+            const rows = await context.db.raw<UserTrigger[]>(
+                `SELECT 'bang' AS kind, id, url, action_type, hidden FROM bangs WHERE user_id = ? AND trigger = ?
+                 UNION ALL
+                 SELECT 'tab', id, NULL, NULL, NULL FROM tabs WHERE user_id = ? AND trigger = ?`,
+                [userId, trigger, userId, trigger],
+            );
+
+            if (rows.length === 0 && trigger.length <= 128) {
+                if (entry.misses.size >= 128) entry.misses.clear();
+                entry.misses.add(trigger);
+            }
+
+            return rows;
         },
 
         /**
@@ -269,22 +253,8 @@ export function createSearch(context: AppContext) {
         },
 
         parseSearchQuery(query: string): ParseSearchQueryResult {
-            // empty/null queries
-            if (!query?.trim()) {
-                return {
-                    commandType: null,
-                    trigger: null,
-                    triggerWithoutPrefix: null,
-                    url: null,
-                    searchTerm: '',
-                    rawRemainder: '',
-                } as const;
-            }
-
-            const trimmed: string = query.trim();
-
-            // queries without triggers
-            const triggerMatch: RegExpMatchArray | null = trimmed.match(searchConfig.regex.trigger);
+            const trimmed = query?.trim() ?? '';
+            const triggerMatch = trimmed.match(searchConfig.regex.trigger);
 
             if (!triggerMatch) {
                 return {
@@ -321,7 +291,7 @@ export function createSearch(context: AppContext) {
             let url: string | null = null;
             let searchTerm: string = remaining;
 
-            if (remaining) {
+            if (remaining.includes('.') || remaining.includes('://')) {
                 let urlStart: number = -1;
                 let urlEnd: number = -1;
                 let foundUrl: string | null = null;
@@ -461,8 +431,11 @@ export function createSearch(context: AppContext) {
             req: Request,
             res: Response,
             query: string,
-            triggerWithoutBang: string,
-            searchTerm: string,
+            {
+                triggerWithoutPrefix: triggerWithoutBang,
+                searchTerm,
+                commandType,
+            }: ParseSearchQueryResult,
         ): Promise<Response | void> {
             const warningMessage = this.getSearchLimitWarning(req, req.session.searchCount ?? 0);
 
@@ -484,26 +457,15 @@ export function createSearch(context: AppContext) {
             if (req.session.cumulativeDelay) {
                 const delayPromise = this.processDelayedSearch(req);
 
-                let redirectUrl = '';
                 const message = `This search was delayed by ${req.session.cumulativeDelay / 1000} seconds due to rate limiting.`;
+                const bang = triggerWithoutBang && searchConfig.bangs[triggerWithoutBang];
 
-                if (triggerWithoutBang) {
-                    const bang = searchConfig.bangs[triggerWithoutBang];
-
-                    if (bang) {
-                        redirectUrl = this.getBangRedirectUrl(bang, searchTerm || '');
-                    } else {
-                        redirectUrl = searchConfig.defaultSearchProviders['duckduckgo'].replace(
-                            '{{{s}}}',
-                            encodeURIComponent(query),
-                        );
-                    }
-                } else {
-                    redirectUrl = searchConfig.defaultSearchProviders['duckduckgo'].replace(
-                        '{{{s}}}',
-                        encodeURIComponent(query),
-                    );
-                }
+                const redirectUrl = bang
+                    ? this.getBangRedirectUrl(bang, searchTerm)
+                    : searchConfig.defaultSearchProviders.duckduckgo.replace(
+                          '{{{s}}}',
+                          encodeURIComponent(query),
+                      );
 
                 await delayPromise;
 
@@ -538,13 +500,10 @@ export function createSearch(context: AppContext) {
                 }
             }
 
-            // Check if this is an unknown bang
-            const parsedQuery = this.parseSearchQuery(query);
-
             const isUnknownBang =
-                parsedQuery.commandType === 'bang' &&
-                parsedQuery.triggerWithoutPrefix &&
-                !searchConfig.bangs[parsedQuery.triggerWithoutPrefix];
+                commandType === 'bang' &&
+                triggerWithoutBang &&
+                !searchConfig.bangs[triggerWithoutBang];
 
             return this.redirectWithCache(
                 res,
@@ -911,19 +870,15 @@ export function createSearch(context: AppContext) {
             const user = this.getSearchUser(req);
             const query = parsedQuery ?? this.getSearchQuery(req);
 
+            const parsed = this.parseSearchQuery(query);
+
             const { commandType, trigger, triggerWithoutPrefix, url, searchTerm, rawRemainder } =
-                this.parseSearchQuery(query);
+                parsed;
 
             if (!user?.id) {
                 timer.stop({ outcome: 'anonymous', trigger: triggerWithoutPrefix || undefined });
 
-                return this.handleAnonymousSearch(
-                    req,
-                    res,
-                    query,
-                    triggerWithoutPrefix ?? '',
-                    searchTerm ?? '',
-                );
+                return this.handleAnonymousSearch(req, res, query, parsed);
             }
 
             // Handle direct commands (@) - process these first since they're fast and common
@@ -1765,69 +1720,55 @@ export function createSearch(context: AppContext) {
                 }
             }
 
-            const triggers = trigger ? await this.loadCachedTriggers(user.id) : undefined;
+            const matches = trigger ? await this.findUserTriggers(user.id, trigger) : [];
+            const customBang = matches.find((row) => row.kind === 'bang');
 
-            // Process user-defined bang commands
-            if (commandType === 'bang' && trigger && triggers?.bangTriggers[trigger]) {
-                let customBang;
+            if (commandType === 'bang' && customBang) {
+                void context.utils.util
+                    .updateUserBangLastReadAt({
+                        userId: user.id,
+                        bangId: customBang.id,
+                    })
+                    .catch((error) =>
+                        log.error('Error updating user bang last read at', { error }),
+                    );
 
-                try {
-                    customBang = await context
-                        .db('bangs')
-                        .select('bangs.id', 'bangs.url', 'bangs.action_type', 'bangs.hidden')
-                        .where({ 'bangs.user_id': user.id, 'bangs.trigger': trigger })
-                        .first();
-                } catch (error) {
-                    log.error('db error fetching custom bang', { error });
-                }
+                if (customBang.action_type === 'search') {
+                    let url = customBang.url;
 
-                if (customBang) {
-                    void context.utils.util
-                        .updateUserBangLastReadAt({
-                            userId: user.id,
-                            bangId: customBang.id,
-                        })
-                        .catch((error) =>
-                            log.error('Error updating user bang last read at', { error }),
-                        );
-
-                    if (customBang.action_type === 'search') {
-                        let url = customBang.url;
-
-                        if (url.includes('{query}')) {
-                            url = url.replace('{query}', encodeURIComponent(searchTerm ?? ''));
-                        } else if (url.includes('{{{s}}}')) {
-                            url = url.replace('{{{s}}}', encodeURIComponent(searchTerm ?? ''));
-                        }
-
-                        timer.stop({ outcome: 'user-bang', trigger, action: 'search' });
-
-                        return this.redirectWithCache(
-                            res,
-                            url,
-                            searchConfig.redirectWithCacheDuration,
-                            'no-store', // Don't cache custom bang searches to avoid conflicts
-                        );
+                    if (url.includes('{query}')) {
+                        url = url.replace('{query}', encodeURIComponent(searchTerm ?? ''));
+                    } else if (url.includes('{{{s}}}')) {
+                        url = url.replace('{{{s}}}', encodeURIComponent(searchTerm ?? ''));
                     }
 
-                    if (customBang.action_type === 'redirect') {
-                        if (customBang.hidden && user.hidden_items_password) {
-                            const verificationKey = `bang_${customBang.id}`;
+                    timer.stop({ outcome: 'user-bang', trigger, action: 'search' });
 
-                            const verifiedTime =
-                                req.session?.verifiedHiddenItems?.[verificationKey];
+                    return this.redirectWithCache(
+                        res,
+                        url,
+                        searchConfig.redirectWithCacheDuration,
+                        'no-store', // Don't cache custom bang searches to avoid conflicts
+                    );
+                }
 
-                            if (!verifiedTime || verifiedTime < Date.now()) {
-                                const safeUrl = context.utils.html.escapeHtml(customBang.url);
-                                const csrfToken = res.locals.csrfToken || '';
+                if (customBang.action_type === 'redirect') {
+                    if (customBang.hidden && user.hidden_items_password) {
+                        const verificationKey = `bang_${customBang.id}`;
 
-                                timer.stop({
-                                    outcome: 'user-bang',
-                                    trigger,
-                                    action: 'password-prompt',
-                                });
+                        const verifiedTime = req.session?.verifiedHiddenItems?.[verificationKey];
 
-                                return res.set({ 'Content-Type': 'text/html' }).status(200).send(`
+                        if (!verifiedTime || verifiedTime < Date.now()) {
+                            const safeUrl = context.utils.html.escapeHtml(customBang.url);
+                            const csrfToken = res.locals.csrfToken || '';
+
+                            timer.stop({
+                                outcome: 'user-bang',
+                                trigger,
+                                action: 'password-prompt',
+                            });
+
+                            return res.set({ 'Content-Type': 'text/html' }).status(200).send(`
                             <!DOCTYPE html>
                             <html>
                             <head><title>Password Required</title></head>
@@ -1884,56 +1825,43 @@ export function createSearch(context: AppContext) {
                             </body>
                             </html>
                         `);
-                            }
                         }
-
-                        timer.stop({ outcome: 'user-bang', trigger, action: 'redirect' });
-
-                        return this.redirectWithCache(
-                            res,
-                            customBang.url,
-                            searchConfig.redirectWithCacheDuration,
-                            'no-store', // Don't cache custom bang redirects to avoid conflicts
-                        );
                     }
 
-                    if (customBang.action_type === 'bookmark') {
-                        timer.stop({ outcome: 'user-bang', trigger, action: 'bookmark' });
-
-                        return this.redirectWithCache(
-                            res,
-                            `/bookmarks#${customBang.id}`,
-                            searchConfig.redirectWithCacheDuration,
-                            'private',
-                        );
-                    }
-                }
-            }
-
-            if (trigger && triggers?.tabTriggers[trigger]) {
-                let tab;
-
-                try {
-                    tab = await context.db
-                        .select('id')
-                        .from('tabs')
-                        .where({ user_id: user.id, trigger })
-                        .first();
-                } catch (error) {
-                    log.error('db error fetching tab', { error });
-                }
-
-                if (tab) {
-                    timer.stop({ outcome: 'tab', trigger });
+                    timer.stop({ outcome: 'user-bang', trigger, action: 'redirect' });
 
                     return this.redirectWithCache(
                         res,
-                        `/tabs/${tab.id}/launch`,
+                        customBang.url,
                         searchConfig.redirectWithCacheDuration,
-                        'private',
-                        ['Cookie'], // Vary by Cookie for user-specific tabs
+                        'no-store', // Don't cache custom bang redirects to avoid conflicts
                     );
                 }
+
+                if (customBang.action_type === 'bookmark') {
+                    timer.stop({ outcome: 'user-bang', trigger, action: 'bookmark' });
+
+                    return this.redirectWithCache(
+                        res,
+                        `/bookmarks#${customBang.id}`,
+                        searchConfig.redirectWithCacheDuration,
+                        'private',
+                    );
+                }
+            }
+
+            const tab = matches.find((row) => row.kind === 'tab');
+
+            if (tab) {
+                timer.stop({ outcome: 'tab', trigger });
+
+                return this.redirectWithCache(
+                    res,
+                    `/tabs/${tab.id}/launch`,
+                    searchConfig.redirectWithCacheDuration,
+                    'private',
+                    ['Cookie'],
+                );
             }
 
             // Process system-defined bang commands
@@ -2005,6 +1933,10 @@ export function createSearch(context: AppContext) {
         },
     };
 }
+
+type UserTrigger =
+    | { kind: 'bang'; id: number; url: string; action_type: string; hidden: number }
+    | { kind: 'tab'; id: number; url: null; action_type: null; hidden: null };
 
 interface ParseSearchQueryResult {
     /**

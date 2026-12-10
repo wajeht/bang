@@ -333,7 +333,10 @@ describe('Settings Routes', () => {
     describe('POST /settings/data/import', () => {
         it('should resolve imported shortcuts immediately after warming the trigger cache', async () => {
             const { agent, user } = await authenticateAgent(app);
-            await ctx.utils.search.loadCachedTriggers(user.id);
+
+            for (const trigger of ['!importedbang', '!g', '!importedtabs']) {
+                await ctx.utils.search.findUserTriggers(user.id, trigger);
+            }
 
             await agent
                 .post('/settings/data/import')
@@ -383,7 +386,7 @@ describe('Settings Routes', () => {
 
         it('should preserve the trigger cache when an import rolls back', async () => {
             const { agent, user } = await authenticateAgent(app);
-            const cached = await ctx.utils.search.loadCachedTriggers(user.id);
+            await ctx.utils.search.findUserTriggers(user.id, '!rollback');
 
             await agent
                 .post('/settings/data/import')
@@ -406,9 +409,15 @@ describe('Settings Routes', () => {
             expect(
                 await db('bangs').where({ user_id: user.id, trigger: '!rollback' }).first(),
             ).toBeUndefined();
-            const afterImport = await ctx.utils.search.loadCachedTriggers(user.id);
-            expect(afterImport.bangTriggers).toBe(cached.bangTriggers);
-            expect(afterImport.tabTriggers).toBe(cached.tabTriggers);
+            const queries = vi.fn();
+            ctx.db.on('query', queries);
+
+            try {
+                expect(await ctx.utils.search.findUserTriggers(user.id, '!rollback')).toEqual([]);
+                expect(queries).not.toHaveBeenCalled();
+            } finally {
+                ctx.db.off('query', queries);
+            }
         });
 
         it('should require authentication', async () => {

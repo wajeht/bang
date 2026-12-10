@@ -23,6 +23,7 @@ import { createRemindersRouter } from './reminders/reminders.js';
 export function createRouter(ctx: AppContext) {
     const router = ctx.libs.express.Router();
 
+    router.use(createGeneralRouter(ctx));
     router.use(createAuthRouter(ctx));
     router.use(createAdminRouter(ctx));
     router.use(createSettingsRouter(ctx));
@@ -32,7 +33,6 @@ export function createRouter(ctx: AppContext) {
     router.use(createBookmarksRouter(ctx));
     router.use(createRemindersRouter(ctx));
     router.use(createSearchRouter(ctx));
-    router.use(createGeneralRouter(ctx));
 
     return router;
 }

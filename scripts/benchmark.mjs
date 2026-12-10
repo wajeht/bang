@@ -33,7 +33,7 @@ try {
         .db('bookmarks')
         .insert({ user_id: user.id, title: 'Benchmark', url: 'https://example.test' });
 
-    const paths = [
+    let paths = [
         '/healthz',
         '/?q=!g+benchmark',
         '/bangs',
@@ -41,18 +41,77 @@ try {
         '/bangs?search=google&per_page=25',
         '/api/collections',
     ];
+    const addressBar = process.argv.includes('--address-bar');
+    const destinations = new Map();
+    const guestPath = '/?' + new URLSearchParams({ q: '!g guest' });
+    let guestCookie = '';
+    if (addressBar) {
+        const count = Number(process.env.BENCH_SHORTCUTS ?? 0);
+        assert.ok(Number.isSafeInteger(count) && count >= 0);
+        if (count > 0) {
+            await ctx.db.raw(
+                `WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i < ?)
+                INSERT INTO bangs(user_id, trigger, name, url)
+                SELECT ?, '!fixture' || i, 'Fixture ' || i, 'https://example.test' FROM n`,
+                [count, user.id],
+            );
+        }
+        await ctx.db('bangs').insert({
+            user_id: user.id,
+            trigger: '!custom',
+            name: 'Custom',
+            action_type: 'search',
+            url: 'https://example.test/?q={query}',
+        });
+        const [tabId] = await ctx
+            .db('tabs')
+            .insert({ user_id: user.id, trigger: '!group', title: 'Group' });
+        for (const [query, target] of [
+            ['plain words', 'https://duckduckgo.com/?q=plain%20words'],
+            ['!g warm', 'https://www.google.com/search?q=warm'],
+            ['!custom two words', 'https://example.test/?q=two%20words'],
+            ['!group', `/tabs/${tabId}/launch`],
+            ['@notes two words', '/notes?search=two%20words'],
+            ['!find two words', '/search?q=two%20words&type=global'],
+            ['!unknownfixture', 'https://duckduckgo.com/?q=unknownfixture'],
+            ['!g cold', 'https://www.google.com/search?q=cold'],
+        ])
+            destinations.set('/?' + new URLSearchParams({ q: query }), target);
+        destinations.set(guestPath, 'https://www.google.com/search?q=guest');
+        paths = [...destinations.keys()];
+    }
     const samples = new Map(paths.map((path) => [path, []]));
     const tableHashes = new Map();
-    for (let round = 0; round < 16; round++) {
+    for (let round = 0; round < (addressBar ? 12 : 16); round++) {
         for (const path of paths) {
+            if (addressBar && path.endsWith('+cold')) {
+                ctx.utils.search.invalidateTriggerCache(user.id);
+            }
             const start = performance.now();
             const response = await fetch(`${origin}${path}`, {
-                headers: { cookie, 'x-forwarded-proto': 'https' },
+                headers: {
+                    cookie: path === guestPath ? guestCookie : cookie,
+                    ...(path === guestPath && { 'x-forwarded-for': '192.0.2.1' }),
+                    'x-forwarded-proto': 'https',
+                    ...(addressBar && { accept: 'text/html' }),
+                },
                 redirect: 'manual',
             });
             const body = await response.text();
             const elapsed = performance.now() - start;
-            if (path.startsWith('/?')) {
+            if (path === guestPath) {
+                guestCookie = response.headers.getSetCookie()[0]?.split(';')[0] ?? guestCookie;
+                assert.ok(guestCookie);
+                if (round === 10) {
+                    assert.equal(response.status, 200);
+                    assert.match(body, /You have used 10 out of 60 searches/);
+                    continue;
+                }
+            }
+            if (addressBar) {
+                assert.equal(response.status, 302, path);
+                assert.equal(response.headers.get('location'), destinations.get(path), path);
+            } else if (path.startsWith('/?')) {
                 assert.equal(response.status, 302);
                 assert.equal(
                     response.headers.get('location'),
@@ -74,21 +133,23 @@ try {
         }
     }
 
-    const req = createRequestFixture({
-        query: {},
-        user: { ...user, column_preferences: JSON.parse(user.column_preferences) },
-    });
-    const parsing = [];
-    for (let batch = 0; batch < 16; batch++) {
-        const start = performance.now();
-        let sum = 0;
-        for (let i = 0; i < 1000; i++)
-            sum += ctx.utils.request.extractPaginationParams(req, 'bookmarks').perPage;
-        const elapsed = (performance.now() - start) / 1000;
-        assert.equal(sum, 10000);
-        if (batch >= 3) parsing.push(elapsed);
+    if (!addressBar) {
+        const req = createRequestFixture({
+            query: {},
+            user: { ...user, column_preferences: JSON.parse(user.column_preferences) },
+        });
+        const parsing = [];
+        for (let batch = 0; batch < 16; batch++) {
+            const start = performance.now();
+            let sum = 0;
+            for (let i = 0; i < 1000; i++)
+                sum += ctx.utils.request.extractPaginationParams(req, 'bookmarks').perPage;
+            const elapsed = (performance.now() - start) / 1000;
+            assert.equal(sum, 10000);
+            if (batch >= 3) parsing.push(elapsed);
+        }
+        samples.set('Pagination parameters (per call)', parsing);
     }
-    samples.set('Pagination parameters (per call)', parsing);
 
     for (const [name, times] of samples) {
         times.sort((a, b) => a - b);

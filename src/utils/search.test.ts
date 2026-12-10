@@ -1,4 +1,4 @@
-import { createUserFixture } from '../tests/test-db.js';
+import { createUser, createUserFixture } from '../tests/test-db.js';
 import { createRequestFixture, createResponseFixture } from '../tests/http-fixtures.js';
 import { dayjs } from '../libs.js';
 import { createContext } from '../context.js';
@@ -3867,7 +3867,13 @@ describe('handleAnonymousSearch', () => {
 
         const initialSearchCount = req.session.searchCount || 0;
 
-        await searchUtils.handleAnonymousSearch(req, res, 'test query', 'g', 'test query');
+        const query = '!g test query';
+        await searchUtils.handleAnonymousSearch(
+            req,
+            res,
+            query,
+            searchUtils.parseSearchQuery(query),
+        );
 
         expect(req.session.searchCount).toBe(initialSearchCount + 1);
         expect(res.redirect).toHaveBeenCalled();
@@ -4124,196 +4130,74 @@ describe('Trigger Caching (in-memory)', () => {
         testUser = user;
     });
 
-    describe('loadCachedTriggers', () => {
-        it('should load triggers from database on first call', async () => {
-            await db('bangs').insert([
-                {
-                    user_id: testUser.id,
-                    trigger: '!test1',
-                    name: 'Test 1',
-                    url: 'https://test1.com',
-                    action_type: 'redirect',
-                },
-                {
-                    user_id: testUser.id,
-                    trigger: '!test2',
-                    name: 'Test 2',
-                    url: 'https://test2.com',
-                    action_type: 'redirect',
-                },
-            ]);
-            await db('tabs').insert([{ user_id: testUser.id, trigger: '!tab1', title: 'Tab 1' }]);
-
-            const result = await isolatedSearch.loadCachedTriggers(testUser.id);
-
-            expect(result.bangTriggers['!test1']).toBe(true);
-            expect(result.bangTriggers['!test2']).toBe(true);
-            expect(result.tabTriggers['!tab1']).toBe(true);
-        });
-
-        it('should serve subsequent calls from cache without hitting database', async () => {
-            await db('bangs').insert({
-                user_id: testUser.id,
-                trigger: '!once',
-                name: 'Once',
-                url: 'https://once.com',
-                action_type: 'redirect',
-            });
-
-            // First call populates the cache
-            const first = await isolatedSearch.loadCachedTriggers(testUser.id);
-            expect(first.bangTriggers['!once']).toBe(true);
-
-            // Mutate the DB after caching — the new row must NOT be visible without invalidation
-            await db('bangs').insert({
-                user_id: testUser.id,
-                trigger: '!ignored',
-                name: 'Ignored',
-                url: 'https://ignored.com',
-                action_type: 'redirect',
-            });
-
-            const second = await isolatedSearch.loadCachedTriggers(testUser.id);
-            expect(second.bangTriggers['!once']).toBe(true);
-            expect(second.bangTriggers['!ignored']).toBeUndefined();
-        });
-
-        it('should isolate cache entries by userId', async () => {
-            const [otherUser] = await db('users')
-                .insert({
-                    username: `other_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-                    email: `other_${Date.now()}_${Math.random().toString(36).slice(2, 8)}@example.com`,
-                    is_admin: false,
-                    api_key: `other_api_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-                })
-                .returning('*');
-
-            await db('bangs').insert([
-                {
-                    user_id: testUser.id,
-                    trigger: '!a',
-                    name: 'A',
-                    url: 'https://a.com',
-                    action_type: 'redirect',
-                },
-                {
-                    user_id: otherUser.id,
-                    trigger: '!b',
-                    name: 'B',
-                    url: 'https://b.com',
-                    action_type: 'redirect',
-                },
-            ]);
-
-            const r1 = await isolatedSearch.loadCachedTriggers(testUser.id);
-            const r2 = await isolatedSearch.loadCachedTriggers(otherUser.id);
-
-            expect(r1.bangTriggers['!a']).toBe(true);
-            expect(r1.bangTriggers['!b']).toBeUndefined();
-            expect(r2.bangTriggers['!b']).toBe(true);
-            expect(r2.bangTriggers['!a']).toBeUndefined();
-        });
-
-        it('should return empty maps for a user with no bangs or tabs', async () => {
-            const result = await isolatedSearch.loadCachedTriggers(testUser.id);
-            expect(Object.keys(result.bangTriggers).length).toBe(0);
-            expect(Object.keys(result.tabTriggers).length).toBe(0);
-        });
+    it('finds a bang and a tab with the same trigger and reads edits immediately', async () => {
+        const trigger = '!both';
+        const bang = { user_id: testUser.id, trigger, name: 'First', url: 'https://example.test' };
+        await db('bangs').insert(bang);
+        await db('tabs').insert({ user_id: testUser.id, trigger, title: 'Tabs' });
+        const rows = await isolatedSearch.findUserTriggers(testUser.id, trigger);
+        expect(rows).toMatchObject([{ kind: 'bang', url: bang.url }, { kind: 'tab' }]);
+        await db('bangs').where({ user_id: testUser.id, trigger }).update({ hidden: true });
+        expect(await isolatedSearch.findUserTriggers(testUser.id, trigger)).toMatchObject([
+            { kind: 'bang', hidden: 1 },
+            { kind: 'tab' },
+        ]);
     });
 
-    describe('invalidateTriggerCache', () => {
-        it('should force a DB reload on the next loadCachedTriggers call', async () => {
-            await db('bangs').insert({
-                user_id: testUser.id,
-                trigger: '!a',
-                name: 'A',
-                url: 'https://a.com',
-                action_type: 'redirect',
-            });
-            await isolatedSearch.loadCachedTriggers(testUser.id);
+    it('caches misses until invalidation and isolates them by user and trigger', async () => {
+        const other = await createUser(db, 'trigger-cache-other@example.test');
+        const trigger = '!cached';
+        const bang = { trigger, name: 'Cached', url: 'https://example.test' };
 
-            await db('bangs').insert({
-                user_id: testUser.id,
-                trigger: '!b',
-                name: 'B',
-                url: 'https://b.com',
-                action_type: 'redirect',
-            });
+        for (const user of [testUser, other]) {
+            expect(await isolatedSearch.findUserTriggers(user.id, trigger)).toEqual([]);
+            await db('bangs').insert({ ...bang, user_id: user.id });
+        }
 
-            // Without invalidation, !b is invisible (cache hit)
-            const stale = await isolatedSearch.loadCachedTriggers(testUser.id);
-            expect(stale.bangTriggers['!b']).toBeUndefined();
+        await db('bangs').insert({ ...bang, user_id: testUser.id, trigger: '!another' });
+        expect(await isolatedSearch.findUserTriggers(testUser.id, '!another')).toHaveLength(1);
+        expect(await isolatedSearch.findUserTriggers(testUser.id, trigger)).toEqual([]);
+        isolatedSearch.invalidateTriggerCache(testUser.id);
+        expect(await isolatedSearch.findUserTriggers(testUser.id, trigger)).toHaveLength(1);
+        expect(await isolatedSearch.findUserTriggers(other.id, trigger)).toEqual([]);
+    });
 
-            // After invalidation, the next load picks up the new row
-            isolatedSearch.invalidateTriggerCache(testUser.id);
-            const fresh = await isolatedSearch.loadCachedTriggers(testUser.id);
-            expect(fresh.bangTriggers['!a']).toBe(true);
-            expect(fresh.bangTriggers['!b']).toBe(true);
-        });
+    it('does not retain oversized unknown triggers', async () => {
+        const trigger = '!' + 'x'.repeat(150);
+        expect(await isolatedSearch.findUserTriggers(testUser.id, trigger)).toEqual([]);
+        await db('tabs').insert({ user_id: testUser.id, trigger, title: 'Long trigger' });
+        expect(await isolatedSearch.findUserTriggers(testUser.id, trigger)).toMatchObject([
+            { kind: 'tab' },
+        ]);
+    });
 
-        it('should be a no-op for a user not in the cache', () => {
-            expect(() => isolatedSearch.invalidateTriggerCache(99999)).not.toThrow();
-        });
+    it('discards an in-flight miss when the user cache is invalidated', async () => {
+        const trigger = '!inflight';
+        const lookup = isolatedSearch.findUserTriggers(testUser.id, trigger);
+        isolatedSearch.invalidateTriggerCache(testUser.id);
+        expect(await lookup).toEqual([]);
+        await db('tabs').insert({ user_id: testUser.id, trigger, title: 'New tab' });
+        expect(await isolatedSearch.findUserTriggers(testUser.id, trigger)).toMatchObject([
+            { kind: 'tab' },
+        ]);
+    });
 
-        it('should only invalidate the targeted user, leaving others intact', async () => {
-            const [other] = await db('users')
-                .insert({
-                    username: `iso_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-                    email: `iso_${Date.now()}_${Math.random().toString(36).slice(2, 8)}@example.com`,
-                    is_admin: false,
-                    api_key: `iso_api_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-                })
-                .returning('*');
+    it('expires cached misses', async () => {
+        const trigger = '!expires';
+        await isolatedSearch.findUserTriggers(testUser.id, trigger);
+        await db('tabs').insert({ user_id: testUser.id, trigger, title: 'New tab' });
 
-            await db('bangs').insert([
-                {
-                    user_id: testUser.id,
-                    trigger: '!keep-me',
-                    name: 'Keep',
-                    url: 'https://keep.com',
-                    action_type: 'redirect',
-                },
-                {
-                    user_id: other.id,
-                    trigger: '!other',
-                    name: 'Other',
-                    url: 'https://other.com',
-                    action_type: 'redirect',
-                },
+        const now = vi
+            .spyOn(Date, 'now')
+            .mockReturnValue(Date.now() + isolatedSearch.searchConfig.triggersCacheTtl);
+
+        try {
+            expect(await isolatedSearch.findUserTriggers(testUser.id, trigger)).toMatchObject([
+                { kind: 'tab' },
             ]);
-
-            await isolatedSearch.loadCachedTriggers(testUser.id);
-            await isolatedSearch.loadCachedTriggers(other.id);
-
-            // Insert new bangs after both caches are warm
-            await db('bangs').insert([
-                {
-                    user_id: testUser.id,
-                    trigger: '!new-test',
-                    name: 'New Test',
-                    url: 'https://new-test.com',
-                    action_type: 'redirect',
-                },
-                {
-                    user_id: other.id,
-                    trigger: '!new-other',
-                    name: 'New Other',
-                    url: 'https://new-other.com',
-                    action_type: 'redirect',
-                },
-            ]);
-
-            isolatedSearch.invalidateTriggerCache(testUser.id);
-
-            // testUser cache was dropped → DB reload sees !new-test
-            const refreshed = await isolatedSearch.loadCachedTriggers(testUser.id);
-            expect(refreshed.bangTriggers['!new-test']).toBe(true);
-
-            // other user cache still warm → !new-other invisible
-            const otherStale = await isolatedSearch.loadCachedTriggers(other.id);
-            expect(otherStale.bangTriggers['!other']).toBe(true);
-            expect(otherStale.bangTriggers['!new-other']).toBeUndefined();
-        });
+        } finally {
+            now.mockRestore();
+        }
     });
 });
 
@@ -4340,7 +4224,7 @@ describe('Bang Search Optimization', () => {
     });
 
     it('should skip DB query for system bang when user has no custom override', async () => {
-        await searchUtils.loadCachedTriggers(testUser.id);
+        await searchUtils.findUserTriggers(testUser.id, '!g');
 
         const req = createRequestFixture({
             logger: mockLogger(),
@@ -4375,7 +4259,7 @@ describe('Bang Search Optimization', () => {
             action_type: 'search',
         });
 
-        await searchUtils.loadCachedTriggers(testUser.id);
+        await searchUtils.findUserTriggers(testUser.id, '!g');
 
         const req = createRequestFixture({
             logger: mockLogger(),
@@ -4403,7 +4287,7 @@ describe('Bang Search Optimization', () => {
             })
             .returning('*');
 
-        await searchUtils.loadCachedTriggers(testUser.id);
+        await searchUtils.findUserTriggers(testUser.id, '!mytabs');
 
         const req = createRequestFixture({
             logger: mockLogger(),
@@ -4445,10 +4329,6 @@ describe('Bang Search Optimization', () => {
 
         await searchUtils.search({ req, res });
 
-        // First search populated the cache; loadCachedTriggers should now see !custom
-        const triggers = await searchUtils.loadCachedTriggers(testUser.id);
-        expect(triggers.bangTriggers['!custom']).toBe(true);
-
         vi.mocked(res.redirect).mockClear();
 
         req.query = { q: '!custom' };
@@ -4459,7 +4339,7 @@ describe('Bang Search Optimization', () => {
     });
 
     it('should use system bang when custom bang not in cache', async () => {
-        await searchUtils.loadCachedTriggers(testUser.id);
+        await searchUtils.findUserTriggers(testUser.id, '!yt');
 
         const req = createRequestFixture({
             logger: mockLogger(),
@@ -4481,7 +4361,7 @@ describe('Bang Search Optimization', () => {
     });
 
     it('should fall back to default search for unknown bang not in cache', async () => {
-        await searchUtils.loadCachedTriggers(testUser.id);
+        await searchUtils.findUserTriggers(testUser.id, '!unknownbang');
 
         const req = createRequestFixture({
             logger: mockLogger(),
@@ -4538,7 +4418,7 @@ describe('Bang Search Performance', () => {
         await db('tabs').insert([{ user_id: testUser.id, trigger: '!mytab', title: 'My Tab' }]);
     });
 
-    it('should be faster with cache hit vs cache miss', async () => {
+    it('should reuse the cached miss on a repeat search', async () => {
         const res = createResponseFixture({
             redirect: vi.fn(),
             set: vi.fn().mockReturnThis(),
@@ -4551,19 +4431,20 @@ describe('Bang Search Performance', () => {
             user: testUser,
         });
 
-        const startCold = performance.now();
         await searchUtils.search({ req: reqCold, res });
-        const coldTime = performance.now() - startCold;
+        const queries = vi.fn();
+        ctx.db.on('query', queries);
 
-        vi.mocked(res.redirect).mockClear();
-        const startWarm = performance.now();
-        reqCold.query = { q: '!yt video' };
-        reqCold.user = testUser;
-        await searchUtils.search({ req: reqCold, res });
-        const warmTime = performance.now() - startWarm;
-
-        // Warm should be served from cache; allow some variance for system jitter
-        expect(warmTime).toBeLessThan(coldTime * 2);
+        try {
+            reqCold.query = { q: '!g another search' };
+            await searchUtils.search({ req: reqCold, res });
+            expect(queries).not.toHaveBeenCalled();
+            expect(res.redirect).toHaveBeenLastCalledWith(
+                'https://www.google.com/search?q=another%20search',
+            );
+        } finally {
+            ctx.db.off('query', queries);
+        }
     });
 
     it('should skip DB query when using system bang with empty custom triggers', async () => {
@@ -4572,7 +4453,7 @@ describe('Bang Search Performance', () => {
             set: vi.fn().mockReturnThis(),
         });
 
-        await searchUtils.loadCachedTriggers(testUser.id);
+        await searchUtils.findUserTriggers(testUser.id, '!g');
 
         const req = createRequestFixture({
             logger: mockLogger(),
@@ -4604,7 +4485,7 @@ describe('Bang Search Performance', () => {
             set: vi.fn().mockReturnThis(),
         });
 
-        await searchUtils.loadCachedTriggers(testUser.id);
+        await searchUtils.findUserTriggers(testUser.id, '!custom1');
 
         const req = createRequestFixture({
             logger: mockLogger(),

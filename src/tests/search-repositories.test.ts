@@ -151,3 +151,32 @@ it('should count full and out-of-range pages and infer totals from short pages',
         db.off('query', recordCount);
     }
 });
+
+it('updates the bang search index only when searchable fields change', async () => {
+    const user = await createTestUser('usage@example.test');
+    const [id] = await db('bangs').insert({
+        user_id: user.id,
+        name: 'Original',
+        trigger: '!test',
+        url: 'https://example.test',
+    });
+    await db.transaction(async (trx) => {
+        const [before] = await trx.raw('SELECT total_changes() AS writes');
+        await trx('bangs').where({ id }).increment('usage_count');
+        const [after] = await trx.raw('SELECT total_changes() AS writes');
+        expect(after.writes - before.writes).toBe(1);
+        await trx('bangs').where({ id }).update({ name: 'Renamed' });
+        expect(
+            await trx.raw(
+                "SELECT rowid FROM bangs_fts WHERE rowid = ? AND bangs_fts MATCH 'Renamed'",
+                [id],
+            ),
+        ).toHaveLength(1);
+        expect(
+            await trx.raw(
+                "SELECT rowid FROM bangs_fts WHERE rowid = ? AND bangs_fts MATCH 'Original'",
+                [id],
+            ),
+        ).toHaveLength(0);
+    });
+});
