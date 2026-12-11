@@ -73,10 +73,15 @@ jobs:
               run: npm ci
 
             - name: Rebuild native modules
-              run: npm rebuild bcrypt better-sqlite3 esbuild --ignore-scripts=false
+              run: npm run rebuild:native
 
             - name: Verify package signatures
               run: npm audit signatures
+
+            - name: Check generated app help
+              run: |
+                  node --run extract:readme
+                  git diff --exit-code -- src/routes/_components/readme-usage.html
 
             - name: Migrate dev database
               run: node --run db:prepare:dev
@@ -111,7 +116,7 @@ jobs:
               run: npm ci
 
             - name: Rebuild native modules
-              run: npm rebuild bcrypt better-sqlite3 esbuild --ignore-scripts=false
+              run: npm run rebuild:native
 
             - name: Cache Playwright browsers
               uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -168,17 +173,27 @@ jobs:
               run: npm ci
 
             - name: Rebuild native modules
-              run: npm rebuild bcrypt better-sqlite3 esbuild --ignore-scripts=false
+              run: npm run rebuild:native
 
-            - name: Check Oxlint plugin compatibility
+            - name: Check Vite+ dependency compatibility
               run: |
                   node --input-type=commonjs <<'NODE'
                   const assert = require('node:assert/strict');
                   const { createRequire } = require('node:module');
                   const vite = createRequire(require.resolve('vite-plus/package.json'));
-                  const oxlint = vite('oxlint/package.json').version;
-                  assert.equal(require('./package.json').devDependencies['@oxlint/plugins'], oxlint);
+                  const bundled = require('vite-plus/package.json').dependencies;
+                  const project = require('./package.json');
+                  assert.equal(project.devDependencies['@oxlint/plugins'], vite('oxlint/package.json').version);
+                  assert.equal(project.overrides.vite, bundled.vite);
+                  assert.equal(project.overrides.vitest, bundled.vitest);
+                  assert.equal(require('@vitest/coverage-v8/package.json').peerDependencies.vitest, bundled.vitest);
                   NODE
+
+            - name: Verify vendored lint provenance
+              working-directory: tools/oxlint/anti-slop
+              run: |
+                  sha256sum --check UPSTREAM.snapshot.tar.gz.sha256
+                  tar -xOzf UPSTREAM.snapshot.tar.gz vendor/eslint-stylistic/LICENSE | cmp - vendor/eslint-stylistic/LICENSE
 
             - name: Lint codes
               run: node --run lint:check
@@ -210,7 +225,7 @@ jobs:
               run: npm ci
 
             - name: Rebuild native modules
-              run: npm rebuild bcrypt better-sqlite3 esbuild --ignore-scripts=false
+              run: npm run rebuild:native
 
             - name: Format codes
               run: node --run format

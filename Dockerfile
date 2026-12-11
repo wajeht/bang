@@ -12,7 +12,7 @@ COPY package.json package-lock.json .npmrc ./
 RUN --mount=type=cache,target=/root/.npm \
     npm install --global "$(node -p 'require("./package.json").packageManager')" --ignore-scripts --no-audit --no-fund && \
     npm ci --no-audit --no-fund && \
-    npm rebuild bcrypt better-sqlite3 esbuild --ignore-scripts=false
+    npm run rebuild:native
 
 # Keep pruning independent of application changes.
 FROM deps AS prod-deps

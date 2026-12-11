@@ -12,6 +12,7 @@
     "type": "module",
     "main": "dist/src/server.js",
     "scripts": {
+        "setup:dev": "npm ci && npm run rebuild:native && node -e \"const fs = require('node:fs'); try { fs.copyFileSync('.env.example', '.env', fs.constants.COPYFILE_EXCL); } catch (error) { if (error.code !== 'EEXIST') throw error; }\"",
         "start": "APP_ENV=production node --env-file-if-exists=.env --no-warnings --max-old-space-size=512 ./dist/src/server.js",
         "dev:inspect": "node --env-file-if-exists=.env --run build && APP_ENV=development node --env-file-if-exists=.env --run db:prepare:prod && APP_ENV=development node --env-file-if-exists=.env --inspect ./dist/src/server.js",
         "dev:only": "APP_ENV=development node --env-file-if-exists=.env --import=tsx --watch --watch-preserve-output ./src/server.ts",
@@ -29,8 +30,8 @@
         "test:browser:headless": "node --env-file-if-exists=.env ./node_modules/playwright/cli.js test",
         "test:browser": "node --env-file-if-exists=.env ./node_modules/playwright/cli.js test --ui",
         "test:watch": "APP_ENV=testing NODE_ENV=testing NODE_NO_WARNINGS=1 vp test",
-        "test": "APP_ENV=testing NODE_ENV=testing NODE_NO_WARNINGS=1 vp test --run",
-        "test:coverage": "APP_ENV=testing NODE_ENV=testing vp test --run --coverage",
+        "test": "APP_ENV=testing NODE_ENV=testing NODE_NO_WARNINGS=1 vp test run",
+        "test:coverage": "APP_ENV=testing NODE_ENV=testing vp test run --coverage",
         "check": "vp check",
         "test:browser:server": "export APP_ENV=testing && node --no-warnings ./dist/src/server.js",
         "format:check": "vp fmt --check .",
@@ -49,7 +50,7 @@
         "db:seed:run": "node --env-file-if-exists=.env --import=tsx ./node_modules/knex/bin/cli.js seed:run --knexfile=./src/db/knexfile.ts",
         "db:seed:run:prod": "node --env-file-if-exists=.env ./node_modules/knex/bin/cli.js seed:run --knexfile=./dist/src/db/knexfile.js",
         "rmds": "find . -name '.DS_Store' -delete",
-        "rebuild:native": "npm rebuild bcrypt esbuild --ignore-scripts=false"
+        "rebuild:native": "npm rebuild bcrypt esbuild --ignore-scripts=false && node -e \"require('bcrypt').hashSync('native smoke test', 4); require('better-sqlite3')(':memory:').close(); require('esbuild').transformSync('');\""
     },
     "dependencies": {
         "bcrypt": "6.0.0",

@@ -224,7 +224,6 @@ export default defineConfig({
             './dist',
             './public',
             './test-results',
-            './scripts',
             './playwright.config.ts',
         ],
         coverage: {
