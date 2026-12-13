@@ -103,7 +103,7 @@
     "overrides": {
         "glob": "15.0.3",
         "postcss": "8.5.35",
-        "rimraf": "6.1.4",
+        "rimraf": "6.1.5",
         "vite": "npm:@voidzero-dev/vite-plus-core@1.6.0",
         "vitest": "5.1.0"
     },
