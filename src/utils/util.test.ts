@@ -945,16 +945,35 @@ describe('formatDateInTimezone', () => {
         expect(result.timeInputValue).toBe('21:00');
     });
 
-    it('should handle invalid date gracefully with fallback', () => {
-        const invalidDate = 'invalid-date';
-        const result = dateUtils.formatDateInTimezone(invalidDate, 'America/Chicago');
+    it('uses the requested zone across daylight saving changes and zone switches', () => {
+        const { formatDateInTimezone } = dateUtils;
+        const before = '2025-03-09 07:59:59';
+        const after = '2025-03-09 08:00:00';
 
-        // Should still return all properties even with fallback
-        expect(result).toHaveProperty('dateString');
-        expect(result).toHaveProperty('timeString');
-        expect(result).toHaveProperty('fullString');
-        expect(result).toHaveProperty('dateInputValue');
-        expect(result).toHaveProperty('timeInputValue');
+        expect(formatDateInTimezone(before, 'America/Chicago').timeString).toBe('1:59 AM');
+        expect(formatDateInTimezone(after, 'America/Chicago').timeString).toBe('3:00 AM');
+        expect(formatDateInTimezone(after, 'America/Belize').timeString).toBe('2:00 AM');
+        expect(formatDateInTimezone(after, 'America/Chicago').timeInputValue).toBe('03:00');
+    });
+
+    it.each([
+        ['00:05', '12:05 AM'],
+        ['12:05', '12:05 PM'],
+    ])('formats %s for both display and form inputs', (input, display) => {
+        const result = dateUtils.formatDateInTimezone(`2025-06-15 ${input}:00`);
+
+        expect(result.timeInputValue).toBe(input);
+        expect(result.timeString).toBe(display);
+    });
+
+    it('preserves the invalid date fallback', () => {
+        expect(dateUtils.formatDateInTimezone('invalid-date', 'America/Chicago')).toEqual({
+            dateString: 'Invalid Date',
+            timeString: 'Invalid Date',
+            fullString: 'Invalid Date',
+            dateInputValue: 'Invalid Date',
+            timeInputValue: 'Invalid Date',
+        });
     });
 
     it('should format time inputs correctly for single-digit hours', () => {

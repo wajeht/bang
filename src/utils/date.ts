@@ -1,53 +1,60 @@
 import type { AppContext } from '../type.js';
 
 export function createDate(context: AppContext) {
+    // Rows on a page share one time zone. Keep only the most recent formatter.
+    let formatter: Intl.DateTimeFormat | undefined;
+    let lastTimezone: string | undefined;
+
     return {
         formatDateInTimezone(
             utcDateString: string | Date,
             timezone: string = 'UTC',
         ): FormatDateInTimezoneResult {
             try {
-                let dayjsDate;
+                const date = context.libs.dayjs.utc(utcDateString);
 
-                if (!(utcDateString instanceof Date)) {
-                    // Handle database format "2025-07-31 03:55:07" as UTC
-                    if (!utcDateString.includes('T') && !utcDateString.endsWith('Z')) {
-                        // Database format: "2025-07-31 03:55:07" -> treat as UTC
-                        dayjsDate = context.libs.dayjs.utc(utcDateString.replace(' ', 'T'));
-                    } else {
-                        dayjsDate = context.libs.dayjs.utc(utcDateString);
-                    }
-                } else {
-                    dayjsDate = context.libs.dayjs.utc(utcDateString);
+                if (!formatter || lastTimezone !== timezone) {
+                    formatter = new Intl.DateTimeFormat('en-US', {
+                        timeZone: timezone,
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hourCycle: 'h23',
+                    });
+                    lastTimezone = timezone;
                 }
 
-                // Convert to target timezone
-                const localDate = dayjsDate.tz(timezone);
+                const parts: Partial<Record<Intl.DateTimeFormatPartTypes, string>> = {};
 
-                const dateString = localDate.format('M/D/YYYY');
-                const timeString = localDate.format('h:mm A');
-                const fullString = localDate.format('M/D/YYYY, h:mm A');
-                const dateInputValue = localDate.format('YYYY-MM-DD');
-                const timeInputValue = localDate.format('HH:mm');
+                for (const { type, value } of formatter.formatToParts(date.valueOf())) {
+                    parts[type] = value;
+                }
 
-                return { dateString, timeString, fullString, dateInputValue, timeInputValue };
+                const { month, day, year, hour, minute } = parts;
+                const hours = Number(hour);
+                const dateString = `${Number(month)}/${Number(day)}/${year}`;
+                const timeString = `${hours % 12 || 12}:${minute} ${hours < 12 ? 'AM' : 'PM'}`;
+
+                return {
+                    dateString,
+                    timeString,
+                    fullString: `${dateString}, ${timeString}`,
+                    dateInputValue: `${year}-${month}-${day}`,
+                    timeInputValue: `${hour}:${minute}`,
+                };
             } catch {
-                // Fallback to basic formatting
+                // Preserve local formatting for unsupported zones and invalid dates.
                 const date = context.libs.dayjs(utcDateString);
-                const jsDate = date.toDate();
-                const dateString = jsDate.toLocaleDateString('en-US');
 
-                const timeString = jsDate.toLocaleTimeString('en-US', {
-                    hour: 'numeric',
-                    minute: '2-digit',
-                    hour12: true,
-                });
-
-                const fullString = `${dateString}, ${timeString}`;
-                const dateInputValue = date.format('YYYY-MM-DD');
-                const timeInputValue = date.format('HH:mm');
-
-                return { dateString, timeString, fullString, dateInputValue, timeInputValue };
+                return {
+                    dateString: date.format('M/D/YYYY'),
+                    timeString: date.format('h:mm A'),
+                    fullString: date.format('M/D/YYYY, h:mm A'),
+                    dateInputValue: date.format('YYYY-MM-DD'),
+                    timeInputValue: date.format('HH:mm'),
+                };
             }
         },
     };
