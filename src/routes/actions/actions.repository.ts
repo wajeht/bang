@@ -63,7 +63,7 @@ export function createActionsRepository(ctx: AppContext): Actions {
                 });
             }
 
-            if (search) filterCollection(ctx, query, search, 'bangs', ['name', 'trigger', 'url']);
+            if (search) {filterCollection(ctx, query, search, 'bangs', ['name', 'trigger', 'url']);}
 
             if (ALLOWED_SORT_KEYS.has(sortKey)) {
                 query.orderBy(`bangs.${sortKey}`, direction);
@@ -140,7 +140,7 @@ export function createActionsRepository(ctx: AppContext): Actions {
             return updatedAction ?? null;
         },
 
-        delete: async (ids: number[], userId: number) => {
+        delete: async (ids: Array<number>, userId: number) => {
             return ctx.db('bangs').whereIn('id', ids).where('user_id', userId).delete();
         },
     };

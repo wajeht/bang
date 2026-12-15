@@ -131,7 +131,7 @@ export function createActionsRouter(ctx: AppContext) {
         '/actions/:id/tabs/create',
         ctx.middleware.authentication,
         async (req: Request, res: Response) => {
-            const id = parseInt(String(req.params.id ?? ''));
+            const id = Number.parseInt(String(req.params.id ?? ''));
 
             const action = await ctx
                 .db('bangs')
@@ -238,7 +238,7 @@ export function createActionsRouter(ctx: AppContext) {
             trigger: formattedTrigger,
             url,
             action_type: actionType,
-            actionType: actionType,
+            actionType,
             user_id: user.id,
             hidden: hidden === 'on' || hidden === true,
         });
@@ -363,7 +363,7 @@ export function createActionsRouter(ctx: AppContext) {
             name: name.trim(),
             url,
             action_type: actionType,
-            actionType: actionType,
+            actionType,
             hidden: hidden === 'on' || hidden === true,
         });
 
@@ -459,7 +459,7 @@ export function createActionsRouter(ctx: AppContext) {
 
     async function toggleActionHideHandler(req: Request, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
-        const actionId = parseInt(String(req.params.id ?? ''));
+        const actionId = Number.parseInt(String(req.params.id ?? ''));
 
         const dbUser = await ctx.db('users').where({ id: user.id }).first();
 
@@ -526,7 +526,7 @@ export function createActionsRouter(ctx: AppContext) {
             const user = ctx.utils.request.requireUser(req.user);
 
             const action = await ctx.models.actions.read(
-                parseInt(String(req.params.id ?? '')),
+                Number.parseInt(String(req.params.id ?? '')),
                 user.id,
             );
 
@@ -548,12 +548,12 @@ export function createActionsRouter(ctx: AppContext) {
         ctx.middleware.authentication,
         async (req: Request, res: Response) => {
             const user = ctx.utils.request.requireUser(req.user);
-            const tab_id = parseInt(req.body.tab_id);
-            const id = parseInt(String(req.params.id ?? ''));
+            const tab_id = Number.parseInt(req.body.tab_id);
+            const id = Number.parseInt(String(req.params.id ?? ''));
 
             const item = await ctx.models.actions.read(id, user.id);
 
-            if (!item) throw new ctx.errors.NotFoundError('Item not found');
+            if (!item) {throw new ctx.errors.NotFoundError('Item not found');}
             ctx.utils.request.assertCanAccessHiddenItem(req, item, 'bang');
 
             await ctx.utils.util.addToTabs(user.id, tab_id, 'bangs', id);

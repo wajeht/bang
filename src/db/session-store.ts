@@ -25,9 +25,9 @@ export class SqliteSessionStore extends ConnectSessionKnexStore {
 
             const [row] = await this.read(sid);
 
-            if (row) session = JSON.parse(row.sess);
+            if (row) {session = JSON.parse(row.sess);}
         } catch (error) {
-            if (!callback) throw error;
+            if (!callback) {throw error;}
             callback(error);
 
             return null;
@@ -45,7 +45,7 @@ export class SqliteSessionStore extends ConnectSessionKnexStore {
                 await this.extend(new Date(session.cookie.expires).toISOString(), sid);
             }
         } catch (error) {
-            if (!callback) throw error;
+            if (!callback) {throw error;}
             callback(error instanceof Error ? error : new Error(String(error)));
 
             return;

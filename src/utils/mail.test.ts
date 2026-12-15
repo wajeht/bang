@@ -801,7 +801,7 @@ describe('Mail Utils', () => {
                 const pending = await db('reminders').where('user_id', testUser.id);
                 expect(pending).toHaveLength(2);
 
-                for (const reminder of pending) expect(reminder.due_date).toBe(dueDate);
+                for (const reminder of pending) {expect(reminder.due_date).toBe(dueDate);}
 
                 await mail.processReminderDigests();
 

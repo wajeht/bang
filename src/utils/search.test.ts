@@ -253,7 +253,7 @@ describe('search', () => {
                 ),
             );
             expect(req.session.searchCount).toBe(61);
-            expect(req.session.cumulativeDelay).toBe(10000);
+            expect(req.session.cumulativeDelay).toBe(10_000);
             expect(req.session.user).toBeUndefined();
         });
 
@@ -296,7 +296,7 @@ describe('search', () => {
                     ),
                 );
                 expect(req.session.searchCount).toBe(62);
-                expect(req.session.cumulativeDelay).toBe(10000);
+                expect(req.session.cumulativeDelay).toBe(10_000);
                 expect(req.session.user).toBeUndefined();
             } finally {
                 processDelayedSpy.mockRestore();
@@ -3956,7 +3956,7 @@ describe('search command handling', () => {
             const req = createRequestFixture({
                 logger: mockLogger(),
                 query: { q: '@notes test' },
-                user: user,
+                user,
             });
 
             const res = createResponseFixture({
@@ -3991,7 +3991,7 @@ describe('search command handling', () => {
             const req = createRequestFixture({
                 logger: mockLogger(),
                 query: { q: '!unknown' },
-                user: user,
+                user,
             });
 
             const res = createResponseFixture({
@@ -4024,7 +4024,7 @@ describe('search command handling', () => {
             const req = createRequestFixture({
                 logger: mockLogger(),
                 query: { q: 'regular search' },
-                user: user,
+                user,
             });
 
             const res = createResponseFixture({

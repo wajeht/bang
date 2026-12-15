@@ -37,7 +37,7 @@ test.describe('Bookmarks', () => {
         const tomorrow = new Date();
         tomorrow.setDate(tomorrow.getDate() + 1);
         const tomorrowString = tomorrow.toISOString().split('T')[0];
-        await page.getByLabel('📅 Custom Date').fill(tomorrowString!);
+        await page.getByLabel('📅 Custom Date').fill(tomorrowString);
 
         await page.getByRole('button', { name: '💾 Save' }).click();
 

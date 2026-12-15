@@ -49,8 +49,7 @@ export function createMail(context: AppContext) {
 
             // Attachments if any
             if (mailOptions.attachments && mailOptions.attachments.length > 0) {
-                headerLines.push(divider);
-                headerLines.push(styleText('blue', '📎 Attachments:'));
+                headerLines.push(divider, styleText('blue', '📎 Attachments:'));
 
                 for (let i = 0; i < mailOptions.attachments.length; i++) {
                     const att = mailOptions.attachments[i];
@@ -62,8 +61,7 @@ export function createMail(context: AppContext) {
                 }
             }
 
-            headerLines.push(divider);
-            headerLines.push(styleText('green', '✉️  Message Body:'));
+            headerLines.push(divider, styleText('green', '✉️  Message Body:'));
             headerLines.push(divider);
 
             // Format the content - handle both text and HTML
@@ -219,8 +217,8 @@ ${branding.appUrl}`,
                 const branding = await context.models.settings.getBranding();
                 const userId = context.utils.request.requireUser(req.user).id;
                 const currentDate = context.libs.dayjs().format('YYYY-MM-DD');
-                const attachments: Attachment[] = [];
-                const exportTypes: string[] = [];
+                const attachments: Array<Attachment> = [];
+                const exportTypes: Array<string> = [];
                 const appNameLower = branding.appName.toLowerCase();
 
                 if (includeJson) {
@@ -318,7 +316,7 @@ ${branding.appUrl}`,
             }>;
             date: string;
         }): Promise<void> {
-            if (reminders.length === 0) return;
+            if (reminders.length === 0) {return;}
 
             const branding = await context.models.settings.getBranding();
             const formatDate = context.libs.dayjs(date).format('dddd, MMMM D, YYYY');
@@ -425,7 +423,7 @@ ${formatReminderListHTML}
                     (
                         acc: Record<
                             number,
-                            { email: string; username: string; timezone: string; reminders: any[] }
+                            { email: string; username: string; timezone: string; reminders: Array<any> }
                         >,
                         reminder: any,
                     ) => {
@@ -570,7 +568,7 @@ ${formatReminderListHTML}
                     count: unverifiedUsers.length,
                 });
 
-                const emailsSent: string[] = [];
+                const emailsSent: Array<string> = [];
 
                 for (const user of unverifiedUsers) {
                     const token = context.utils.auth.generateMagicLink({ email: user.email });

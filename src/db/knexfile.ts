@@ -8,7 +8,7 @@ const logger = createLogger({ service: 'knexfile' });
 
 const isTesting = process.env.NODE_ENV === 'testing' || process.env.APP_ENV === 'testing';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const __dirname = import.meta.dirname;
 
 const migrationsPath = path.resolve(__dirname, 'migrations');
 
@@ -27,9 +27,9 @@ let knexConfig: Knex.Config = {
     pool: {
         min: 0, // No idle connections for SQLite
         max: 1, // Only 1 connection per container (SQLite is single-file)
-        acquireTimeoutMillis: 15000, // 15s — fail fast under contention rather than queueing requests
-        createTimeoutMillis: 30000, // 30 seconds
-        idleTimeoutMillis: 30000, // 30 seconds (close idle connections quickly)
+        acquireTimeoutMillis: 15_000, // 15s — fail fast under contention rather than queueing requests
+        createTimeoutMillis: 30_000, // 30 seconds
+        idleTimeoutMillis: 30_000, // 30 seconds (close idle connections quickly)
         reapIntervalMillis: 1000, // 1 second
         createRetryIntervalMillis: 200, // Retry every 200ms
         propagateCreateError: false, // Don't fail immediately on connection errors
@@ -90,9 +90,9 @@ let knexConfig: Knex.Config = {
 
                 logger.info('afterCreate: calling done callback');
                 done(null, conn);
-            } catch (err: any) {
-                logger.error('Error establishing database connection', { error: err });
-                done(err, conn);
+            } catch (error: any) {
+                logger.error('Error establishing database connection', { error: error });
+                done(error, conn);
             }
         },
     },

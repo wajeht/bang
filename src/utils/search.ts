@@ -42,7 +42,7 @@ export function createSearch(context: AppContext) {
         /**
          * Maximum cumulative delay for anonymous users (in milliseconds)
          */
-        maxCumulativeDelayMs: 60000,
+        maxCumulativeDelayMs: 60_000,
         /**
          * Cache duration for redirects (in minutes)
          */
@@ -171,7 +171,7 @@ export function createSearch(context: AppContext) {
             return req.user ?? req.session?.user ?? undefined;
         },
 
-        async findUserTriggers(userId: number, trigger: string): Promise<UserTrigger[]> {
+        async findUserTriggers(userId: number, trigger: string): Promise<Array<UserTrigger>> {
             const now = Date.now();
             let entry = triggerCache.get(userId);
             triggerCache.delete(userId);
@@ -185,15 +185,15 @@ export function createSearch(context: AppContext) {
             if (triggerCache.size > TRIGGER_CACHE_MAX) {
                 const oldest = triggerCache.keys().next().value;
 
-                if (oldest !== undefined) triggerCache.delete(oldest);
+                if (oldest !== undefined) {triggerCache.delete(oldest);}
             }
 
-            if (entry.misses.has(trigger)) return [];
+            if (entry.misses.has(trigger)) {return [];}
 
             const rows = await findTriggers(userId, trigger, userId, trigger);
 
             if (rows.length === 0 && trigger.length <= 128) {
-                if (entry.misses.size >= 128) entry.misses.clear();
+                if (entry.misses.size >= 128) {entry.misses.clear();}
                 entry.misses.add(trigger);
             }
 
@@ -310,7 +310,7 @@ export function createSearch(context: AppContext) {
                     // Find end of URL (next space or end of string)
                     urlEnd = remaining.indexOf(' ', urlStart);
 
-                    if (urlEnd === -1) urlEnd = remaining.length;
+                    if (urlEnd === -1) {urlEnd = remaining.length;}
 
                     const candidate = remaining.slice(urlStart, urlEnd);
 
@@ -327,12 +327,12 @@ export function createSearch(context: AppContext) {
 
                 // If no protocol URL found, look for domain-like patterns
                 if (!foundUrl) {
-                    const tokens: string[] = remaining.split(' ');
+                    const tokens: Array<string> = remaining.split(' ');
 
                     for (let i = 0; i < tokens.length; i++) {
                         const token: string = tokens[i] ?? '';
 
-                        if (!token) continue;
+                        if (!token) {continue;}
 
                         // domain pattern check before expensive URL validation
                         if (searchConfig.regex.domain.test(token)) {
@@ -401,7 +401,7 @@ export function createSearch(context: AppContext) {
             url: string,
             cacheDuration: number = searchConfig.redirectWithCacheDuration,
             cacheType: 'public' | 'private' | 'no-store' = 'private',
-            varyHeaders?: string[],
+            varyHeaders?: Array<string>,
         ): void {
             if (cacheType === 'no-store') {
                 res.set({
@@ -589,7 +589,7 @@ export function createSearch(context: AppContext) {
             // Handle pipe-separated format: !remind [timing] description | content
             if (reminderContent.includes('|')) {
                 const rawParts = reminderContent.split('|');
-                const parts: string[] = [];
+                const parts: Array<string> = [];
 
                 for (let i = 0; i < rawParts.length; i++) {
                     parts.push(rawParts[i]!.trim());
@@ -672,8 +672,8 @@ export function createSearch(context: AppContext) {
         ): ReminderTimingResult {
             // Parse the default time (HH:MM format)
             const timeParts = defaultTime.split(':');
-            const defaultHour = timeParts[0] ? parseInt(timeParts[0], 10) : 9;
-            const defaultMinute = timeParts[1] ? parseInt(timeParts[1], 10) : 0;
+            const defaultHour = timeParts[0] ? Number.parseInt(timeParts[0], 10) : 9;
+            const defaultMinute = timeParts[1] ? Number.parseInt(timeParts[1], 10) : 0;
 
             // Use timezone-aware dayjs for all date calculations
             const nowInUserTz = context.libs.dayjs.tz(undefined, userTimezone);
@@ -760,9 +760,9 @@ export function createSearch(context: AppContext) {
                         // YYYY-MM-DD
                         let targetDayjs = context.libs.dayjs
                             .tz(undefined, userTimezone)
-                            .year(parseInt(match[1]))
-                            .month(parseInt(match[2]) - 1)
-                            .date(parseInt(match[3]))
+                            .year(Number.parseInt(match[1]))
+                            .month(Number.parseInt(match[2]) - 1)
+                            .date(Number.parseInt(match[3]))
                             .hour(defaultHour)
                             .minute(defaultMinute)
                             .second(0)
@@ -778,9 +778,9 @@ export function createSearch(context: AppContext) {
                         // MM/DD/YYYY
                         let targetDayjs = context.libs.dayjs
                             .tz(undefined, userTimezone)
-                            .year(parseInt(match[3]))
-                            .month(parseInt(match[1]) - 1)
-                            .date(parseInt(match[2]))
+                            .year(Number.parseInt(match[3]))
+                            .month(Number.parseInt(match[1]) - 1)
+                            .date(Number.parseInt(match[2]))
                             .hour(defaultHour)
                             .minute(defaultMinute)
                             .second(0)
@@ -817,7 +817,7 @@ export function createSearch(context: AppContext) {
                             let targetDayjs = nowInUserTz
                                 .year(nowInUserTz.year())
                                 .month(month)
-                                .date(parseInt(match[2]))
+                                .date(Number.parseInt(match[2]))
                                 .hour(defaultHour)
                                 .minute(defaultMinute)
                                 .second(0)
@@ -1105,7 +1105,7 @@ export function createSearch(context: AppContext) {
                     try {
                         bangTrigger = validateActionShortcut(context, rawTrigger, bangUrl);
                     } catch (error) {
-                        if (!(error instanceof context.errors.ValidationError)) throw error;
+                        if (!(error instanceof context.errors.ValidationError)) {throw error;}
                         timer.stop({ outcome: 'error', trigger, error: 'invalid-shortcut' });
 
                         return this.goBackWithValidationAlert(
@@ -1329,8 +1329,8 @@ export function createSearch(context: AppContext) {
                     }
 
                     if (
-                        (!existingBang || typeof existingBang.id === 'undefined') &&
-                        (!existingTab || typeof existingTab.id === 'undefined')
+                        (!existingBang || existingBang.id === undefined) &&
+                        (!existingTab || existingTab.id === undefined)
                     ) {
                         timer.stop({ outcome: 'error', trigger, error: 'not-found' });
 

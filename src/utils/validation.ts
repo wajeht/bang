@@ -32,13 +32,13 @@ export function createValidation({ libs }: Pick<AppContext, 'libs'>) {
     function isUrlLike<T>(input: T): boolean {
         const parsed = libs.z.string().safeParse(input);
 
-        if (!parsed.success || !parsed.data) return false;
+        if (!parsed.success || !parsed.data) {return false;}
         const str = parsed.data;
 
         const trimmed = str.trim();
 
         // Check for protocol URLs first (handles mixed case)
-        if (isValidUrl(trimmed)) return true;
+        if (isValidUrl(trimmed)) {return true;}
 
         // Check for www.* patterns (case insensitive)
         if (REGEX_WWW_PREFIX.test(trimmed)) {
@@ -81,7 +81,7 @@ export function createValidation({ libs }: Pick<AppContext, 'libs'>) {
         return null;
     }
 
-    function findDomainUrlInWords(words: string[]): { urlIndex: number; url: string } | null {
+    function findDomainUrlInWords(words: Array<string>): { urlIndex: number; url: string } | null {
         for (let i = 0; i < words.length; i++) {
             const word = words[i];
 

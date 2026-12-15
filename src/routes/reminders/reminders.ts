@@ -38,7 +38,7 @@ export function createRemindersRouter(ctx: AppContext) {
         ctx.middleware.authentication,
         async (req: Request, res: Response) => {
             const user = ctx.utils.request.requireUser(req.user);
-            const reminderId = parseInt(String(req.params.id ?? ''), 10);
+            const reminderId = Number.parseInt(String(req.params.id ?? ''), 10);
 
             const reminder = await ctx.models.reminders.read(reminderId, user.id);
 
@@ -62,7 +62,7 @@ export function createRemindersRouter(ctx: AppContext) {
         ctx.middleware.authentication,
         async (req: Request, res: Response) => {
             const user = ctx.utils.request.requireUser(req.session.user);
-            const reminderId = parseInt(String(req.params.id ?? ''), 10);
+            const reminderId = Number.parseInt(String(req.params.id ?? ''), 10);
 
             const reminder = await ctx.models.reminders.read(reminderId, user.id);
 
@@ -85,7 +85,7 @@ export function createRemindersRouter(ctx: AppContext) {
         ctx.middleware.authentication,
         async (req: Request, res: Response) => {
             const user = ctx.utils.request.requireUser(req.session.user);
-            const reminderId = parseInt(String(req.params.id ?? ''), 10);
+            const reminderId = Number.parseInt(String(req.params.id ?? ''), 10);
             const { url, title, pinned, delete_reminder } = req.body;
 
             const reminder = await ctx.models.reminders.read(reminderId, user.id);
@@ -177,7 +177,7 @@ export function createRemindersRouter(ctx: AppContext) {
                     return res.redirect('/reminders');
                 }
 
-                const updates: { id: number; due_date: string }[] = [];
+                const updates: Array<{ id: number; due_date: string }> = [];
 
                 for (const reminder of recurringReminders) {
                     const timing = ctx.utils.search.parseReminderTiming(
@@ -288,7 +288,7 @@ export function createRemindersRouter(ctx: AppContext) {
             const user = ctx.utils.request.requireUser(req.user);
 
             const reminder = await ctx.models.reminders.read(
-                parseInt(String(req.params.id ?? '')),
+                Number.parseInt(String(req.params.id ?? '')),
                 user.id,
             );
 
@@ -412,7 +412,7 @@ export function createRemindersRouter(ctx: AppContext) {
 
     async function updateReminderHandler(req: Request, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
-        const reminderId = parseInt(String(req.params.id ?? ''));
+        const reminderId = Number.parseInt(String(req.params.id ?? ''));
         const { title, content, when, custom_date, custom_time } = req.body;
 
         if (!title) {
@@ -548,7 +548,7 @@ export function createRemindersRouter(ctx: AppContext) {
                 .where({ user_id: user.id })
                 .limit(500);
 
-            const urls: string[] = [];
+            const urls: Array<string> = [];
 
             for (const r of reminders) {
                 if (r.title && ctx.utils.validation.isUrlLike(r.title)) {

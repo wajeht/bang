@@ -20,7 +20,7 @@ export class CustomMigrationSource implements Knex.MigrationSource<string> {
         }
     }
 
-    async getMigrations(): Promise<string[]> {
+    async getMigrations(): Promise<Array<string>> {
         try {
             logger.info('Reading migrations directory');
 

@@ -31,7 +31,7 @@ describe('banger', () => {
 
     describe('fetchBangsFromSource', () => {
         it('should fetch bangs from URL when response is array', async () => {
-            const mockBangs: Bang[] = [
+            const mockBangs: Array<Bang> = [
                 {
                     c: 'Multimedia',
                     d: 'www.example.com',
@@ -53,7 +53,7 @@ describe('banger', () => {
         });
 
         it('should fetch bangs from URL when response has bangs property', async () => {
-            const mockBangs: Bang[] = [
+            const mockBangs: Array<Bang> = [
                 {
                     c: 'Multimedia',
                     d: 'www.example.com',

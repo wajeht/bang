@@ -1,17 +1,17 @@
 import { createUserFixture } from '../tests/test-db.js';
 import { createRequestFixture } from '../tests/http-fixtures.js';
 import path from 'node:path';
-import { createUtil } from './util.js';
+import type { createUtil } from './util.js';
 import { libs } from '../libs.js';
 import fs from 'node:fs/promises';
 
 import { config } from '../config.js';
-import { createAuth } from './auth.js';
-import { createHtml } from './html.js';
-import { createDate } from './date.js';
-import { createRequest } from './request.js';
+import type { createAuth } from './auth.js';
+import type { createHtml } from './html.js';
+import type { createDate } from './date.js';
+import type { createRequest } from './request.js';
 import { db, ctx } from '../tests/test-setup.js';
-import { createValidation } from './validation.js';
+import type { createValidation } from './validation.js';
 import type { BookmarkToExport } from '../type.js';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
@@ -223,7 +223,7 @@ describe.concurrent('createBookmarkHTML', () => {
     it('should create correct HTML for a single bookmark', () => {
         const bm: BookmarkToExport = {
             url: 'https://example.com',
-            add_date: 1695748000,
+            add_date: 1_695_748_000,
             title: 'Example',
         };
 
@@ -234,15 +234,15 @@ describe.concurrent('createBookmarkHTML', () => {
 
 describe.concurrent('createBookmarksDocument', () => {
     it('should create a complete bookmarks document', () => {
-        const bms: BookmarkToExport[] = [
+        const bms: Array<BookmarkToExport> = [
             {
                 url: 'https://example.com',
-                add_date: 1695748000,
+                add_date: 1_695_748_000,
                 title: 'Example',
             },
             {
                 url: 'https://another.com',
-                add_date: 1695752000,
+                add_date: 1_695_752_000,
                 title: 'Another Example',
             },
         ];
@@ -263,7 +263,7 @@ describe.concurrent('createBookmarksDocument', () => {
     });
 
     it('should create an empty document for no bookmarks', () => {
-        const bm: BookmarkToExport[] = [];
+        const bm: Array<BookmarkToExport> = [];
 
         const expectedDocument = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
 	<!-- This is an automatically generated file.
@@ -275,8 +275,8 @@ describe.concurrent('createBookmarksDocument', () => {
 	<DL><p>
 	</DL><p>`;
 
-        expect(utilUtils.createBookmarkDocument(bm).replace(/\s+/g, ' ').trim()).toBe(
-            expectedDocument.replace(/\s+/g, ' ').trim(),
+        expect(utilUtils.createBookmarkDocument(bm).replaceAll(/\s+/g, ' ').trim()).toBe(
+            expectedDocument.replaceAll(/\s+/g, ' ').trim(),
         );
     });
 });

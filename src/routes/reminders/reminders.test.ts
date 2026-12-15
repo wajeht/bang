@@ -614,7 +614,7 @@ describe('Reminders Routes', () => {
 
             const response = await agent
                 .post('/api/reminders/delete')
-                .send({ id: [reminder.id, 99999] })
+                .send({ id: [reminder.id, 99_999] })
                 .expect(200);
 
             expect(response.body.data.deletedCount).toBe(1);
@@ -744,7 +744,7 @@ describe('Reminders Routes', () => {
                 })
                 .expect(302);
 
-            const bookmarks = await new Promise<any[]>((resolve) => {
+            const bookmarks = await new Promise<Array<any>>((resolve) => {
                 setTimeout(async () => {
                     const result = await db('bookmarks').where({ user_id: user.id });
                     resolve(result);

@@ -1,6 +1,6 @@
 import { libs } from '../libs.js';
 import { config } from '../config.js';
-import { createAuth } from './auth.js';
+import type { createAuth } from './auth.js';
 import { db, ctx } from '../tests/test-setup.js';
 import type { ApiKeyPayload, MagicLinkPayload } from '../type.js';
 import { describe, expect, it, beforeAll } from 'vite-plus/test';
@@ -119,7 +119,7 @@ describe('verifyApiKey', () => {
 
     it('should return null for API key with non-existent user', async () => {
         const payload: ApiKeyPayload = {
-            userId: 99999, // Non-existent user
+            userId: 99_999, // Non-existent user
             apiKeyVersion: 1,
         };
 

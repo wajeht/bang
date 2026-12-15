@@ -35,7 +35,7 @@ export function createSearchRouter(ctx: AppContext) {
 
         const params = {
             user,
-            perPage: 999999,
+            perPage: 999_999,
             page: 1,
             search: searchQuery,
             sortKey: 'created_at',

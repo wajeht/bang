@@ -147,7 +147,7 @@ export function createBookmarksRouter(ctx: AppContext) {
         '/bookmarks/:id/tabs/create',
         ctx.middleware.authentication,
         async (req: Request, res: Response) => {
-            const id = parseInt(String(req.params.id ?? ''));
+            const id = Number.parseInt(String(req.params.id ?? ''));
 
             const bookmark = await ctx
                 .db('bookmarks')
@@ -187,7 +187,7 @@ export function createBookmarksRouter(ctx: AppContext) {
                 })
                 .first();
 
-            if (!bookmark) throw new ctx.errors.NotFoundError('Bookmark not found');
+            if (!bookmark) {throw new ctx.errors.NotFoundError('Bookmark not found');}
             ctx.utils.request.assertCanAccessHiddenItem(req, bookmark, 'bookmark');
 
             return res.render('bookmarks/bookmarks-actions-new.html', {
@@ -451,7 +451,7 @@ export function createBookmarksRouter(ctx: AppContext) {
 
     async function toggleBookmarkPinHandler(req: Request, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
-        const bookmarkId = parseInt(String(req.params.id ?? ''));
+        const bookmarkId = Number.parseInt(String(req.params.id ?? ''));
 
         const currentBookmark = await ctx.models.bookmarks.read(bookmarkId, user.id);
 
@@ -506,7 +506,7 @@ export function createBookmarksRouter(ctx: AppContext) {
 
     async function toggleBookmarkHideHandler(req: Request, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
-        const bookmarkId = parseInt(String(req.params.id ?? ''));
+        const bookmarkId = Number.parseInt(String(req.params.id ?? ''));
 
         const dbUser = await ctx.db('users').where({ id: user.id }).first();
 
@@ -569,7 +569,7 @@ export function createBookmarksRouter(ctx: AppContext) {
             const user = ctx.utils.request.requireUser(req.user);
 
             const bookmark = await ctx.models.bookmarks.read(
-                parseInt(String(req.params.id ?? '')),
+                Number.parseInt(String(req.params.id ?? '')),
                 user.id,
             );
 
@@ -591,12 +591,12 @@ export function createBookmarksRouter(ctx: AppContext) {
         ctx.middleware.authentication,
         async (req: Request, res: Response) => {
             const user = ctx.utils.request.requireUser(req.user);
-            const tab_id = parseInt(req.body.tab_id);
-            const id = parseInt(String(req.params.id ?? ''));
+            const tab_id = Number.parseInt(req.body.tab_id);
+            const id = Number.parseInt(String(req.params.id ?? ''));
 
             const item = await ctx.models.bookmarks.read(id, user.id);
 
-            if (!item) throw new ctx.errors.NotFoundError('Item not found');
+            if (!item) {throw new ctx.errors.NotFoundError('Item not found');}
             ctx.utils.request.assertCanAccessHiddenItem(req, item, 'bookmark');
 
             await ctx.utils.util.addToTabs(user.id, tab_id, 'bookmarks', id);

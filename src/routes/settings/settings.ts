@@ -235,7 +235,7 @@ export function createSettingsRouter(ctx: AppContext) {
             column_preferences.bookmarks.pinned = column_preferences.bookmarks.pinned === 'on';
             column_preferences.bookmarks.hidden = column_preferences.bookmarks.hidden === 'on';
 
-            column_preferences.bookmarks.default_per_page = parseInt(
+            column_preferences.bookmarks.default_per_page = Number.parseInt(
                 column_preferences.bookmarks.default_per_page,
                 10,
             );
@@ -278,7 +278,7 @@ export function createSettingsRouter(ctx: AppContext) {
                 column_preferences.actions.usage_count === 'on';
             column_preferences.actions.hidden = column_preferences.actions.hidden === 'on';
 
-            column_preferences.actions.default_per_page = parseInt(
+            column_preferences.actions.default_per_page = Number.parseInt(
                 column_preferences.actions.default_per_page,
                 10,
             );
@@ -336,7 +336,7 @@ export function createSettingsRouter(ctx: AppContext) {
                 });
             }
 
-            column_preferences.notes.default_per_page = parseInt(
+            column_preferences.notes.default_per_page = Number.parseInt(
                 column_preferences.notes.default_per_page,
                 10,
             );
@@ -370,7 +370,7 @@ export function createSettingsRouter(ctx: AppContext) {
                 column_preferences.tabs.items_count = column_preferences.tabs.items_count === 'on';
                 column_preferences.tabs.created_at = column_preferences.tabs.created_at === 'on';
 
-                column_preferences.tabs.default_per_page = parseInt(
+                column_preferences.tabs.default_per_page = Number.parseInt(
                     column_preferences.tabs.default_per_page,
                     10,
                 );
@@ -409,7 +409,7 @@ export function createSettingsRouter(ctx: AppContext) {
                     column_preferences.users.email_verified_at === 'on';
                 column_preferences.users.created_at = column_preferences.users.created_at === 'on';
 
-                column_preferences.users.default_per_page = parseInt(
+                column_preferences.users.default_per_page = Number.parseInt(
                     column_preferences.users.default_per_page,
                     10,
                 );
@@ -459,7 +459,7 @@ export function createSettingsRouter(ctx: AppContext) {
                 column_preferences.reminders.created_at =
                     column_preferences.reminders.created_at === 'on';
 
-                column_preferences.reminders.default_per_page = parseInt(
+                column_preferences.reminders.default_per_page = Number.parseInt(
                     column_preferences.reminders.default_per_page,
                     10,
                 );
