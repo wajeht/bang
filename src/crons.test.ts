@@ -14,7 +14,7 @@ describe('cron service', () => {
     let ctx: AppContext;
     let service: ReturnType<typeof createCronService>;
     let originalFetch: typeof globalThis.fetch;
-    let fetchedUrls: string[];
+    let fetchedUrls: Array<string>;
 
     beforeAll(async () => {
         ctx = await createContext();

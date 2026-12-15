@@ -11,7 +11,7 @@ export interface PaginationOptions {
 }
 
 export interface PaginationResult<T = unknown> {
-    data: T[];
+    data: Array<T>;
     pagination: {
         perPage: number;
         currentPage: number;
@@ -27,7 +27,7 @@ export interface PaginationResult<T = unknown> {
 let _db: Knex | null = null;
 
 async function paginateQuery<T extends {}>(
-    query: Knex.QueryBuilder<T, T[]>,
+    query: Knex.QueryBuilder<T, Array<T>>,
     { perPage = 10, currentPage = 1, isLengthAware = false }: PaginationOptions = {},
 ) {
     perPage = Math.max(1, Math.floor(perPage));

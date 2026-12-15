@@ -27,8 +27,8 @@ describe('App', () => {
             const server: Server = app.listen(0);
 
             await new Promise<void>((resolve) => {
-                if (server.listening) resolve();
-                else server.on('listening', resolve);
+                if (server.listening) {resolve();}
+                else {server.on('listening', resolve);}
             });
 
             activeSockets.clear();
@@ -46,8 +46,8 @@ describe('App', () => {
             const server: Server = app.listen(0);
 
             await new Promise<void>((resolve) => {
-                if (server.listening) resolve();
-                else server.on('listening', resolve);
+                if (server.listening) {resolve();}
+                else {server.on('listening', resolve);}
             });
 
             await request(app).get('/healthz').expect(200);
@@ -65,8 +65,8 @@ describe('App', () => {
             const server: Server = app.listen(0);
 
             await new Promise<void>((resolve) => {
-                if (server.listening) resolve();
-                else server.on('listening', resolve);
+                if (server.listening) {resolve();}
+                else {server.on('listening', resolve);}
             });
 
             await ctx.services.crons.start();
@@ -89,8 +89,8 @@ describe('App', () => {
             const server: Server = app.listen(0);
 
             await new Promise<void>((resolve) => {
-                if (server.listening) resolve();
-                else server.on('listening', resolve);
+                if (server.listening) {resolve();}
+                else {server.on('listening', resolve);}
             });
 
             const dbDestroySpy = vi.spyOn(ctx.db, 'destroy').mockResolvedValue(undefined);
@@ -107,8 +107,8 @@ describe('App', () => {
             const server: Server = app.listen(0);
 
             await new Promise<void>((resolve) => {
-                if (server.listening) resolve();
-                else server.on('listening', resolve);
+                if (server.listening) {resolve();}
+                else {server.on('listening', resolve);}
             });
 
             expect(server.listening).toBe(true);
@@ -127,8 +127,8 @@ describe('App', () => {
             const server: Server = app.listen(0);
 
             await new Promise<void>((resolve) => {
-                if (server.listening) resolve();
-                else server.on('listening', resolve);
+                if (server.listening) {resolve();}
+                else {server.on('listening', resolve);}
             });
 
             await request(app).get('/healthz').expect(200);
@@ -147,13 +147,13 @@ describe('App', () => {
             const server: Server = app.listen(0);
 
             await new Promise<void>((resolve) => {
-                if (server.listening) resolve();
-                else server.on('listening', resolve);
+                if (server.listening) {resolve();}
+                else {server.on('listening', resolve);}
             });
 
             await ctx.services.crons.start();
 
-            const callOrder: string[] = [];
+            const callOrder: Array<string> = [];
 
             const cronStopSpy = vi.spyOn(ctx.services.crons, 'stop').mockImplementation(() => {
                 callOrder.push('cron.stop');

@@ -507,7 +507,7 @@ describe('Bookmarks Routes', () => {
 
             const response = await agent
                 .post('/api/bookmarks/delete')
-                .send({ id: [bookmark.id, 99999] })
+                .send({ id: [bookmark.id, 99_999] })
                 .expect(200);
 
             expect(response.body.data.deletedCount).toBe(1);

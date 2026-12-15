@@ -1,4 +1,4 @@
-import { Application } from 'express';
+import type { Application } from 'express';
 import type { AppContext } from '../type.js';
 
 import { createAuthenticationMiddleware } from '../routes/middleware.js';

@@ -1,9 +1,9 @@
 import { config } from './config.js';
-import { Server } from 'node:http';
+import type { Server } from 'node:http';
 import { createContext } from './context.js';
 import type { AppContext } from './type.js';
 import { createRouter } from './routes/routes.js';
-import { Socket } from 'node:net';
+import type { Socket } from 'node:net';
 import { expressJSDocSwaggerHandler } from './utils/swagger.js';
 
 export const activeSockets = new Set<Socket>();
@@ -22,7 +22,7 @@ export async function createApp() {
         }
     }
 
-    if (ctx.config.app.env === 'production') app.enable('view cache');
+    if (ctx.config.app.env === 'production') {app.enable('view cache');}
 
     if (ctx.config.app.env === 'development') {
         try {
@@ -77,10 +77,10 @@ export async function createServer() {
 
     const server: Server = app.listen(config.app.port);
 
-    server.timeout = 120000; // 2 minutes
-    server.keepAliveTimeout = 65000; // 65 seconds
-    server.headersTimeout = 66000; // slightly higher than keepAliveTimeout
-    server.requestTimeout = 120000; // same as timeout
+    server.timeout = 120_000; // 2 minutes
+    server.keepAliveTimeout = 65_000; // 65 seconds
+    server.headersTimeout = 66_000; // slightly higher than keepAliveTimeout
+    server.requestTimeout = 120_000; // same as timeout
 
     server.on('connection', (socket: Socket) => {
         activeSockets.add(socket);
@@ -90,7 +90,7 @@ export async function createServer() {
     server.on('listening', async () => {
         const addr = server.address();
 
-        if (!addr) throw new Error('Server has no listening address');
+        if (!addr) {throw new Error('Server has no listening address');}
         const pipe = ctx.libs.z.string().safeParse(addr);
 
         const bind = pipe.success

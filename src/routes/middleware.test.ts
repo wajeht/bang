@@ -44,7 +44,7 @@ describe('authenticationMiddleware', () => {
                 reload: vi.fn(),
                 touch: vi.fn(),
                 id: 'test-session-id',
-                cookie: { maxAge: 30000, originalMaxAge: 30000 },
+                cookie: { maxAge: 30_000, originalMaxAge: 30_000 },
                 user: undefined,
                 redirectTo: undefined,
             },
@@ -69,7 +69,7 @@ describe('authenticationMiddleware', () => {
             email: testUser.email,
         });
 
-        req.session!.user = sessionUser;
+        req.session.user = sessionUser;
 
         await authenticationMiddleware(req, res, next);
 
@@ -84,7 +84,7 @@ describe('authenticationMiddleware', () => {
         expect(req.user!.column_preferences.bookmarks.default_per_page).toBe(10);
         expect(req.user!.column_preferences.actions.default_per_page).toBe(10);
 
-        expect(req.session!.save).toHaveBeenCalled();
+        expect(req.session.save).toHaveBeenCalled();
 
         expect(next).toHaveBeenCalledWith();
     });
@@ -105,7 +105,7 @@ describe('authenticationMiddleware', () => {
             },
         });
 
-        req.session!.user = parsedUser;
+        req.session.user = parsedUser;
         req.session.userCachedAt = Date.now(); // fresh cache → needsRefresh=false
 
         const parseSpy = vi.spyOn(ctx.utils.util, 'parseColumnPreferences');
@@ -130,7 +130,7 @@ describe('authenticationMiddleware', () => {
             email: testUser.email,
         });
 
-        req.session!.user = sessionUser;
+        req.session.user = sessionUser;
         // userCachedAt absent → cache treated as expired → needsRefresh=true
         const parseSpy = vi.spyOn(ctx.utils.util, 'parseColumnPreferences');
 
@@ -144,17 +144,17 @@ describe('authenticationMiddleware', () => {
 
     it('should destroy session if user in session not found in db', async () => {
         const sessionUser = createUserFixture({
-            id: 999999, // Non-existent ID
+            id: 999_999, // Non-existent ID
             username: 'nonexistent',
             email: 'nonexistent@example.com',
         });
 
-        req.session!.user = sessionUser;
+        req.session.user = sessionUser;
         req.headers = {}; // No API key
 
         await authenticationMiddleware(req, res, next);
 
-        expect(req.session!.destroy).toHaveBeenCalled();
+        expect(req.session.destroy).toHaveBeenCalled();
 
         // After DI refactoring, middleware may redirect or call next
         // Just verify session was destroyed and either redirect or next was called
@@ -187,8 +187,8 @@ describe('authenticationMiddleware', () => {
         expect(req.user!.column_preferences.bookmarks.default_per_page).toBe(10);
         expect(req.user!.column_preferences.actions.default_per_page).toBe(10);
 
-        expect(req.session!.user).toBeDefined();
-        expect(req.session!.save).toHaveBeenCalled();
+        expect(req.session.user).toBeDefined();
+        expect(req.session.save).toHaveBeenCalled();
 
         expect(next).toHaveBeenCalledWith();
     });
@@ -204,7 +204,7 @@ describe('authenticationMiddleware', () => {
     });
 
     it('should redirect to login if no user found and not API request', async () => {
-        req.session!.user = undefined;
+        req.session.user = undefined;
         req.headers = {}; // No API key
 
         await authenticationMiddleware(req, res, next);
@@ -217,11 +217,11 @@ describe('authenticationMiddleware', () => {
         expect(wasRedirectedOrNext).toBe(true);
 
         // Session save should still be called
-        expect(req.session!.save).toHaveBeenCalled();
+        expect(req.session.save).toHaveBeenCalled();
     });
 
     it('should throw UnauthorizedError if no user found and is API request', async () => {
-        req.session!.user = undefined;
+        req.session.user = undefined;
         req.headers = { accept: 'application/json' }; // API request marker
         req = createRequestFixture({ ...req, path: '/api/test' }); // API path
 
@@ -250,7 +250,7 @@ describe('authenticationMiddleware', () => {
             email: nullPrefUser.email,
         });
 
-        req.session!.user = sessionUser;
+        req.session.user = sessionUser;
 
         await authenticationMiddleware(req, res, next);
 
@@ -283,7 +283,7 @@ describe('authenticationMiddleware', () => {
             email: testUser.email,
         });
 
-        req.session!.user = sessionUser;
+        req.session.user = sessionUser;
 
         await authenticationMiddleware(req, res, next);
 
@@ -326,7 +326,7 @@ describe('errorMiddleware', () => {
                 reload: vi.fn(),
                 touch: vi.fn(),
                 id: 'test-session-id',
-                cookie: { maxAge: 30000, originalMaxAge: 30000 },
+                cookie: { maxAge: 30_000, originalMaxAge: 30_000 },
             },
             flash: vi.fn().mockReturnValue([]),
         });
@@ -503,7 +503,7 @@ describe('AppLocalStateMiddleware', () => {
                 reload: vi.fn(),
                 touch: vi.fn(),
                 id: 'test-session-id',
-                cookie: { maxAge: 30000, originalMaxAge: 30000 },
+                cookie: { maxAge: 30_000, originalMaxAge: 30_000 },
                 user: createUserFixture({ id: 1, username: 'test' }),
             },
             user: undefined,
@@ -638,7 +638,7 @@ describe('RequestLoggerMiddleware', () => {
 
         res = createResponseFixture({
             statusCode: 200,
-            on: vi.fn((event: string, handler: (...args: any[]) => void) => {
+            on: vi.fn((event: string, handler: (...args: Array<any>) => void) => {
                 if (event === 'finish') {
                     finishHandler = handler;
                 }
@@ -809,7 +809,7 @@ describe('CsrfMiddleware', () => {
                 reload: vi.fn(),
                 touch: vi.fn(),
                 id: 'test-session-id',
-                cookie: { maxAge: 30000, originalMaxAge: 30000 },
+                cookie: { maxAge: 30_000, originalMaxAge: 30_000 },
             },
         });
 
@@ -829,9 +829,9 @@ describe('CsrfMiddleware', () => {
         csrfMiddleware[1](req, res, next);
 
         expect(res.locals).toHaveProperty('csrfToken');
-        expect(res.locals!.csrfToken).toBeTypeOf('string');
-        expect(res.locals!.csrfToken.length).toBeGreaterThan(0);
-        expect(req.session!.save).toHaveBeenCalled();
+        expect(res.locals.csrfToken).toBeTypeOf('string');
+        expect(res.locals.csrfToken.length).toBeGreaterThan(0);
+        expect(req.session.save).toHaveBeenCalled();
         expect(next).toHaveBeenCalled();
     });
 
@@ -847,14 +847,14 @@ describe('CsrfMiddleware', () => {
                 reload: vi.fn(),
                 touch: vi.fn(),
                 id: 'new-session-id',
-                cookie: { maxAge: 30000 },
+                cookie: { maxAge: 30_000 },
             },
         });
 
         csrfMiddleware[1](req, res, next);
 
-        expect(req.session!.save).toHaveBeenCalled();
-        expect(res.locals!.csrfToken).toBeDefined();
+        expect(req.session.save).toHaveBeenCalled();
+        expect(res.locals.csrfToken).toBeDefined();
     });
 
     it('should skip CSRF protection for API routes', () => {
@@ -876,7 +876,7 @@ describe('CsrfMiddleware', () => {
 
     it('should log error if session save fails', async () => {
         const saveError = new Error('Session save failed');
-        req.session!.save = vi.fn((callback) => callback && callback(saveError));
+        req.session.save = vi.fn((callback) => callback && callback(saveError));
 
         csrfMiddleware[1](req, res, next);
 
@@ -893,7 +893,7 @@ describe('CsrfMiddleware', () => {
 
         csrfMiddleware[1](req, res, next);
 
-        expect(res.locals!.csrfToken).toBe('');
+        expect(res.locals.csrfToken).toBe('');
         expect(next).toHaveBeenCalled();
     });
 });

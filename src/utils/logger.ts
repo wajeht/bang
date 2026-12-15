@@ -27,7 +27,7 @@ export const Log = {
     create(options: LoggerOptions = {}): Logger {
         const tags: Record<string, string> = {};
 
-        if (options.service) tags['service'] = options.service;
+        if (options.service) {tags['service'] = options.service;}
 
         if (options.tags) {
             for (const key in options.tags) {
@@ -35,14 +35,14 @@ export const Log = {
             }
         }
 
-        if (options.level) this.state.globalLevel = options.level;
+        if (options.level) {this.state.globalLevel = options.level;}
 
         const service = options.service;
 
         if (service && !options.tags) {
             const cached = this.state.loggers.get(service);
 
-            if (cached) return cached;
+            if (cached) {return cached;}
         }
 
         const { state, colors, priority } = this;
@@ -56,7 +56,7 @@ export const Log = {
         }
 
         function formatValue<T>(value: T): string {
-            if (value instanceof Error) return formatError(value);
+            if (value instanceof Error) {return formatError(value);}
 
             if (value != null && Object(value) === value && !(value instanceof Function)) {
                 try {
@@ -110,7 +110,7 @@ export const Log = {
             return result;
         }
 
-        function build(level: LogLevel, message: string, args: any[]): string {
+        function build(level: LogLevel, message: string, args: Array<any>): string {
             const timestamp = styleText('dim', new Date().toISOString().slice(0, 19));
             const levelLabel = styleText(colors[level], level.padStart(5));
 
@@ -144,8 +144,8 @@ export const Log = {
                 .join(' ');
         }
 
-        function log(level: LogLevel, message: string, args: any[]): void {
-            if (priority[level] < priority[state.globalLevel]) return;
+        function log(level: LogLevel, message: string, args: Array<any>): void {
+            if (priority[level] < priority[state.globalLevel]) {return;}
             const output = build(level, message, args);
 
             if (level === 'ERROR') {
@@ -184,24 +184,24 @@ export const Log = {
                 };
             },
 
-            table(tabularData: any, properties?: readonly string[]) {
-                if (state.globalLevel === 'SILENT') return;
+            table(tabularData: any, properties?: ReadonlyArray<string>) {
+                if (state.globalLevel === 'SILENT') {return;}
                 const timestamp = styleText('dim', new Date().toISOString().slice(0, 19));
                 console.log(timestamp + ' ' + styleText('cyan', 'TABLE:'));
                 console.table(tabularData, properties ? [...properties] : undefined);
             },
 
-            box(title: string, content: string | string[]) {
+            box(title: string, content: string | Array<string>) {
                 const width = process.stdout.columns || 100;
                 const maxLen = width - 4;
                 const border = styleText('dim', '│');
                 // eslint-disable-next-line no-control-regex
-                const regex = /\x1b\[[0-9;]*m/g;
+                const regex = /\u001b\[[0-9;]*m/g;
 
                 const drawLine = (char: string) =>
                     styleText('dim', `${char}${'─'.repeat(width - 2)}${char}`);
 
-                const stripAnsi = (str: string) => str.replace(regex, '');
+                const stripAnsi = (str: string) => str.replaceAll(regex, '');
 
                 const pad = (line: string) =>
                     line + ' '.repeat(Math.max(0, maxLen - stripAnsi(line).length));
@@ -228,7 +228,7 @@ export const Log = {
             },
         };
 
-        if (service) state.loggers.set(service, logger);
+        if (service) {state.loggers.set(service, logger);}
 
         return logger;
     },

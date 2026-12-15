@@ -791,7 +791,7 @@ describe('Actions API', () => {
 
             const response = await agent
                 .post('/api/actions/delete')
-                .send({ id: [action.id, 99999] })
+                .send({ id: [action.id, 99_999] })
                 .expect(200);
 
             expect(response.body.data.deletedCount).toBe(1);

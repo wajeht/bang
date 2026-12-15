@@ -12,25 +12,25 @@ import type { Request } from 'express';
 
 const DEFAULT_SCREENSHOT_PREFETCH_BATCH_SIZE = 5;
 
-const DEFAULT_SCREENSHOT_PREFETCH_TIMEOUT_MS = 10000;
+const DEFAULT_SCREENSHOT_PREFETCH_TIMEOUT_MS = 10_000;
 
 const DEFAULT_SCREENSHOT_PREFETCH_USER_AGENT = 'Bang/1.0 (https://bang.jaw.dev)';
 
 interface UserDataExport {
     exported_at: string;
     version: string;
-    bookmarks?: Pick<Bookmark, 'title' | 'url' | 'pinned' | 'hidden' | 'created_at'>[];
-    actions?: Pick<Action, 'trigger' | 'name' | 'url' | 'action_type' | 'hidden' | 'created_at'>[];
-    notes?: Pick<Note, 'title' | 'content' | 'pinned' | 'hidden' | 'created_at'>[];
+    bookmarks?: Array<Pick<Bookmark, 'title' | 'url' | 'pinned' | 'hidden' | 'created_at'>>;
+    actions?: Array<Pick<Action, 'trigger' | 'name' | 'url' | 'action_type' | 'hidden' | 'created_at'>>;
+    notes?: Array<Pick<Note, 'title' | 'content' | 'pinned' | 'hidden' | 'created_at'>>;
     tabs?: Array<
         Pick<Tab, 'trigger' | 'title' | 'created_at' | 'updated_at'> & {
-            items: Pick<TabItem, 'title' | 'url' | 'created_at' | 'updated_at'>[];
+            items: Array<Pick<TabItem, 'title' | 'url' | 'created_at' | 'updated_at'>>;
         }
     >;
-    reminders?: Pick<
+    reminders?: Array<Pick<
         Reminder,
         'title' | 'content' | 'due_date' | 'reminder_type' | 'frequency' | 'created_at'
-    >[];
+    >>;
     user_preferences?: Pick<
         User,
         | 'username'
@@ -201,7 +201,7 @@ export function createUtil(context: AppContext) {
 
         buildFtsQuery(search: string): string | null {
             // FTS tokenization drops punctuation that literal searches must preserve.
-            if (REGEX_LITERAL_SEARCH_CHARACTERS.test(search)) return null;
+            if (REGEX_LITERAL_SEARCH_CHARACTERS.test(search)) {return null;}
 
             const terms = search.match(FTS_TOKEN_REGEX);
 
@@ -234,7 +234,7 @@ export function createUtil(context: AppContext) {
             };
         },
 
-        paginate<T>(array: T[], options: PaginateArrayOptions) {
+        paginate<T>(array: Array<T>, options: PaginateArrayOptions) {
             const { page, perPage, total } = options;
             const currentPage = Math.max(1, page);
             const offset = (currentPage - 1) * perPage;
@@ -280,7 +280,7 @@ export function createUtil(context: AppContext) {
             }
 
             if (url.toLowerCase().startsWith('http://')) {
-                url = url.substring(7);
+                url = url.slice(7);
             }
 
             url = url.replace(/^\/+/, '');
@@ -289,15 +289,15 @@ export function createUtil(context: AppContext) {
         },
 
         capitalize(str: string): string {
-            if (str === '') return '';
+            if (str === '') {return '';}
 
-            if (str.length === 1) return str.toUpperCase();
+            if (str.length === 1) {return str.toUpperCase();}
 
-            return str[0]?.toUpperCase() + str.substring(1);
+            return str[0]?.toUpperCase() + str.slice(1);
         },
 
         truncateString(str: string | null | undefined, maxLength = 5) {
-            if (!str) return '';
+            if (!str) {return '';}
 
             if (str.length <= maxLength) {
                 return str;
@@ -306,7 +306,7 @@ export function createUtil(context: AppContext) {
             let truncated = str.slice(0, maxLength);
 
             // Remove trailing space if last char is space
-            if (truncated[truncated.length - 1] === ' ') {
+            if (truncated.at(-1) === ' ') {
                 truncated = truncated.slice(0, truncated.length - 1);
             }
 
@@ -346,7 +346,7 @@ export function createUtil(context: AppContext) {
         },
 
         prefetchAssets(url: string): void {
-            const signal = AbortSignal.timeout(10000);
+            const signal = AbortSignal.timeout(10_000);
             const screenshotUrl = this.getScreenshotUrl(url);
             const faviconUrl = this.getFaviconUrl(url);
 
@@ -365,7 +365,7 @@ export function createUtil(context: AppContext) {
         },
 
         async prefetchScreenshots(
-            urls: string[],
+            urls: Array<string>,
             options: ScreenshotPrefetchOptions = {},
         ): Promise<void> {
             const batchSize = options.batchSize ?? DEFAULT_SCREENSHOT_PREFETCH_BATCH_SIZE;
@@ -375,7 +375,7 @@ export function createUtil(context: AppContext) {
 
             for (let i = 0; i < urls.length; i += batchSize) {
                 const batch = urls.slice(i, i + batchSize);
-                const requests: Promise<void>[] = [];
+                const requests: Array<Promise<void>> = [];
 
                 for (const url of batch) {
                     requests.push(
@@ -410,7 +410,7 @@ export function createUtil(context: AppContext) {
             return `<DT><A HREF="${escapedUrl}" ADD_DATE="${bookmark.add_date}">${escapedTitle}</A>`;
         },
 
-        createBookmarkDocument(bookmarks: BookmarkToExport[]): string {
+        createBookmarkDocument(bookmarks: Array<BookmarkToExport>): string {
             const header = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
 <!-- This is an automatically generated file.
      It will be read and overwritten.
@@ -443,8 +443,8 @@ export function createUtil(context: AppContext) {
 
             try {
                 const htmlOutput = plainTextMarked.parse(markdownInput, { async: false });
-                let plainText = htmlOutput.replace(/<(?!\/?mark\b)[^>]*>/g, '');
-                plainText = plainText.replace(/\s+/g, ' ').trim();
+                let plainText = htmlOutput.replaceAll(/<(?!\/?mark\b)[^>]*>/g, '');
+                plainText = plainText.replaceAll(/\s+/g, ' ').trim();
 
                 if (maxLength && plainText.length > maxLength) {
                     plainText = plainText.slice(0, maxLength).trim() + '...';
@@ -512,7 +512,7 @@ export function createUtil(context: AppContext) {
                 const [bookmark] = await db('bookmarks')
                     .insert({
                         user_id: userId,
-                        url: url,
+                        url,
                         title: title || 'Fetching title...',
                         pinned: pinned || false,
                         hidden: hidden || false,
@@ -644,7 +644,7 @@ export function createUtil(context: AppContext) {
                     : Promise.resolve([]);
 
             const fetchTabs = async () => {
-                if (!includeTabs) return [];
+                if (!includeTabs) {return [];}
 
                 const tabs = await db('tabs')
                     .where('user_id', userId)
@@ -725,15 +725,15 @@ export function createUtil(context: AppContext) {
                 fetchReminders(),
             ]);
 
-            if (includeBookmarks) exportData.bookmarks = bookmarks;
+            if (includeBookmarks) {exportData.bookmarks = bookmarks;}
 
-            if (includeActions) exportData.actions = actions;
+            if (includeActions) {exportData.actions = actions;}
 
-            if (includeNotes) exportData.notes = notes;
+            if (includeNotes) {exportData.notes = notes;}
 
-            if (includeTabs) exportData.tabs = tabs;
+            if (includeTabs) {exportData.tabs = tabs;}
 
-            if (includeReminders) exportData.reminders = reminders;
+            if (includeReminders) {exportData.reminders = reminders;}
 
             if (includeUserPreferences && userPrefs) {
                 userPrefs.column_preferences = this.parseColumnPreferences(

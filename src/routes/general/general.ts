@@ -9,7 +9,7 @@ export function createGeneralRouter(ctx: AppContext) {
 
     const bangsArray = Object.values(bangs);
 
-    const bangsWithLowercase: BangWithLowercase[] = bangsArray.map((bang) => ({
+    const bangsWithLowercase: Array<BangWithLowercase> = bangsArray.map((bang) => ({
         ...bang,
         _tLower: bang.t.toLowerCase(),
         _sLower: bang.s.toLowerCase(),
@@ -18,7 +18,7 @@ export function createGeneralRouter(ctx: AppContext) {
 
     const sortKeySchema = ctx.libs.z.enum(['t', 's', 'd', 'c', 'sc', 'r', 'u']).catch('t');
     // The built-in catalog is immutable. Only seven columns and two directions can be cached.
-    const browseOrders = new Map<string, BangWithLowercase[]>();
+    const browseOrders = new Map<string, Array<BangWithLowercase>>();
 
     const router = ctx.libs.express.Router();
 
@@ -131,16 +131,16 @@ export function createGeneralRouter(ctx: AppContext) {
                 const left = a[sortKey];
                 const right = b[sortKey];
 
-                if (left == null || right == null) return 0;
+                if (left == null || right == null) {return 0;}
 
-                if (left < right) return -multiplier;
+                if (left < right) {return -multiplier;}
 
-                if (left > right) return multiplier;
+                if (left > right) {return multiplier;}
 
                 return 0;
             });
 
-            if (!searchStr) browseOrders.set(order, sortedBangs);
+            if (!searchStr) {browseOrders.set(order, sortedBangs);}
         }
 
         const { data, ...pagination } = ctx.utils.util.paginate(sortedBangs, {
@@ -194,13 +194,13 @@ export function createGeneralRouter(ctx: AppContext) {
             activeBangsPrefetch.add(adminId);
 
             try {
-                const urls: string[] = [];
+                const urls: Array<string> = [];
                 const len = bangsArray.length;
 
                 for (let i = 0; i < len; i++) {
                     const bang = bangsArray[i];
 
-                    if (!bang) continue;
+                    if (!bang) {continue;}
                     const url = bang.u.replace('{{{s}}}', '');
 
                     if (url && url.startsWith('http')) {

@@ -22,7 +22,7 @@ export function createTemplate(context: AppContext) {
     function render(filePath: string, options: TemplateLocals) {
         const template = eta.config.cache ? eta.templatesSync.get(filePath) : undefined;
 
-        if (template) return eta.render(template, options, { filepath: filePath });
+        if (template) {return eta.render(template, options, { filepath: filePath });}
 
         return eta.render(`./${path.relative(viewsDir, filePath)}`, options);
     }

@@ -12,7 +12,7 @@ async function gracefulShutdown(
     setTimeout(() => {
         logger.error('Could not close connections in time, forcefully shutting down');
         process.exit(1);
-    }, 10000).unref();
+    }, 10_000).unref();
 
     try {
         await closeServer(serverInfo);

@@ -1,19 +1,19 @@
 import type * as express from 'express';
 import type { Knex } from 'knex';
 
-import { createDate } from './utils/date.js';
-import { createHtml } from './utils/html.js';
-import { createAuth } from './utils/auth.js';
-import { createMail } from './utils/mail.js';
-import { createNtfy } from './utils/ntfy.js';
-import { createUtil } from './utils/util.js';
-import { createSearch } from './utils/search.js';
-import { createRequest } from './utils/request.js';
-import { createTemplate } from './utils/template.js';
-import { createValidation } from './utils/validation.js';
-import { createAssets } from './utils/assets.js';
+import type { createDate } from './utils/date.js';
+import type { createHtml } from './utils/html.js';
+import type { createAuth } from './utils/auth.js';
+import type { createMail } from './utils/mail.js';
+import type { createNtfy } from './utils/ntfy.js';
+import type { createUtil } from './utils/util.js';
+import type { createSearch } from './utils/search.js';
+import type { createRequest } from './utils/request.js';
+import type { createTemplate } from './utils/template.js';
+import type { createValidation } from './utils/validation.js';
+import type { createAssets } from './utils/assets.js';
 import type { CronService as CronServiceType } from './crons.js';
-import { createDatabase } from './db/db.js';
+import type { createDatabase } from './db/db.js';
 import type { config } from './config.js';
 import type { Libs } from './libs.js';
 
@@ -23,7 +23,7 @@ declare module 'express-session' {
         user: User | null;
         input: Record<string, import('zod').core.util.JSONType> | null;
         errors: Record<string, string> | null;
-        flash?: Record<string, string[]>;
+        flash?: Record<string, Array<string>>;
         /** The number of searches performed during the session. */
         searchCount: number;
         /** The total cumulative delay time (in milliseconds) encountered during the session. */
@@ -233,7 +233,7 @@ export type Tab = {
     created_at?: string;
     updated_at?: string;
     items_count?: number;
-    items?: TabItem[];
+    items?: Array<TabItem>;
 };
 
 export type TabItem = {
@@ -287,7 +287,7 @@ export interface Repository<Entity, Params, CreateInput = Entity, UpdateInput = 
     create: (item: CreateInput) => Promise<Entity>;
     read: (id: number, userId: number) => Promise<Entity>;
     update: (id: number, userId: number, updates: UpdateInput) => Promise<Entity>;
-    delete: (ids: number[], userId: number) => Promise<number>;
+    delete: (ids: Array<number>, userId: number) => Promise<number>;
 }
 
 export type Actions = Repository<
@@ -340,14 +340,14 @@ export type CapVerifyResponse = {
 export type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR' | 'SILENT';
 
 export type Logger = {
-    debug(message: string, ...args: any[]): void;
-    info(message: string, ...args: any[]): void;
-    warn(message: string, ...args: any[]): void;
-    error(message: string, ...args: any[]): void;
+    debug(message: string, ...args: Array<any>): void;
+    info(message: string, ...args: Array<any>): void;
+    warn(message: string, ...args: Array<any>): void;
+    error(message: string, ...args: Array<any>): void;
     tag(key: string, value: string): Logger;
     time<T extends object>(message: string, extra?: T): { stop<U extends object>(extra?: U): void };
-    table(tabularData: any, properties?: readonly string[]): void;
-    box(title: string, content: string | string[]): void;
+    table(tabularData: any, properties?: ReadonlyArray<string>): void;
+    box(title: string, content: string | Array<string>): void;
 };
 
 export type LoggerOptions = {
@@ -426,7 +426,7 @@ export interface Middlewares {
     adminOnly: express.RequestHandler;
     helmet: express.RequestHandler;
     session: express.RequestHandler;
-    csrf: express.RequestHandler[];
+    csrf: Array<express.RequestHandler>;
     rateLimit: express.RequestHandler;
     appLocalState: express.RequestHandler;
     staticAssets: express.RequestHandler;

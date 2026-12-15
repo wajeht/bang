@@ -49,7 +49,7 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                 } else {
                     // Split search into terms and escape SQL wildcards
                     const rawTerms = search.toLowerCase().trim().split(REGEX_WHITESPACE);
-                    const searchTerms: string[] = [];
+                    const searchTerms: Array<string> = [];
 
                     for (let i = 0; i < rawTerms.length; i++) {
                         const term = rawTerms[i];
@@ -64,8 +64,8 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                         for (let i = 0; i < searchTerms.length; i++) {
                             const term = searchTerms[i]!;
                             q.andWhere((subQ: any) => {
-                                subQ.whereRaw("LOWER(tabs.title) LIKE ? ESCAPE '\\'", [`%${term}%`])
-                                    .orWhereRaw("LOWER(tabs.trigger) LIKE ? ESCAPE '\\'", [
+                                subQ.whereRaw(String.raw`LOWER(tabs.title) LIKE ? ESCAPE '\'`, [`%${term}%`])
+                                    .orWhereRaw(String.raw`LOWER(tabs.trigger) LIKE ? ESCAPE '\'`, [
                                         `%${term}%`,
                                     ])
                                     .orWhereExists((subquery: any) => {
@@ -76,11 +76,11 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                                             .where((itemBuilder: any) => {
                                                 itemBuilder
                                                     .whereRaw(
-                                                        "LOWER(tab_items.title) LIKE ? ESCAPE '\\'",
+                                                        String.raw`LOWER(tab_items.title) LIKE ? ESCAPE '\'`,
                                                         [`%${term}%`],
                                                     )
                                                     .orWhereRaw(
-                                                        "LOWER(tab_items.url) LIKE ? ESCAPE '\\'",
+                                                        String.raw`LOWER(tab_items.url) LIKE ? ESCAPE '\'`,
                                                         [`%${term}%`],
                                                     );
                                             });
@@ -110,12 +110,12 @@ export function createTabsRepository(ctx: AppContext): Tabs {
             // Fetch tab items for all tabs
             if (result.data.length > 0) {
                 // Collect all tab IDs for batch query
-                const tabIds: number[] = [];
+                const tabIds: Array<number> = [];
 
                 for (let i = 0; i < result.data.length; i++) {
                     const tab = result.data[i];
 
-                    if (tab?.id != null) tabIds.push(tab.id);
+                    if (tab?.id != null) {tabIds.push(tab.id);}
                 }
 
                 const itemsQuery = ctx.db
@@ -124,17 +124,17 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                     .whereIn('tab_id', tabIds);
 
                 if (search)
-                    filterCollection(ctx, itemsQuery, search, 'tab_items', ['title', 'url']);
+                    {filterCollection(ctx, itemsQuery, search, 'tab_items', ['title', 'url']);}
 
                 const allItems = await itemsQuery.orderBy('created_at', 'asc');
 
                 // Group items by tab_id for efficient assignment
-                const itemsByTab: Record<number, any[]> = {};
+                const itemsByTab: Record<number, Array<any>> = {};
 
                 for (let i = 0; i < allItems.length; i++) {
                     const item = allItems[i]!;
 
-                    if (!itemsByTab[item.tab_id]) itemsByTab[item.tab_id] = [];
+                    if (!itemsByTab[item.tab_id]) {itemsByTab[item.tab_id] = [];}
                     itemsByTab[item.tab_id]!.push(item);
                 }
 
@@ -142,7 +142,7 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                 for (let i = 0; i < result.data.length; i++) {
                     const tab = result.data[i];
 
-                    if (!tab?.id) continue;
+                    if (!tab?.id) {continue;}
                     tab.items = itemsByTab[tab.id] || [];
                 }
             }
@@ -207,7 +207,7 @@ export function createTabsRepository(ctx: AppContext): Tabs {
             return updatedTab ?? null;
         },
 
-        delete: async (ids: number[], userId: number) => {
+        delete: async (ids: Array<number>, userId: number) => {
             return ctx.db('tabs').whereIn('id', ids).where('user_id', userId).delete();
         },
     };

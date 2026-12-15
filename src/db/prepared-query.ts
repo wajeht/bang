@@ -4,8 +4,8 @@ type Binding = string | number;
 
 interface Statement<Row> {
     readonly reader: boolean;
-    all(...bindings: Binding[]): Row[];
-    run(...bindings: Binding[]): void;
+    all(...bindings: Array<Binding>): Array<Row>;
+    run(...bindings: Array<Binding>): void;
 }
 
 interface Connection {
@@ -16,7 +16,7 @@ interface Connection {
 export function prepareQuery<Row>(db: Knex, sql: string) {
     const statements = new WeakMap<Connection, Statement<Row>>();
 
-    return async (...bindings: Binding[]): Promise<Row[]> => {
+    return async (...bindings: Array<Binding>): Promise<Array<Row>> => {
         const connection: Connection = await db.client.acquireConnection();
 
         try {
@@ -27,7 +27,7 @@ export function prepareQuery<Row>(db: Knex, sql: string) {
                 statements.set(connection, statement);
             }
 
-            if (statement.reader) return statement.all(...bindings);
+            if (statement.reader) {return statement.all(...bindings);}
             statement.run(...bindings);
 
             return [];

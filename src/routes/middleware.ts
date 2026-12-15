@@ -114,7 +114,7 @@ export function createErrorMiddleware(ctx: AppContext) {
             res.locals.state.branding = await ctx.models.settings.getBranding();
         }
 
-        if (typeof res.locals.csrfToken === 'undefined') {
+        if (res.locals.csrfToken === undefined) {
             res.locals.csrfToken = '';
         }
 
@@ -590,7 +590,7 @@ export function createStaticAssetsMiddleware(ctx: AppContext) {
     });
 
     return (req: Request, res: Response, next: NextFunction) => {
-        if (req.path === '/') return next();
+        if (req.path === '/') {return next();}
 
         return serve(req, res, next);
     };

@@ -34,7 +34,7 @@ export function createTabsRouter(ctx: AppContext) {
         ctx.middleware.authentication,
         async (req: Request, res: Response) => {
             const user = ctx.utils.request.requireUser(req.user);
-            const tab = await ctx.models.tabs.read(parseInt(String(req.params.id ?? '')), user.id);
+            const tab = await ctx.models.tabs.read(Number.parseInt(String(req.params.id ?? '')), user.id);
 
             if (!tab) {
                 throw new ctx.errors.NotFoundError('Tab group not found');
@@ -57,7 +57,7 @@ export function createTabsRouter(ctx: AppContext) {
             const user = ctx.utils.request.requireUser(req.session.user);
             const id = req.params.id;
 
-            const tabGroup = await ctx.models.tabs.read(parseInt(String(id)), user.id);
+            const tabGroup = await ctx.models.tabs.read(Number.parseInt(String(id)), user.id);
 
             if (!tabGroup) {
                 throw new ctx.errors.NotFoundError('Tab group not found');
@@ -298,7 +298,7 @@ export function createTabsRouter(ctx: AppContext) {
         const user = ctx.utils.request.requireUser(req.user);
         const { title, trigger } = req.body;
 
-        const tab = await ctx.models.tabs.read(parseInt(String(req.params.id ?? '')), user.id);
+        const tab = await ctx.models.tabs.read(Number.parseInt(String(req.params.id ?? '')), user.id);
 
         if (!tab) {
             throw new ctx.errors.NotFoundError('Tab group not found');
@@ -344,7 +344,7 @@ export function createTabsRouter(ctx: AppContext) {
             throw new ctx.errors.ValidationError({ trigger: 'This trigger already exists' });
         }
 
-        await ctx.models.tabs.update(parseInt(String(req.params.id ?? '')), user.id, {
+        await ctx.models.tabs.update(Number.parseInt(String(req.params.id ?? '')), user.id, {
             title,
             trigger: formattedTrigger,
         });
@@ -594,8 +594,8 @@ export function createTabsRouter(ctx: AppContext) {
 
     async function deleteTabItemHandler(req: Request, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
-        const tabId = parseInt(String(req.params.id ?? ''));
-        const itemId = parseInt(String(req.params.itemId ?? ''));
+        const tabId = Number.parseInt(String(req.params.id ?? ''));
+        const itemId = Number.parseInt(String(req.params.itemId ?? ''));
 
         const tab = await ctx.db('tabs').where({ id: tabId, user_id: user.id }).first();
 

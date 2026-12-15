@@ -35,7 +35,7 @@ export function createBookmarksRepository(ctx: AppContext): Bookmarks {
                 });
             }
 
-            if (search) filterCollection(ctx, query, search, 'bookmarks', ['title', 'url']);
+            if (search) {filterCollection(ctx, query, search, 'bookmarks', ['title', 'url']);}
 
             // Always sort by pinned first (pinned bookmarks at top), then by the requested sort
             query.orderBy('pinned', 'desc');
@@ -81,7 +81,7 @@ export function createBookmarksRepository(ctx: AppContext): Bookmarks {
             return updatedBookmark ?? null;
         },
 
-        delete: async (ids: number[], userId: number) => {
+        delete: async (ids: Array<number>, userId: number) => {
             return ctx.db('bookmarks').whereIn('id', ids).where('user_id', userId).delete();
         },
     };
