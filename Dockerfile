@@ -64,6 +64,6 @@ EXPOSE 80
 
 HEALTHCHECK --interval=30s --timeout=30s --start-period=120s --retries=3 CMD curl -f http://localhost:80/healthz || exit 1
 
-ENV APP_ENV production
+ENV APP_ENV=production
 
 CMD ["node", "--env-file-if-exists=.env", "--no-warnings", "--max-old-space-size=512", "dist/src/server.js"]
