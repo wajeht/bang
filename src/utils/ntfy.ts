@@ -18,6 +18,10 @@ function truncate(str: string, max: number): string {
 export function createNtfy(ctx: AppContext) {
     const bodyObject = ctx.libs.z.record(ctx.libs.z.string(), ctx.libs.z.json());
 
+    function handleNotificationFailure(error: Error): void {
+        ctx.logger.error('ntfy notification failed', { error });
+    }
+
     function sanitizeObject(obj: core.util.JSONType, depth = 0): core.util.JSONType {
         if (depth > 3 || obj == null) {return obj;}
 
@@ -68,7 +72,7 @@ export function createNtfy(ctx: AppContext) {
             const body = sanitizeObject(ctx.libs.z.json().catch(null).parse(req.body));
 
             const bodyStr =
-                body instanceof Object && Object.keys(body).length > 0
+                body !== null && Object.keys(body).length > 0
                     ? JSON.stringify(body)
                     : undefined;
 
@@ -104,7 +108,7 @@ export function createNtfy(ctx: AppContext) {
                 headers,
                 body: JSON.stringify(data),
                 signal: AbortSignal.timeout(5000),
-            }).catch((error_: unknown) => ctx.logger.error('ntfy notification failed', { error: error_ }));
+            }).catch(handleNotificationFailure);
         },
     };
 }

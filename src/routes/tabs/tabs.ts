@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import type { ParamsDictionary } from 'express-serve-static-core';
+import type { DeleteIdsBody } from '../../utils/request.js';
 import type { AppContext } from '../../type.js';
 
 type TabFormBody = {
@@ -400,7 +401,7 @@ export function createTabsRouter(ctx: AppContext) {
     router.post('/tabs/:id/delete', ctx.middleware.authentication, deleteTabHandler);
     router.post('/tabs/delete', ctx.middleware.authentication, deleteTabHandler);
 
-    async function deleteTabHandler(req: Request, res: Response) {
+    async function deleteTabHandler(req: Request<ParamsDictionary, unknown, DeleteIdsBody>, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
         const tabIds = ctx.utils.request.extractIdsForDelete(req);
         const deletedCount = await ctx.models.tabs.delete(tabIds, user.id);

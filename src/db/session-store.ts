@@ -3,6 +3,10 @@ import type { SessionData } from 'express-session';
 import type { Knex } from 'knex';
 import { prepareQuery } from './prepared-query.js';
 
+function isSessionData(value: unknown): value is SessionData {
+    return value != null && Object(value) === value && !Array.isArray(value);
+}
+
 export class SqliteSessionStore extends ConnectSessionKnexStore {
     private readonly read = prepareQuery<{ sess: string }>(
         this.options.knex,
@@ -25,7 +29,13 @@ export class SqliteSessionStore extends ConnectSessionKnexStore {
 
             const [row] = await this.read(sid);
 
-            if (row) {session = JSON.parse(row.sess);}
+            if (row) {
+                const parsed: unknown = JSON.parse(row.sess);
+
+                if (isSessionData(parsed)) {
+                    session = parsed;
+                }
+            }
         } catch (error) {
             if (!callback) {throw error;}
 

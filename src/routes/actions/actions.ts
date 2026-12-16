@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import type { ParamsDictionary } from 'express-serve-static-core';
+import type { DeleteIdsBody } from '../../utils/request.js';
 import { validateActionShortcut } from '../../utils/action-shortcut.js';
 import type { ActionTypes, AppContext } from '../../type.js';
 
@@ -430,7 +431,7 @@ export function createActionsRouter(ctx: AppContext) {
     router.post('/actions/:id/delete', ctx.middleware.authentication, deleteActionHandler);
     router.post('/actions/delete', ctx.middleware.authentication, deleteActionHandler);
 
-    async function deleteActionHandler(req: Request, res: Response) {
+    async function deleteActionHandler(req: Request<ParamsDictionary, unknown, DeleteIdsBody>, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
         const actionIds = ctx.utils.request.extractIdsForDelete(req);
         const deletedCount = await ctx.models.actions.delete(actionIds, user.id);

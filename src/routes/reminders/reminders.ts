@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import type { ParamsDictionary } from 'express-serve-static-core';
+import type { DeleteIdsBody } from '../../utils/request.js';
 import type { AppContext } from '../../type.js';
 
 type ReminderBookmarkBody = {
@@ -525,7 +526,7 @@ export function createRemindersRouter(ctx: AppContext) {
     router.post('/reminders/:id/delete', ctx.middleware.authentication, deleteReminderHandler);
     router.post('/reminders/delete', ctx.middleware.authentication, deleteReminderHandler);
 
-    async function deleteReminderHandler(req: Request, res: Response) {
+    async function deleteReminderHandler(req: Request<ParamsDictionary, unknown, DeleteIdsBody>, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
         const reminderIds = ctx.utils.request.extractIdsForDelete(req);
         const deletedCount = await ctx.models.reminders.delete(reminderIds, user.id);
