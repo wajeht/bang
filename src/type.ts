@@ -1,5 +1,6 @@
-import type * as express from 'express';
+import type { ErrorRequestHandler, Request, RequestHandler, Response } from 'express';
 import type { Knex } from 'knex';
+import type { z } from 'zod';
 
 import type { createDate } from './utils/date.js';
 import type { createHtml } from './utils/html.js';
@@ -13,7 +14,15 @@ import type { createTemplate } from './utils/template.js';
 import type { createValidation } from './utils/validation.js';
 import type { createAssets } from './utils/assets.js';
 import type { CronService as CronServiceType } from './crons.js';
-import type { createDatabase } from './db/db.js';
+import type { createDatabase, PaginationResult } from './db/db.js';
+import type {
+    HttpError,
+    NotFoundError,
+    ValidationError,
+    UnauthorizedError,
+    ForbiddenError,
+    UnimplementedFunctionError,
+} from './error.js';
 import type { config } from './config.js';
 import type { Libs } from './libs.js';
 
@@ -21,7 +30,7 @@ declare module 'express-session' {
     interface SessionData {
         redirectTo: string | null;
         user: User | null;
-        input: Record<string, import('zod').core.util.JSONType> | null;
+        input: Record<string, z.core.util.JSONType> | null;
         errors: Record<string, string> | null;
         flash?: Record<string, Array<string>>;
         /** The number of searches performed during the session. */
@@ -67,20 +76,30 @@ export type ReminderFrequency = 'daily' | 'weekly' | 'monthly';
 export type Env = 'production' | 'development' | 'testing';
 
 export type Bang = {
+    /** Advertising or affiliate domain metadata (e.g., "11st.co.kr"). */
+    ad?: string;
     /** Category of the bang (e.g., "Multimedia", "Online Services"). */
     c?: string;
     /** Domain or website associated with the bang (e.g., "www.4fitnessrules.com", "fiverr.com"). */
     d: string;
+    /** Format directives from the source data (e.g., ["open_base_path"]). */
+    fmt?: Array<string>;
     /** Rank or priority of the bang (e.g., 70, 54). */
     r?: number;
     /** Name or title of the bang (e.g., "4 Fitness Rules", "Fiverr"). */
     s: string;
     /** Subcategory of the bang (e.g., "Video", "Jobs"). */
     sc?: string;
+    /** Whether source-side validation tests are skipped for this bang. */
+    skip_tests?: boolean;
     /** Trigger or shortcut keyword for the bang (e.g., "4", "5"). */
     t: string;
+    /** Alternate trigger aliases for the bang (e.g., ["mojo", "bom"]). */
+    ts?: Array<string>;
     /** URL template for the search query. The `{{{s}}}` placeholder is replaced with the user's search term. */
     u: string;
+    /** Source-data regex pattern associated with the bang's URL. */
+    x?: string;
 };
 
 export type ColumnPreferences = {
@@ -177,6 +196,9 @@ export type Action = {
     user_id: number;
     hidden?: boolean;
     created_at?: string;
+    updated_at?: string;
+    last_read_at?: string | null;
+    usage_count?: number;
 };
 
 /**
@@ -205,6 +227,7 @@ export type Bookmark = {
     pinned?: boolean;
     hidden?: boolean;
     created_at?: string;
+    updated_at?: string;
 };
 
 export type BookmarksQueryParams = RepositoryQueryParams<{
@@ -270,10 +293,10 @@ export type ReminderTimingResult = {
 };
 
 export type Search = (options: {
-    res: express.Response;
-    req: express.Request;
+    res: Response;
+    req: Request;
     query?: string;
-}) => Promise<void | express.Response>;
+}) => Promise<void | Response>;
 
 /**
  * Generic repository interface for CRUD operations.
@@ -283,10 +306,10 @@ export type Search = (options: {
  * @template UpdateInput - Input type for the `update` method (defaults to Partial<Entity>)
  */
 export interface Repository<Entity, Params, CreateInput = Entity, UpdateInput = Partial<Entity>> {
-    all: (params: Params) => Promise<any>;
+    all: (params: Params) => Promise<PaginationResult<Entity>>;
     create: (item: CreateInput) => Promise<Entity>;
-    read: (id: number, userId: number) => Promise<Entity>;
-    update: (id: number, userId: number, updates: UpdateInput) => Promise<Entity>;
+    read: (id: number, userId: number) => Promise<Entity | null>;
+    update: (id: number, userId: number, updates: UpdateInput) => Promise<Entity | null>;
     delete: (ids: Array<number>, userId: number) => Promise<number>;
 }
 
@@ -340,13 +363,13 @@ export type CapVerifyResponse = {
 export type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR' | 'SILENT';
 
 export type Logger = {
-    debug(message: string, ...args: Array<any>): void;
-    info(message: string, ...args: Array<any>): void;
-    warn(message: string, ...args: Array<any>): void;
-    error(message: string, ...args: Array<any>): void;
+    debug(message: string, ...args: Array<unknown>): void;
+    info(message: string, ...args: Array<unknown>): void;
+    warn(message: string, ...args: Array<unknown>): void;
+    error(message: string, ...args: Array<unknown>): void;
     tag(key: string, value: string): Logger;
     time<T extends object>(message: string, extra?: T): { stop<U extends object>(extra?: U): void };
-    table(tabularData: any, properties?: ReadonlyArray<string>): void;
+    table<T>(tabularData: T, properties?: ReadonlyArray<string>): void;
     box(title: string, content: string | Array<string>): void;
 };
 
@@ -419,29 +442,29 @@ export interface Utilities {
 }
 
 export interface Middlewares {
-    authentication: express.RequestHandler;
-    notFound: express.RequestHandler;
-    errorHandler: express.ErrorRequestHandler;
-    cap: express.RequestHandler;
-    adminOnly: express.RequestHandler;
-    helmet: express.RequestHandler;
-    session: express.RequestHandler;
-    csrf: Array<express.RequestHandler>;
-    rateLimit: express.RequestHandler;
-    appLocalState: express.RequestHandler;
-    staticAssets: express.RequestHandler;
-    speculationRules: express.RequestHandler;
-    layout: express.RequestHandler;
-    requestLogger: express.RequestHandler;
+    authentication: RequestHandler;
+    notFound: RequestHandler;
+    errorHandler: ErrorRequestHandler;
+    cap: RequestHandler;
+    adminOnly: RequestHandler;
+    helmet: RequestHandler;
+    session: RequestHandler;
+    csrf: Array<RequestHandler>;
+    rateLimit: RequestHandler;
+    appLocalState: RequestHandler;
+    staticAssets: RequestHandler;
+    speculationRules: RequestHandler;
+    layout: RequestHandler;
+    requestLogger: RequestHandler;
 }
 
 export interface ErrorClasses {
-    HttpError: typeof import('./error.js').HttpError;
-    NotFoundError: typeof import('./error.js').NotFoundError;
-    ValidationError: typeof import('./error.js').ValidationError;
-    UnauthorizedError: typeof import('./error.js').UnauthorizedError;
-    ForbiddenError: typeof import('./error.js').ForbiddenError;
-    UnimplementedFunctionError: typeof import('./error.js').UnimplementedFunctionError;
+    HttpError: typeof HttpError;
+    NotFoundError: typeof NotFoundError;
+    ValidationError: typeof ValidationError;
+    UnauthorizedError: typeof UnauthorizedError;
+    ForbiddenError: typeof ForbiddenError;
+    UnimplementedFunctionError: typeof UnimplementedFunctionError;
 }
 
 export interface AppContext {

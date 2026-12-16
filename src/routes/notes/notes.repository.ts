@@ -54,6 +54,10 @@ export function createNotesRepository(ctx: AppContext): Notes {
 
             const [createdNote] = await ctx.db('notes').insert(note).returning('*');
 
+            if (!createdNote) {
+                throw new Error('Note creation failed');
+            }
+
             return createdNote;
         },
 

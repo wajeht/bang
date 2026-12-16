@@ -1,10 +1,23 @@
 import type { Request, Response } from 'express';
+import type { ParamsDictionary } from 'express-serve-static-core';
 import type { AppContext } from '../../type.js';
+
+type NoteFormBody = {
+    title?: string;
+    content?: string;
+    pinned?: string | boolean;
+    hidden?: string | boolean;
+};
+
+type RenderMarkdownBody = {
+    content?: string;
+};
 
 export function createNotesRouter(ctx: AppContext) {
     const router = ctx.libs.express.Router();
     const NOTE_CONTENT_PREVIEW_LENGTH = 200;
     const NOTE_CONTENT_PREVIEW_SOURCE_LIMIT = 4000;
+    const csrfTokenSchema = ctx.libs.z.string().catch('');
 
     const noteRenderer = new ctx.libs.Renderer();
     noteRenderer.code = function ({ text, lang }) {
@@ -80,7 +93,7 @@ export function createNotesRouter(ctx: AppContext) {
         const limitedData = data.slice(0, perPage);
 
         const markdownRemovedData = await Promise.all(
-            limitedData.map(async (d: any) => {
+            limitedData.map(async (d) => {
                 const content = String(d.content ?? '');
                 const isSourceTruncated = content.length > NOTE_CONTENT_PREVIEW_SOURCE_LIMIT;
 
@@ -187,7 +200,8 @@ export function createNotesRouter(ctx: AppContext) {
                 ctx.utils.request.assertCanAccessHiddenItem(req, note, 'note');
             }
 
-            const csrfToken = res.locals.csrfToken || '';
+            const rawCsrfToken: unknown = res.locals.csrfToken;
+            const csrfToken = csrfTokenSchema.parse(rawCsrfToken);
 
             return res.set({ 'Content-Type': 'text/html' }).status(200).send(`
                     <!DOCTYPE html>
@@ -251,12 +265,12 @@ export function createNotesRouter(ctx: AppContext) {
             return;
         }
 
-        let content: string = '';
+        let content: string;
 
         try {
             const escapedContent = note.content
                 .replaceAll('<script', '&lt;script')
-                .replaceAll('<\/script>', '&lt;/script&gt;')
+                .replaceAll('</script>', '&lt;/script&gt;')
                 .replaceAll('<template', '&lt;template')
                 .replaceAll('</template>', '&lt;/template&gt;');
 
@@ -296,7 +310,10 @@ export function createNotesRouter(ctx: AppContext) {
     router.post('/api/notes', ctx.middleware.authentication, postNoteHandler);
     router.post('/notes', ctx.middleware.authentication, postNoteHandler);
 
-    async function postNoteHandler(req: Request, res: Response) {
+    async function postNoteHandler(
+        req: Request<ParamsDictionary, Response, NoteFormBody>,
+        res: Response,
+    ) {
         const { title, content, pinned, hidden } = req.body;
 
         if (!title) {
@@ -369,7 +386,10 @@ export function createNotesRouter(ctx: AppContext) {
     router.put('/api/notes/:id', ctx.middleware.authentication, updateNoteHandler);
     router.post('/notes/:id/update', ctx.middleware.authentication, updateNoteHandler);
 
-    async function updateNoteHandler(req: Request, res: Response) {
+    async function updateNoteHandler(
+        req: Request<ParamsDictionary, Response, NoteFormBody>,
+        res: Response,
+    ) {
         const { title, content, pinned, hidden } = req.body;
 
         if (!title) {
@@ -419,6 +439,10 @@ export function createNotesRouter(ctx: AppContext) {
             pinned: pinned === 'on' || pinned === true,
             hidden: hidden === 'on' || hidden === true,
         });
+
+        if (!updatedNote) {
+            throw new ctx.errors.NotFoundError('Note not found');
+        }
 
         if (ctx.utils.request.isApiRequest(req)) {
             res.status(200).json({ message: 'note updated successfully' });
@@ -515,6 +539,10 @@ export function createNotesRouter(ctx: AppContext) {
             pinned: !currentNote.pinned,
         });
 
+        if (!updatedNote) {
+            throw new ctx.errors.NotFoundError('Note not found');
+        }
+
         if (ctx.utils.request.isApiRequest(req)) {
             res.status(200).json({
                 message: `Note ${updatedNote.pinned ? 'pinned' : 'unpinned'} successfully`,
@@ -592,7 +620,7 @@ export function createNotesRouter(ctx: AppContext) {
     router.post(
         '/api/notes/render-markdown',
         ctx.middleware.authentication,
-        async (req: Request, res: Response) => {
+        async (req: Request<ParamsDictionary, Response, RenderMarkdownBody>, res: Response) => {
             const { content } = req.body;
 
             if (!content || content.trim() === '') {

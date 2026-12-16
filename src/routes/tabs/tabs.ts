@@ -1,5 +1,16 @@
 import type { Request, Response } from 'express';
+import type { ParamsDictionary } from 'express-serve-static-core';
 import type { AppContext } from '../../type.js';
+
+type TabFormBody = {
+    title?: string;
+    trigger?: string;
+};
+
+type TabItemFormBody = {
+    title?: string;
+    url?: string;
+};
 
 export function createTabsRouter(ctx: AppContext) {
     const router = ctx.libs.express.Router();
@@ -79,7 +90,7 @@ export function createTabsRouter(ctx: AppContext) {
         ctx.middleware.authentication,
         async (req: Request, res: Response) => {
             const user = ctx.utils.request.requireUser(req.session.user);
-            const tabId = req.params.id;
+            const tabId = Number.parseInt(String(req.params.id ?? ''));
             const tab = await ctx.db('tabs').where({ id: tabId, user_id: user.id }).first();
 
             if (!tab) {
@@ -101,7 +112,8 @@ export function createTabsRouter(ctx: AppContext) {
         ctx.middleware.authentication,
         async (req: Request, res: Response) => {
             const user = ctx.utils.request.requireUser(req.user);
-            const { id, itemId } = req.params;
+            const id = Number.parseInt(String(req.params.id ?? ''));
+            const itemId = Number.parseInt(String(req.params.itemId ?? ''));
 
             const tab = await ctx.db
                 .select('*')
@@ -211,7 +223,10 @@ export function createTabsRouter(ctx: AppContext) {
     router.post('/api/tabs', ctx.middleware.authentication, postTabsPageHandler);
     router.post('/tabs', ctx.middleware.authentication, postTabsPageHandler);
 
-    async function postTabsPageHandler(req: Request, res: Response) {
+    async function postTabsPageHandler(
+        req: Request<ParamsDictionary, Response, TabFormBody>,
+        res: Response,
+    ) {
         const user = ctx.utils.request.requireUser(req.user);
         const { title, trigger } = req.body;
 
@@ -294,7 +309,7 @@ export function createTabsRouter(ctx: AppContext) {
     router.patch('/api/tabs/:id', ctx.middleware.authentication, updateTabHandler);
     router.post('/tabs/:id/update', ctx.middleware.authentication, updateTabHandler);
 
-    async function updateTabHandler(req: Request, res: Response) {
+    async function updateTabHandler(req: Request<ParamsDictionary, Response, TabFormBody>, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
         const { title, trigger } = req.body;
 
@@ -442,9 +457,12 @@ export function createTabsRouter(ctx: AppContext) {
     router.post('/api/tabs/:id/items', ctx.middleware.authentication, postTabItemCreateHandler);
     router.post('/tabs/:id/items/create', ctx.middleware.authentication, postTabItemCreateHandler);
 
-    async function postTabItemCreateHandler(req: Request, res: Response) {
+    async function postTabItemCreateHandler(
+        req: Request<ParamsDictionary, Response, TabItemFormBody>,
+        res: Response,
+    ) {
         const user = ctx.utils.request.requireUser(req.user);
-        const tabId = req.params.id;
+        const tabId = Number.parseInt(String(req.params.id ?? ''));
         const { title, url } = req.body;
 
         if (!title) {
@@ -513,9 +531,13 @@ export function createTabsRouter(ctx: AppContext) {
         postTabItemUpdateHandler,
     );
 
-    async function postTabItemUpdateHandler(req: Request, res: Response) {
+    async function postTabItemUpdateHandler(
+        req: Request<ParamsDictionary, Response, TabItemFormBody>,
+        res: Response,
+    ) {
         const user = ctx.utils.request.requireUser(req.user);
-        const { id, itemId } = req.params;
+        const id = Number.parseInt(String(req.params.id ?? ''));
+        const itemId = Number.parseInt(String(req.params.itemId ?? ''));
 
         const tab = await ctx.db('tabs').where({ id, user_id: user.id }).first();
 

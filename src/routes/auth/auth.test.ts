@@ -216,14 +216,14 @@ describe('Auth Routes', () => {
             expect(response.text).not.toContain('"email_verified_at":null');
 
             const verifiedUser = await db('users').where({ id: user.id }).first();
-            expect(verifiedUser.email_verified_at).not.toBeNull();
-            const firstVerificationTime = verifiedUser.email_verified_at;
+            expect(verifiedUser?.email_verified_at).not.toBeNull();
+            const firstVerificationTime = verifiedUser?.email_verified_at;
 
             const token2 = ctx.utils.auth.generateMagicLink({ email: 'verify@example.com' });
             await agent.get(`/auth/magic/${token2}`).expect(302);
 
             const userAfterSecondLogin = await db('users').where({ id: user.id }).first();
-            expect(userAfterSecondLogin.email_verified_at).toBe(firstVerificationTime);
+            expect(userAfterSecondLogin?.email_verified_at).toBe(firstVerificationTime);
         });
     });
 

@@ -1,4 +1,5 @@
 import { filterCollection, pickUpdateFields } from '../../db/collection-query.js';
+import type { Knex } from 'knex';
 import type { Bookmark, Bookmarks, BookmarksQueryParams, AppContext } from '../../type.js';
 
 export function createBookmarksRepository(ctx: AppContext): Bookmarks {
@@ -30,7 +31,7 @@ export function createBookmarksRepository(ctx: AppContext): Bookmarks {
             query.from('bookmarks').where('user_id', user.id);
 
             if (excludeHidden) {
-                query.where((q: any) => {
+                query.where((q: Knex.QueryBuilder) => {
                     q.where('hidden', false).orWhereNull('hidden');
                 });
             }
@@ -55,6 +56,10 @@ export function createBookmarksRepository(ctx: AppContext): Bookmarks {
             }
 
             const [createdBookmark] = await ctx.db('bookmarks').insert(bookmark).returning('*');
+
+            if (!createdBookmark) {
+                throw new Error('Bookmark creation failed');
+            }
 
             return createdBookmark;
         },

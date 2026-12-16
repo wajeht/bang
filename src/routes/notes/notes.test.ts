@@ -93,10 +93,10 @@ describe('Notes Routes', () => {
 
             const note = await db('notes').where({ user_id: user.id }).first();
             expect(note).toBeDefined();
-            expect(note.title).toBe('New Note');
-            expect(note.content).toBe('New content');
-            expect(note.pinned).toBe(1);
-            expect(response.headers.location).toBe(`/notes/${note.id}`);
+            expect(note?.title).toBe('New Note');
+            expect(note?.content).toBe('New content');
+            expect(note?.pinned).toBe(1);
+            expect(response.headers.location).toBe(`/notes/${note?.id}`);
         });
 
         it('should validate required fields', async () => {
@@ -129,8 +129,8 @@ describe('Notes Routes', () => {
 
             const note = await db('notes').where({ user_id: user.id, title: 'API Note' }).first();
             expect(note).toBeDefined();
-            expect(note.content).toBe('API content');
-            expect(note.pinned).toBe(1);
+            expect(note?.content).toBe('API content');
+            expect(note?.pinned).toBe(1);
         });
     });
 
@@ -247,9 +247,9 @@ describe('Notes Routes', () => {
                 .expect(302);
 
             const updatedNote = await db('notes').where({ id: note.id }).first();
-            expect(updatedNote.title).toBe('Updated Title');
-            expect(updatedNote.content).toBe('Updated content');
-            expect(updatedNote.pinned).toBe(1);
+            expect(updatedNote?.title).toBe('Updated Title');
+            expect(updatedNote?.content).toBe('Updated content');
+            expect(updatedNote?.pinned).toBe(1);
         });
 
         it('should not allow updating notes from other users', async () => {
@@ -281,7 +281,7 @@ describe('Notes Routes', () => {
             expect([302, 403, 404, 500].includes(response.status)).toBe(true);
 
             const unchangedNote = await db('notes').where({ id: note.id }).first();
-            expect(unchangedNote.title).toBe('Other User Note');
+            expect(unchangedNote?.title).toBe('Other User Note');
         });
     });
 
@@ -368,12 +368,12 @@ describe('Notes Routes', () => {
             await agent.post(`/notes/${note.id}/pin`).type('form').send({}).expect(302);
 
             let updatedNote = await db('notes').where({ id: note.id }).first();
-            expect(updatedNote.pinned).toBe(1);
+            expect(updatedNote?.pinned).toBe(1);
 
             await agent.post(`/notes/${note.id}/pin`).type('form').send({}).expect(302);
 
             updatedNote = await db('notes').where({ id: note.id }).first();
-            expect(updatedNote.pinned).toBe(0);
+            expect(updatedNote?.pinned).toBe(0);
         });
 
         it('should not allow pinning notes from other users', async () => {
@@ -400,7 +400,7 @@ describe('Notes Routes', () => {
             await agent.post(`/notes/${note.id}/pin`).type('form').send({}).expect(404);
 
             const unchangedNote = await db('notes').where({ id: note.id }).first();
-            expect(unchangedNote.pinned).toBe(0);
+            expect(unchangedNote?.pinned).toBe(0);
         });
     });
 
@@ -619,9 +619,9 @@ describe('Notes Routes', () => {
 
                 const note = await db('notes').where({ user_id: user.id }).first();
                 expect(note).toBeDefined();
-                expect(note.title).toBe('Hidden Note');
-                expect(note.hidden).toBe(1);
-                expect(response.headers.location).toBe(`/notes/${note.id}`);
+                expect(note?.title).toBe('Hidden Note');
+                expect(note?.hidden).toBe(1);
+                expect(response.headers.location).toBe(`/notes/${note?.id}`);
             });
 
             it('should exclude hidden notes from listing', async () => {
@@ -687,7 +687,7 @@ describe('Notes Routes', () => {
                 expect(response.body.message).toContain('created successfully');
 
                 const note = await db('notes').where({ user_id: user.id }).first();
-                expect(note.hidden).toBe(1);
+                expect(note?.hidden).toBe(1);
             });
         });
 
@@ -718,7 +718,7 @@ describe('Notes Routes', () => {
                     .expect(200);
 
                 const updatedNote = await db('notes').where({ id: note.id }).first();
-                expect(updatedNote.hidden).toBe(1);
+                expect(updatedNote?.hidden).toBe(1);
             });
 
             it('should reject hiding note without global password', async () => {
@@ -790,7 +790,7 @@ describe('Notes Routes', () => {
 
                 await agent
                     .post('/notes/delete')
-                    .send({ id: [note1.id.toString(), note2.id.toString()] })
+                    .send({ id: [note1.id?.toString(), note2.id?.toString()] })
                     .expect(302);
 
                 const remainingNotes = await db('notes').where({ user_id: user.id });
@@ -823,7 +823,7 @@ describe('Notes Routes', () => {
 
                 await agent
                     .post('/notes/delete')
-                    .send({ id: [userNote.id.toString(), otherNote.id.toString()] })
+                    .send({ id: [userNote.id?.toString(), otherNote.id?.toString()] })
                     .expect(302);
 
                 const userNotes = await db('notes').where({ user_id: user.id });
@@ -854,7 +854,7 @@ describe('Notes Routes', () => {
 
                 const response = await agent
                     .post('/api/notes/delete')
-                    .send({ id: [note1.id.toString(), note2.id.toString()] })
+                    .send({ id: [note1.id?.toString(), note2.id?.toString()] })
                     .expect(200);
 
                 expect(response.body.message).toContain('2 notes deleted successfully');
@@ -873,7 +873,7 @@ describe('Notes Routes', () => {
 
                 const response = await agent
                     .post('/api/notes/delete')
-                    .send({ id: [note1.id.toString(), '99999'] })
+                    .send({ id: [note1.id?.toString(), '99999'] })
                     .expect(200);
 
                 expect(response.body.data.deletedCount).toBe(1);

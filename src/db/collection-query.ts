@@ -25,6 +25,7 @@ export function filterCollection(
 
     for (const term of search.toLowerCase().trim().split(WHITESPACE)) {
         if (!term) {continue;}
+
         const pattern = `%${escapeLikePattern(term)}%`;
         query.andWhere((builder) => {
             for (const field of fields) {

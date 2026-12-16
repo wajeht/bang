@@ -10,7 +10,7 @@ import {
 import { createContext } from '../context.js';
 import { db } from '../tests/test-setup.js';
 
-import type { AppContext } from '../type.js';
+import type { AppContext, User } from '../type.js';
 import type { NextFunction } from 'express';
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vite-plus/test';
 import { NotFoundError, ValidationError, ForbiddenError, UnauthorizedError } from '../error.js';
@@ -19,9 +19,9 @@ describe('authenticationMiddleware', () => {
     let req: ReturnType<typeof createRequestFixture>;
     let res: ReturnType<typeof createResponseFixture>;
     let next: NextFunction;
-    let testUser: any;
+    let testUser: User;
     let ctx: AppContext;
-    let authenticationMiddleware: any;
+    let authenticationMiddleware: ReturnType<typeof createAuthenticationMiddleware>;
 
     beforeAll(async () => {
         ctx = await createContext();
@@ -29,7 +29,13 @@ describe('authenticationMiddleware', () => {
     });
 
     beforeEach(async () => {
-        testUser = await db('users').where({ id: 1 }).first();
+        const user = await db('users').where({ id: 1 }).first();
+
+        if (!user) {
+            throw new Error('Test user not found');
+        }
+
+        testUser = user;
 
         vi.clearAllMocks();
         vi.spyOn(ctx.logger, 'error').mockImplementation(() => {});
@@ -38,7 +44,7 @@ describe('authenticationMiddleware', () => {
 
         req = createRequestFixture({
             session: {
-                destroy: vi.fn((callback) => callback(null)),
+                destroy: vi.fn((callback: (err?: Error | null) => void) => callback(null)),
                 save: vi.fn(),
                 regenerate: vi.fn(),
                 reload: vi.fn(),
@@ -238,7 +244,7 @@ describe('authenticationMiddleware', () => {
                 email: 'null@example.com',
                 is_admin: false,
                 default_search_provider: 'duckduckgo',
-                column_preferences: null,
+                column_preferences: db.raw('NULL'),
             })
             .returning('*');
 
@@ -297,7 +303,7 @@ describe('errorMiddleware', () => {
     let res: ReturnType<typeof createResponseFixture>;
     let next: NextFunction;
     let ctx: AppContext;
-    let errorMiddleware: any;
+    let errorMiddleware: ReturnType<typeof createErrorMiddleware>;
 
     beforeAll(async () => {
         ctx = await createContext();
@@ -320,7 +326,7 @@ describe('errorMiddleware', () => {
             body: {},
             query: {},
             session: {
-                destroy: vi.fn((callback) => callback(null)),
+                destroy: vi.fn((callback: (err?: Error | null) => void) => callback(null)),
                 save: vi.fn(),
                 regenerate: vi.fn(),
                 reload: vi.fn(),
@@ -482,7 +488,7 @@ describe('AppLocalStateMiddleware', () => {
     let res: ReturnType<typeof createResponseFixture>;
     let next: NextFunction;
     let ctx: AppContext;
-    let appLocalStateMiddleware: any;
+    let appLocalStateMiddleware: ReturnType<typeof createAppLocalStateMiddleware>;
 
     beforeAll(async () => {
         ctx = await createContext();
@@ -497,7 +503,7 @@ describe('AppLocalStateMiddleware', () => {
             path: '/dashboard',
             url: '/dashboard',
             session: {
-                destroy: vi.fn((callback) => callback(null)),
+                destroy: vi.fn((callback: (err?: Error | null) => void) => callback(null)),
                 save: vi.fn(),
                 regenerate: vi.fn(),
                 reload: vi.fn(),
@@ -803,8 +809,8 @@ describe('CsrfMiddleware', () => {
             body: {},
             headers: {},
             session: {
-                destroy: vi.fn((callback) => callback(null)),
-                save: vi.fn((callback) => callback && callback(null)),
+                destroy: vi.fn((callback: (err?: Error | null) => void) => callback(null)),
+                save: vi.fn((callback?: (err?: Error | null) => void) => callback?.(null)),
                 regenerate: vi.fn(),
                 reload: vi.fn(),
                 touch: vi.fn(),
@@ -841,8 +847,8 @@ describe('CsrfMiddleware', () => {
             path: '/test',
             headers: {},
             session: {
-                destroy: vi.fn((callback) => callback(null)),
-                save: vi.fn((callback) => callback && callback(null)),
+                destroy: vi.fn((callback: (err?: Error | null) => void) => callback(null)),
+                save: vi.fn((callback?: (err?: Error | null) => void) => callback?.(null)),
                 regenerate: vi.fn(),
                 reload: vi.fn(),
                 touch: vi.fn(),
@@ -876,7 +882,11 @@ describe('CsrfMiddleware', () => {
 
     it('should log error if session save fails', async () => {
         const saveError = new Error('Session save failed');
-        req.session.save = vi.fn((callback) => callback && callback(saveError));
+        req.session.save = vi.fn((callback?: (err?: Error | null) => void) => {
+            callback?.(saveError);
+
+            return req.session;
+        });
 
         csrfMiddleware[1](req, res, next);
 

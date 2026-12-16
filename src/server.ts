@@ -50,7 +50,7 @@ async function main() {
     process.on('unhandledRejection', handleUnhandledRejection);
 }
 
-main().catch((error: Error) => {
+main().catch((error: unknown) => {
     logger.error('Failed to start server', { error });
     process.exit(1);
 });

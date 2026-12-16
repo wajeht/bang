@@ -15,6 +15,12 @@ export function createSearch(context: AppContext) {
 
     const querySchema = context.libs.z.string().catch('');
 
+    const bodySchema = context.libs.z
+        .object({ q: context.libs.z.string().optional() })
+        .catch({ q: undefined });
+
+    const csrfTokenSchema = context.libs.z.string().catch('');
+
     interface TriggerCacheEntry {
         misses: Set<string>;
         cachedAt: number;
@@ -155,13 +161,19 @@ export function createSearch(context: AppContext) {
         },
     } as const;
 
+    const isValidTiming = (word: string): boolean =>
+        reminderTimingConfig.validKeywords.has(word) ||
+        reminderTimingConfig.datePattern.test(word);
+
     return {
         searchConfig,
         reminderTimingConfig,
 
         getSearchQuery(req: Request): string {
             if (req.method === 'POST') {
-                return req.body?.q?.toString().trim() || '';
+                const body: unknown = req.body;
+
+                return querySchema.parse(bodySchema.parse(body).q).trim();
             }
 
             return querySchema.parse(req.query.q).trim();
@@ -194,6 +206,7 @@ export function createSearch(context: AppContext) {
 
             if (rows.length === 0 && trigger.length <= 128) {
                 if (entry.misses.size >= 128) {entry.misses.clear();}
+
                 entry.misses.add(trigger);
             }
 
@@ -392,7 +405,9 @@ export function createSearch(context: AppContext) {
 
         async processDelayedSearch(req: Request): Promise<void> {
             if (req.session.cumulativeDelay) {
-                await new Promise((resolve) => setTimeout(resolve, req.session.cumulativeDelay));
+                await new Promise((resolve) => {
+                    setTimeout(resolve, req.session.cumulativeDelay);
+                });
             }
         },
 
@@ -579,21 +594,9 @@ export function createSearch(context: AppContext) {
                 return { description: text, url: null };
             };
 
-            /**
-             * Check if word is a valid timing keyword or date pattern
-             */
-            const isValidTiming = (word: string): boolean =>
-                reminderTimingConfig.validKeywords.has(word) ||
-                reminderTimingConfig.datePattern.test(word);
-
             // Handle pipe-separated format: !remind [timing] description | content
             if (reminderContent.includes('|')) {
-                const rawParts = reminderContent.split('|');
-                const parts: Array<string> = [];
-
-                for (let i = 0; i < rawParts.length; i++) {
-                    parts.push(rawParts[i]!.trim());
-                }
+                const parts = reminderContent.split('|').map((part) => part.trim());
 
                 const firstPart = parts[0] || '';
                 const firstWord = firstPart.split(' ')[0]?.toLowerCase() || '';
@@ -839,7 +842,7 @@ export function createSearch(context: AppContext) {
                     // Validate the date
                     if (
                         targetDate &&
-                        !isNaN(targetDate.getTime()) &&
+                        !Number.isNaN(targetDate.getTime()) &&
                         targetDate >=
                             nowInUserTz.year(nowInUserTz.year()).month(0).date(1).utc().toDate()
                     ) {
@@ -870,6 +873,11 @@ export function createSearch(context: AppContext) {
         async search({ res, req, query: parsedQuery }: Parameters<Search>[0]): ReturnType<Search> {
             const log = req.logger.tag('fn', 'search');
             const timer = log.time('search');
+
+            const onRejection = (message: string, url?: string) => (cause: unknown): void => {
+                log.error(message, url === undefined ? { error: cause } : { error: cause, url });
+            };
+
             const user = this.getSearchUser(req);
             const query = parsedQuery ?? this.getSearchQuery(req);
 
@@ -1033,7 +1041,7 @@ export function createSearch(context: AppContext) {
                                 title: titleSection || '',
                                 hidden: shouldHide,
                             })
-                            .catch((error) => log.error('Error inserting bookmark', { error }));
+                            .catch(onRejection('Error inserting bookmark'));
 
                         timer.stop({ outcome: 'system-bang', trigger, action: 'bookmark-created' });
 
@@ -1101,11 +1109,13 @@ export function createSearch(context: AppContext) {
                     }
 
                     let bangTrigger: string;
+                    const { ValidationError } = context.errors;
 
                     try {
                         bangTrigger = validateActionShortcut(context, rawTrigger, bangUrl);
                     } catch (error) {
-                        if (!(error instanceof context.errors.ValidationError)) {throw error;}
+                        if (!(error instanceof ValidationError)) {throw error;}
+
                         timer.stop({ outcome: 'error', trigger, error: 'invalid-shortcut' });
 
                         return this.goBackWithValidationAlert(
@@ -1190,13 +1200,11 @@ export function createSearch(context: AppContext) {
 
                     void context.utils.util
                         .insertPageTitle({
-                            actionId: bangs[0].id,
+                            actionId: bangs[0]?.id,
                             url: bangUrl,
                             req,
                         })
-                        .catch((error) =>
-                            log.error('Error inserting page title', { error, url: bangUrl }),
-                        );
+                        .catch(onRejection('Error inserting page title', bangUrl));
 
                     context.utils.util.prefetchAssets(bangUrl);
 
@@ -1224,8 +1232,8 @@ export function createSearch(context: AppContext) {
                         );
                     }
 
-                    let deletedBangs = 0;
-                    let deletedTabs = 0;
+                    let deletedBangs: number;
+                    let deletedTabs: number;
 
                     try {
                         deletedBangs = await context
@@ -1303,19 +1311,17 @@ export function createSearch(context: AppContext) {
                     try {
                         existingBang = await context
                             .db('bangs')
-                            .select('bangs.*')
                             .where({
-                                'bangs.user_id': user.id,
-                                'bangs.trigger': oldTrigger,
+                                user_id: user.id,
+                                trigger: oldTrigger,
                             })
                             .first();
 
                         existingTab = await context
                             .db('tabs')
-                            .select('tabs.*')
                             .where({
-                                'tabs.user_id': user.id,
-                                'tabs.trigger': oldTrigger,
+                                user_id: user.id,
+                                trigger: oldTrigger,
                             })
                             .first();
                     } catch (error) {
@@ -1453,11 +1459,8 @@ export function createSearch(context: AppContext) {
                                         url: bangUpdates.url || '',
                                         req,
                                     })
-                                    .catch((error) =>
-                                        log.error('Error inserting page title', {
-                                            error,
-                                            url: bangUpdates.url,
-                                        }),
+                                    .catch(
+                                        onRejection('Error inserting page title', bangUpdates.url),
                                     );
 
                                 context.utils.util.prefetchAssets(bangUpdates.url);
@@ -1677,10 +1680,7 @@ export function createSearch(context: AppContext) {
                                 content: content || null,
                                 reminder_type: timing.type,
                                 frequency: timing.frequency,
-                                due_date:
-                                    timing.nextDue instanceof Date
-                                        ? timing.nextDue.toISOString()
-                                        : timing.nextDue,
+                                due_date: timing.nextDue.toISOString(),
                             })
                             .returning('id');
 
@@ -1691,16 +1691,11 @@ export function createSearch(context: AppContext) {
                         ) {
                             void context.utils.util
                                 .insertPageTitle({
-                                    reminderId: createdReminder.id,
+                                    reminderId: createdReminder?.id,
                                     url: content,
                                     req,
                                 })
-                                .catch((error) =>
-                                    log.error('Error inserting page title', {
-                                        error,
-                                        url: content,
-                                    }),
-                                );
+                                .catch(onRejection('Error inserting page title', content));
                         }
                     } catch (error) {
                         log.error('reminder creation failed', { error });
@@ -1732,9 +1727,7 @@ export function createSearch(context: AppContext) {
                         userId: user.id,
                         bangId: customBang.id,
                     })
-                    .catch((error) =>
-                        log.error('Error updating user bang last read at', { error }),
-                    );
+                    .catch(onRejection('Error updating user bang last read at'));
 
                 if (customBang.action_type === 'search') {
                     let url = customBang.url;
@@ -1763,7 +1756,8 @@ export function createSearch(context: AppContext) {
 
                         if (!verifiedTime || verifiedTime < Date.now()) {
                             const safeUrl = context.utils.html.escapeHtml(customBang.url);
-                            const csrfToken = res.locals.csrfToken || '';
+                            const rawCsrfToken: unknown = res.locals.csrfToken;
+                            const csrfToken = csrfTokenSchema.parse(rawCsrfToken);
 
                             timer.stop({
                                 outcome: 'user-bang',

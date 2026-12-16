@@ -1,14 +1,15 @@
 import bcrypt from 'bcrypt';
 import { dayjs } from '../../libs.js';
 import { createLogger } from '../../utils/logger.js';
+import type { Action, Reminder } from '../../type.js';
 import type { Knex } from 'knex';
 
 const logger = createLogger({ service: 'seeds' });
 
 export async function seed(knex: Knex): Promise<void> {
     try {
-        const [result] = await knex('users').count('* as count');
-        const count = Number(result?.count ?? 0);
+        const result = await knex('users').count('*', { as: 'count' });
+        const count = Number(result[0]?.count ?? 0);
 
         if (count > 0) {
             return;
@@ -35,21 +36,25 @@ export async function seed(knex: Knex): Promise<void> {
                 timezone: 'America/Chicago',
                 theme: 'system',
                 hidden_items_password: hiddenPassword,
-                column_preferences: JSON.stringify({
+                column_preferences: {
                     bookmarks: {
                         title: true,
                         url: true,
                         default_per_page: 10,
                         created_at: true,
                         pinned: true,
+                        hidden: true,
                     },
                     actions: {
                         name: true,
                         trigger: true,
                         url: true,
+                        action_type: true,
                         default_per_page: 10,
                         last_read_at: true,
+                        usage_count: true,
                         created_at: true,
+                        hidden: true,
                     },
                     notes: {
                         title: true,
@@ -58,6 +63,7 @@ export async function seed(knex: Knex): Promise<void> {
                         created_at: true,
                         pinned: true,
                         view_type: 'table',
+                        hidden: true,
                     },
                     tabs: {
                         title: true,
@@ -70,6 +76,7 @@ export async function seed(knex: Knex): Promise<void> {
                         title: true,
                         content: true,
                         due_date: true,
+                        next_due: true,
                         frequency: true,
                         default_per_page: 10,
                         created_at: true,
@@ -84,12 +91,16 @@ export async function seed(knex: Knex): Promise<void> {
                         email_verified_at: true,
                         created_at: true,
                     },
-                }),
+                },
                 email_verified_at: knex.fn.now(),
             })
             .returning('*');
 
-        const bangs = [
+        if (!user) {
+            throw new Error('Admin user seeding failed');
+        }
+
+        const bangs: Array<Action> = [
             {
                 user_id: user.id,
                 trigger: '!g',
@@ -360,19 +371,25 @@ Today was an interesting day...
             ])
             .returning('*');
 
+        const [firstTab, secondTab] = tabs;
+
+        if (!firstTab?.id || !secondTab?.id) {
+            throw new Error('Tab group seeding failed');
+        }
+
         const tabItems = [
             {
-                tab_id: tabs[0].id,
+                tab_id: firstTab.id,
                 title: 'GitHub - Where the world builds software',
                 url: 'https://github.com',
             },
             {
-                tab_id: tabs[0].id,
+                tab_id: firstTab.id,
                 title: 'MDN Web Docs',
                 url: 'https://developer.mozilla.org',
             },
             {
-                tab_id: tabs[1].id,
+                tab_id: secondTab.id,
                 title: 'rick roll',
                 url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
             },
@@ -390,7 +407,7 @@ Today was an interesting day...
             .add(10, 'minute') // 10 minutes from now
             .format('YYYY-MM-DD HH:mm:ss');
 
-        const reminders = [
+        const reminders: Array<Reminder> = [
             {
                 user_id: user.id,
                 title: 'Daily Spotify Playlist',

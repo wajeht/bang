@@ -482,10 +482,10 @@ export function createUtil(context: AppContext) {
         ): Promise<Bookmark | null> {
             try {
                 if (title) {
-                    return await db('bookmarks').where({ user_id: userId, url, title }).first();
+                    return (await db('bookmarks').where({ user_id: userId, url, title }).first()) ?? null;
                 }
 
-                return await db('bookmarks').where({ user_id: userId, url }).first();
+                return (await db('bookmarks').where({ user_id: userId, url }).first()) ?? null;
             } catch (error) {
                 logger.error('Error checking duplicate bookmark URL', { error, url });
 
@@ -520,8 +520,8 @@ export function createUtil(context: AppContext) {
                     .returning('*');
 
                 if (!title) {
-                    void this.insertPageTitle({ bookmarkId: bookmark.id, url, req }).catch(
-                        (error) => logger.error('Error inserting page title', { error, url }),
+                    void this.insertPageTitle({ bookmarkId: bookmark?.id, url, req }).catch(
+                        (error: unknown) => logger.error('Error inserting page title', { error, url }),
                     );
                 }
 
@@ -651,7 +651,9 @@ export function createUtil(context: AppContext) {
                     .select('id', 'trigger', 'title', 'created_at', 'updated_at')
                     .orderBy('created_at', 'asc');
 
-                const tabIds = tabs.map((tab: any) => tab.id);
+                const tabIds = tabs
+                    .map((tab) => tab.id)
+                    .filter((id): id is number => id !== undefined);
 
                 if (tabIds.length === 0) {
                     return [];
@@ -662,12 +664,15 @@ export function createUtil(context: AppContext) {
                     .select('tab_id', 'title', 'url', 'created_at', 'updated_at')
                     .orderBy('created_at', 'asc');
 
-                const itemsByTabId = tabItems.reduce((acc: any, item: any) => {
-                    if (!acc[item.tab_id]) {
-                        acc[item.tab_id] = [];
-                    }
-
-                    acc[item.tab_id].push({
+                const itemsByTabId = tabItems.reduce<
+                    Record<number, Array<{
+                        title: string;
+                        url: string;
+                        created_at?: string;
+                        updated_at?: string;
+                    }>>
+                >((acc, item) => {
+                    (acc[item.tab_id] ??= []).push({
                         title: item.title,
                         url: item.url,
                         created_at: item.created_at,
@@ -677,12 +682,12 @@ export function createUtil(context: AppContext) {
                     return acc;
                 }, {});
 
-                return tabs.map((tab: any) => ({
+                return tabs.map((tab) => ({
                     trigger: tab.trigger,
                     title: tab.title,
                     created_at: tab.created_at,
                     updated_at: tab.updated_at,
-                    items: itemsByTabId[tab.id] || [],
+                    items: tab.id === undefined ? [] : (itemsByTabId[tab.id] ?? []),
                 }));
             };
 
@@ -812,26 +817,13 @@ export function createUtil(context: AppContext) {
                 throw new errors.NotFoundError(`${type} not found`);
             }
 
-            switch (type) {
-                case 'bookmarks':
-                    await db('tab_items').insert({
-                        tab_id,
-                        title: item.title,
-                        url: item.url,
-                    });
-                    break;
-                case 'bangs':
-                    await db('tab_items').insert({
-                        tab_id,
-                        title: item.name,
-                        url: item.url,
-                    });
-                    break;
-                default:
-                    throw new errors.ValidationError({
-                        type: 'Invalid type, must be either "bookmarks" or "bangs"',
-                    });
-            }
+            const title = 'title' in item ? item.title : item.name;
+
+            await db('tab_items').insert({
+                tab_id,
+                title,
+                url: item.url,
+            });
         },
     };
 }

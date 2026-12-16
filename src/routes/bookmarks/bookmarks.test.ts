@@ -49,8 +49,8 @@ describe('Bookmarks Routes', () => {
                     { timeout: 1000 },
                 );
 
-                expect(bookmark.title).toBe('Hidden Bookmark');
-                expect(bookmark.hidden).toBe(1);
+                expect(bookmark?.title).toBe('Hidden Bookmark');
+                expect(bookmark?.hidden).toBe(1);
             });
 
             it('should exclude hidden bookmarks from listing', async () => {
@@ -157,7 +157,7 @@ describe('Bookmarks Routes', () => {
                     .expect(302);
 
                 const updatedBookmark = await db('bookmarks').where({ id: bookmark.id }).first();
-                expect(updatedBookmark.hidden).toBe(1);
+                expect(updatedBookmark?.hidden).toBe(1);
             });
 
             it('should reject hiding bookmark without global password', async () => {
@@ -183,7 +183,7 @@ describe('Bookmarks Routes', () => {
                     .expect(302); // Will redirect with error flash message
 
                 const bookmark2 = await db('bookmarks').where({ id: bookmark.id }).first();
-                expect(bookmark2.hidden).toBe(0);
+                expect(bookmark2?.hidden).toBe(0);
             });
         });
 
@@ -240,8 +240,8 @@ describe('Bookmarks Routes', () => {
                 expect(response.body.message).toContain('pinned successfully');
 
                 const updatedBookmark = await db('bookmarks').where({ id: bookmark.id }).first();
-                expect(updatedBookmark.pinned).toBe(1);
-                expect(updatedBookmark.hidden).toBe(1); // Should remain hidden
+                expect(updatedBookmark?.pinned).toBe(1);
+                expect(updatedBookmark?.hidden).toBe(1); // Should remain hidden
             });
         });
 
@@ -274,7 +274,7 @@ describe('Bookmarks Routes', () => {
                     .expect(302);
 
                 const updatedBookmark = await db('bookmarks').where({ id: bookmark.id }).first();
-                expect(updatedBookmark.hidden).toBe(1);
+                expect(updatedBookmark?.hidden).toBe(1);
 
                 await agent
                     .post(`/bookmarks/${bookmark.id}/hide`)
@@ -283,7 +283,7 @@ describe('Bookmarks Routes', () => {
                     .expect(302);
 
                 const unhiddenBookmark = await db('bookmarks').where({ id: bookmark.id }).first();
-                expect(unhiddenBookmark.hidden).toBe(0);
+                expect(unhiddenBookmark?.hidden).toBe(0);
             });
 
             it('should reject hiding bookmark without global password', async () => {
@@ -305,7 +305,7 @@ describe('Bookmarks Routes', () => {
                     .expect(302);
 
                 const unchangedBookmark = await db('bookmarks').where({ id: bookmark.id }).first();
-                expect(unchangedBookmark.hidden).toBe(0);
+                expect(unchangedBookmark?.hidden).toBe(0);
             });
 
             it('should preserve showHidden query param in redirect', async () => {
@@ -371,7 +371,7 @@ describe('Bookmarks Routes', () => {
                 expect(response.body.message).toContain('hidden successfully');
 
                 const updatedBookmark = await db('bookmarks').where({ id: bookmark.id }).first();
-                expect(updatedBookmark.hidden).toBe(1);
+                expect(updatedBookmark?.hidden).toBe(1);
             });
 
             it('should reject hiding via API without global password', async () => {
@@ -391,7 +391,7 @@ describe('Bookmarks Routes', () => {
                 expect(response.body.message).toContain('Validation');
 
                 const unchangedBookmark = await db('bookmarks').where({ id: bookmark.id }).first();
-                expect(unchangedBookmark.hidden).toBe(0);
+                expect(unchangedBookmark?.hidden).toBe(0);
             });
 
             it('should return 404 for non-existent bookmark via API', async () => {
@@ -551,7 +551,7 @@ describe('Bookmarks Routes', () => {
                 );
 
                 expect(
-                    bookmarks.map((b: any) => b.title).sort((a, b) => a.localeCompare(b)),
+                    bookmarks.map((b) => b.title).sort((a, b) => a.localeCompare(b)),
                 ).toEqual(['Different Title', 'Original Title']);
             });
 
@@ -630,7 +630,7 @@ describe('Bookmarks Routes', () => {
                 );
 
                 expect(
-                    bookmarks.map((b: any) => b.title).sort((a, b) => a.localeCompare(b)),
+                    bookmarks.map((b) => b.title).sort((a, b) => a.localeCompare(b)),
                 ).toEqual(['Different Title', 'Original Title']);
             });
 

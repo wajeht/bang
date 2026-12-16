@@ -1,5 +1,18 @@
 import type { Request, Response } from 'express';
+import type { ParamsDictionary } from 'express-serve-static-core';
 import type { AppContext } from '../../type.js';
+
+type LoginBody = {
+    email?: string;
+};
+
+type VerifyHiddenPasswordBody = {
+    password?: string;
+    resource_type?: string;
+    resource_id?: string;
+    original_query?: string;
+    redirect_url?: string;
+};
 
 export function createAuthRouter(ctx: AppContext) {
     const router = ctx.libs.express.Router();
@@ -8,7 +21,7 @@ export function createAuthRouter(ctx: AppContext) {
         if ((req.session && req.session.user) || req.user) {
             req.session.user = null;
             req.user = undefined;
-            req.session.destroy((error) => {
+            req.session.destroy((error: Error | undefined) => {
                 if (error) {
                     throw new ctx.errors.HttpError(500, error.message, req);
                 }
@@ -18,7 +31,7 @@ export function createAuthRouter(ctx: AppContext) {
         return res.redirect(`/?toast=${encodeURIComponent('✌️ see ya!')}`);
     });
 
-    router.post('/login', ctx.middleware.cap, async (req: Request, res: Response) => {
+    router.post('/login', ctx.middleware.cap, async (req: Request<ParamsDictionary, Response, LoginBody>, res: Response) => {
         const { email } = req.body;
 
         if (!email) {
@@ -81,7 +94,9 @@ export function createAuthRouter(ctx: AppContext) {
                 if (refererUrl.host === appUrl.host) {
                     return res.redirect(refererUrl.pathname + refererUrl.search);
                 }
-            } catch {}
+            } catch {
+                // Referer parsing is best-effort; fall through to the default redirect.
+            }
         }
 
         return res.redirect('/');
@@ -110,6 +125,10 @@ export function createAuthRouter(ctx: AppContext) {
                 .where({ id: user.id })
                 .update({ email_verified_at: ctx.db.fn.now() })
                 .returning('*');
+
+            if (!user) {
+                throw new ctx.errors.ValidationError({ email: 'User not found' });
+            }
         }
 
         user.is_admin = Boolean(user.is_admin);
@@ -122,7 +141,7 @@ export function createAuthRouter(ctx: AppContext) {
 
         const redirectTo = req.session.redirectTo || '/actions';
 
-        req.session.regenerate((err) => {
+        req.session.regenerate((err: Error | undefined) => {
             if (err) {
                 ctx.logger.error('Failed to regenerate session', { error: err });
                 throw new ctx.errors.HttpError(500, 'Session error', req);
@@ -132,7 +151,7 @@ export function createAuthRouter(ctx: AppContext) {
             req.session.user = parsedUser;
             req.session.userCachedAt = Date.now();
 
-            req.session.save((saveErr) => {
+            req.session.save((saveErr: Error | undefined) => {
                 if (saveErr) {
                     ctx.logger.error('Failed to save session', { error: saveErr });
                 }
@@ -147,7 +166,7 @@ export function createAuthRouter(ctx: AppContext) {
     router.post(
         '/verify-hidden-password',
         ctx.middleware.authentication,
-        async (req: Request, res: Response) => {
+        async (req: Request<ParamsDictionary, Response, VerifyHiddenPasswordBody>, res: Response) => {
             const { password, resource_type, resource_id, original_query } = req.body;
             const user = ctx.utils.request.requireUser(req.session.user);
             const redirect_url = req.body.redirect_url || req.headers.referer || '/';
@@ -217,7 +236,7 @@ export function createAuthRouter(ctx: AppContext) {
             req.session.hiddenItemsVerified = true;
             req.session.hiddenItemsVerifiedAt = now;
 
-            req.session.save((err) => {
+            req.session.save((err: Error | undefined) => {
                 if (err) {
                     ctx.logger.error(
                         'Failed to save session after hidden items verification: %o',

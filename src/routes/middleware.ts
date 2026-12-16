@@ -1,6 +1,19 @@
 import type { Request, Response, NextFunction } from 'express';
-import type { LayoutOptions, User, AppContext } from '../type.js';
+import type { ParamsDictionary } from 'express-serve-static-core';
+import type { z } from 'zod';
+import type { LayoutOptions, Settings, User, AppContext } from '../type.js';
+import { HttpError, ValidationError } from '../error.js';
 import { SqliteSessionStore } from '../db/session-store.js';
+
+type SessionInputBody = Record<string, z.core.util.JSONType>;
+
+type CsrfTokenBody = {
+    csrfToken?: string;
+};
+
+type CapTokenBody = {
+    'cap-token'?: string;
+};
 
 export function createRequestLoggerMiddleware(ctx: AppContext) {
     return (req: Request, res: Response, next: NextFunction) => {
@@ -39,7 +52,12 @@ export function createNotFoundMiddleware(ctx: AppContext) {
 }
 
 export function createErrorMiddleware(ctx: AppContext) {
-    return async (error: Error, req: Request, res: Response, _next: NextFunction) => {
+    return async (
+        error: Error,
+        req: Request<ParamsDictionary, Response, SessionInputBody>,
+        res: Response,
+        _next: NextFunction,
+    ) => {
         const logger = req.logger || ctx.logger;
         logger.error(`${req.method} ${req.path} - ${error.message}`, {
             error,
@@ -49,14 +67,14 @@ export function createErrorMiddleware(ctx: AppContext) {
 
         if ('code' in error && error.code === 'EBADCSRFTOKEN') {
             error = new ctx.errors.HttpError(403, error.message, req);
-        } else if (!(error instanceof ctx.errors.HttpError)) {
+        } else if (!(error instanceof HttpError)) {
             error = new ctx.errors.HttpError(500, error.message, req);
-        } else if (error instanceof ctx.errors.HttpError && !error.request) {
+        } else if (error instanceof HttpError && !error.request) {
             error.request = req;
         }
 
         const httpError =
-            error instanceof ctx.errors.HttpError
+            error instanceof HttpError
                 ? error
                 : new ctx.errors.HttpError(500, error.message, req);
 
@@ -67,26 +85,25 @@ export function createErrorMiddleware(ctx: AppContext) {
             'The server encountered an internal error or misconfiguration and was unable to complete your request';
 
         if (ctx.utils.request.isApiRequest(req)) {
-            const responsePayload: any = {
-                message: statusCode === 422 ? 'Validation errors' : message,
-            };
+            let details: Record<string, string> | string | undefined;
 
             if (statusCode === 422) {
-                if (httpError instanceof ctx.errors.ValidationError) {
-                    responsePayload.details = httpError.errors;
-                } else {
-                    responsePayload.details = message;
-                }
+                details = httpError instanceof ValidationError ? httpError.errors : message;
             }
 
-            res.status(statusCode).json(responsePayload);
+            res
+                .status(statusCode)
+                .json({
+                    message: statusCode === 422 ? 'Validation errors' : message,
+                    details,
+                });
 
             return;
         }
 
         if (statusCode === 422) {
             if (req.session) {
-                if (httpError instanceof ctx.errors.ValidationError) {
+                if (httpError instanceof ValidationError) {
                     req.session.errors = httpError.errors;
                 } else {
                     req.session.errors = { general: message };
@@ -109,9 +126,9 @@ export function createErrorMiddleware(ctx: AppContext) {
         }
 
         if (!res.locals.state) {
-            createSetupAppLocals(ctx)(req, res);
+            const state = createSetupAppLocals(ctx)(req, res);
             // Load branding for error pages
-            res.locals.state.branding = await ctx.models.settings.getBranding();
+            state.branding = await ctx.models.settings.getBranding();
         }
 
         if (res.locals.csrfToken === undefined) {
@@ -230,7 +247,7 @@ export function createSessionMiddleware(ctx: AppContext) {
     });
 }
 
-let cachedStaticLocals: {
+type CachedStaticLocals = {
     copyRightYear: number;
     version: { style: string | number; script: string | number };
     utils: Pick<
@@ -243,34 +260,51 @@ let cachedStaticLocals: {
         > &
         Pick<AppContext['utils']['validation'], 'isUrlLike'> &
         Pick<AppContext['utils']['date'], 'formatDateInTimezone'>;
-} | null = null;
+};
+
+type AppState = {
+    cap_api_endpoint: string;
+    env: string;
+    user?: User;
+    copyRightYear: number;
+    input: Record<string, z.core.util.JSONType>;
+    errors: Record<string, string>;
+    flash: Record<'success' | 'error' | 'info' | 'warning', Array<string>>;
+    version: { style: string | number; script: string | number };
+    branding?: Awaited<ReturnType<Settings['getBranding']>>;
+};
+
+let cachedStaticLocals: CachedStaticLocals | null = null;
+
+function buildCachedStaticLocals(ctx: AppContext): CachedStaticLocals {
+    const isProd = ctx.config.app.env === 'production';
+    const assetVersions = isProd ? ctx.utils.assets.getAssetVersions() : null;
+
+    return {
+        copyRightYear: ctx.libs.dayjs().year(),
+        version: {
+            style: assetVersions?.style ?? Math.random(),
+            script: assetVersions?.script ?? Math.random(),
+        },
+        utils: {
+            serializeForScript: ctx.utils.html.serializeForScript,
+            nl2br: ctx.utils.html.nl2br,
+            truncateString: ctx.utils.util.truncateString,
+            capitalize: ctx.utils.util.capitalize,
+            getFaviconUrl: ctx.utils.util.getFaviconUrl,
+            getScreenshotUrl: ctx.utils.util.getScreenshotUrl,
+            isUrlLike: ctx.utils.validation.isUrlLike,
+            stripHtmlTags: ctx.utils.html.stripHtmlTags,
+            highlightSearchTerm: ctx.utils.html.highlightSearchTerm,
+            formatDateInTimezone: ctx.utils.date.formatDateInTimezone,
+        },
+    };
+}
 
 export function createSetupAppLocals(ctx: AppContext) {
-    if (!cachedStaticLocals) {
-        const isProd = ctx.config.app.env === 'production';
-        const assetVersions = isProd ? ctx.utils.assets.getAssetVersions() : null;
-        cachedStaticLocals = {
-            copyRightYear: ctx.libs.dayjs().year(),
-            version: {
-                style: assetVersions?.style ?? Math.random(),
-                script: assetVersions?.script ?? Math.random(),
-            },
-            utils: {
-                serializeForScript: ctx.utils.html.serializeForScript,
-                nl2br: ctx.utils.html.nl2br,
-                truncateString: ctx.utils.util.truncateString,
-                capitalize: ctx.utils.util.capitalize,
-                getFaviconUrl: ctx.utils.util.getFaviconUrl,
-                getScreenshotUrl: ctx.utils.util.getScreenshotUrl,
-                isUrlLike: ctx.utils.validation.isUrlLike,
-                stripHtmlTags: ctx.utils.html.stripHtmlTags,
-                highlightSearchTerm: ctx.utils.html.highlightSearchTerm,
-                formatDateInTimezone: ctx.utils.date.formatDateInTimezone,
-            },
-        };
-    }
+    const staticLocals = (cachedStaticLocals ??= buildCachedStaticLocals(ctx));
 
-    return (req: Request, res: Response) => {
+    return (req: Request, res: Response): AppState => {
         // Ensure column_preferences is always parsed for session user
         const sessionUser = req.session?.user;
 
@@ -283,11 +317,11 @@ export function createSetupAppLocals(ctx: AppContext) {
               }
             : undefined;
 
-        res.locals.state = {
+        const state: AppState = {
             cap_api_endpoint: `${ctx.config.cap.apiUrl}/${ctx.config.cap.siteKey}/`,
             env: ctx.config.app.env,
             user: req.user ?? userWithParsedPrefs,
-            copyRightYear: cachedStaticLocals!.copyRightYear,
+            copyRightYear: staticLocals.copyRightYear,
             input: req.session?.input || {},
             errors: req.session?.errors || {},
             flash: {
@@ -296,25 +330,30 @@ export function createSetupAppLocals(ctx: AppContext) {
                 info: req.flash ? req.flash('info') : [],
                 warning: req.flash ? req.flash('warning') : [],
             },
-            version: cachedStaticLocals!.version,
+            version: staticLocals.version,
         };
 
-        res.locals.utils = cachedStaticLocals!.utils;
+        res.locals.state = state;
+        res.locals.utils = staticLocals.utils;
+
+        return state;
     };
 }
 
 export function createCsrfMiddleware(ctx: AppContext) {
     const { csrfSynchronisedProtection, generateToken, getTokenFromState } = ctx.libs.csrfSync({
-        getTokenFromRequest: (req: Request) => {
+        getTokenFromRequest: (req: Request<ParamsDictionary, Response, CsrfTokenBody>) => {
             if (req.body && req.body.csrfToken) {
                 return req.body.csrfToken;
             }
 
-            if (req.headers['x-csrf-token']) {
-                return req.headers['x-csrf-token'];
+            const header = req.headers['x-csrf-token'];
+
+            if (Array.isArray(header)) {
+                return header[0];
             }
 
-            return undefined;
+            return header || undefined;
         },
         errorConfig: {
             statusCode: 403,
@@ -347,7 +386,7 @@ export function createCsrfMiddleware(ctx: AppContext) {
 
                 // Persist newly generated tokens. The session middleware handles subsequent changes.
                 if (req.session && previousToken !== res.locals.csrfToken) {
-                    req.session.save((err) => {
+                    req.session.save((err: Error | undefined) => {
                         if (err) {
                             ctx.logger
                                 .tag('middleware', 'csrf')
@@ -373,7 +412,11 @@ export function createCsrfMiddleware(ctx: AppContext) {
 export function createAppLocalStateMiddleware(ctx: AppContext) {
     const FORM_DATA_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 
-    return async (req: Request, res: Response, next: NextFunction) => {
+    return async (
+        req: Request<ParamsDictionary, Response, SessionInputBody>,
+        res: Response,
+        next: NextFunction,
+    ) => {
         try {
             // Skip for API routes - they don't need template locals
             if (req.path.startsWith('/api/')) {
@@ -400,10 +443,10 @@ export function createAppLocalStateMiddleware(ctx: AppContext) {
                 req.session.input = req.body;
             }
 
-            createSetupAppLocals(ctx)(req, res);
+            const state = createSetupAppLocals(ctx)(req, res);
 
             // Load branding settings from database (cached in repository)
-            res.locals.state.branding = await ctx.models.settings.getBranding();
+            state.branding = await ctx.models.settings.getBranding();
 
             // Clear session input and errors after setting locals
             // This ensures they're available for the current request only
@@ -447,7 +490,7 @@ export function createAuthenticationMiddleware(ctx: AppContext) {
 
                     // If user exists in session but not in DB, clear the session
                     if (!user) {
-                        req.session.destroy((err) => {
+                        req.session.destroy((err: Error | undefined) => {
                             if (err) {
                                 ctx.logger
                                     .tag('middleware', 'auth')
@@ -522,7 +565,7 @@ export function createRateLimitMiddleware(ctx: AppContext) {
         max: 100, // Limit each IP to 100 requests per windowMs
         standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
         legacyHeaders: false, // Disable the `X-RateLimit-*` headers
-        handler: async (req: Request, res: Response) => {
+        handler: (req: Request, res: Response) => {
             if (ctx.utils.request.isApiRequest(req)) {
                 return res.json({ message: 'Too many requests, please try again later.' });
             }
@@ -546,7 +589,11 @@ export function createLayoutMiddleware(options: LayoutOptions = {}) {
 }
 
 export function createCapMiddleware(ctx: AppContext) {
-    return async function capMiddleware(req: Request, _res: Response, next: NextFunction) {
+    return async function capMiddleware(
+        req: Request<ParamsDictionary, Response, CapTokenBody>,
+        _res: Response,
+        next: NextFunction,
+    ) {
         try {
             if (ctx.config.app.env !== 'production') {
                 req.logger.tag('middleware', 'cap').info('Skipping in non-production environment');
@@ -592,6 +639,6 @@ export function createStaticAssetsMiddleware(ctx: AppContext) {
     return (req: Request, res: Response, next: NextFunction) => {
         if (req.path === '/') {return next();}
 
-        return serve(req, res, next);
+        serve(req, res, next);
     };
 }
