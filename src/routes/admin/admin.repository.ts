@@ -14,7 +14,7 @@ export function createUsersRepository(ctx: AppContext) {
                     );
                 }
 
-                return user;
+                return user ?? null;
             } catch {
                 return null;
             }
@@ -31,7 +31,7 @@ export function createUsersRepository(ctx: AppContext) {
                     );
                 }
 
-                return user;
+                return user ?? null;
             } catch {
                 return null;
             }

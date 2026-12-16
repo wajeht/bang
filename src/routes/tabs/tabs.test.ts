@@ -1,5 +1,6 @@
 import { authenticateAgent, authenticateApiAgent } from '../../tests/api-test-utils.js';
 import { db, app, ctx } from '../../tests/test-setup.js';
+import { libs } from '../../libs.js';
 import { describe, it, expect, vi } from 'vite-plus/test';
 
 describe('Tabs Routes', () => {
@@ -29,7 +30,7 @@ describe('Tabs Routes', () => {
 
                 await agent
                     .post('/tabs/delete')
-                    .send({ id: [tab1.id.toString(), tab2.id.toString()] })
+                    .send({ id: [tab1.id?.toString(), tab2.id?.toString()] })
                     .expect(302);
 
                 const remainingTabs = await db('tabs').where({ user_id: user.id });
@@ -62,7 +63,7 @@ describe('Tabs Routes', () => {
 
                 await agent
                     .post('/tabs/delete')
-                    .send({ id: [userTab.id.toString(), otherTab.id.toString()] })
+                    .send({ id: [userTab.id?.toString(), otherTab.id?.toString()] })
                     .expect(302);
 
                 const userTabs = await db('tabs').where({ user_id: user.id });
@@ -93,7 +94,7 @@ describe('Tabs Routes', () => {
 
                 const response = await agent
                     .post('/api/tabs/delete')
-                    .send({ id: [tab1.id.toString(), tab2.id.toString()] })
+                    .send({ id: [tab1.id?.toString(), tab2.id?.toString()] })
                     .expect(200);
 
                 expect(response.body.message).toContain('2 tab groups deleted successfully');
@@ -112,7 +113,7 @@ describe('Tabs Routes', () => {
 
                 const response = await agent
                     .post('/api/tabs/delete')
-                    .send({ id: [tab1.id.toString(), '99999'] })
+                    .send({ id: [tab1.id?.toString(), '99999'] })
                     .expect(200);
 
                 expect(response.body.data.deletedCount).toBe(1);
@@ -221,7 +222,7 @@ describe('Tabs Routes', () => {
                 .expect(404);
 
             const item = await db('tab_items').where({ id: otherTabItem.id }).first();
-            expect(item.title).toBe('Original Title');
+            expect(item?.title).toBe('Original Title');
         });
     });
 
@@ -358,29 +359,41 @@ describe('Tabs Routes', () => {
 
     describe('Database Indexes', () => {
         it('should have index on tab_items.tab_id for efficient JOINs', async () => {
-            const indexes = await db.raw(
+            const rawIndexes: unknown = await db.raw(
                 "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='tab_items'",
             );
 
-            const indexNames = indexes.map((idx: any) => idx.name);
+            const indexNames = libs.z
+                .array(libs.z.object({ name: libs.z.string() }))
+                .parse(rawIndexes)
+                .map((idx) => idx.name);
+
             expect(indexNames).toContain('tab_items_tab_id_idx');
         });
 
         it('should have composite index on tab_items for sorting', async () => {
-            const indexes = await db.raw(
+            const rawIndexes: unknown = await db.raw(
                 "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='tab_items'",
             );
 
-            const indexNames = indexes.map((idx: any) => idx.name);
+            const indexNames = libs.z
+                .array(libs.z.object({ name: libs.z.string() }))
+                .parse(rawIndexes)
+                .map((idx) => idx.name);
+
             expect(indexNames).toContain('tab_items_tab_id_created_idx');
         });
 
         it('should have index on tabs for user queries', async () => {
-            const indexes = await db.raw(
+            const rawIndexes: unknown = await db.raw(
                 "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='tabs'",
             );
 
-            const indexNames = indexes.map((idx: any) => idx.name);
+            const indexNames = libs.z
+                .array(libs.z.object({ name: libs.z.string() }))
+                .parse(rawIndexes)
+                .map((idx) => idx.name);
+
             expect(indexNames).toContain('tabs_user_created_idx');
         });
 

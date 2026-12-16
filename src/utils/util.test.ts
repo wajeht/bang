@@ -1,17 +1,17 @@
 import { createUserFixture } from '../tests/test-db.js';
 import { createRequestFixture } from '../tests/http-fixtures.js';
 import path from 'node:path';
-import { createUtil } from './util.js';
+import type { createUtil } from './util.js';
 import { libs } from '../libs.js';
 import fs from 'node:fs/promises';
 
 import { config } from '../config.js';
-import { createAuth } from './auth.js';
-import { createHtml } from './html.js';
-import { createDate } from './date.js';
-import { createRequest } from './request.js';
+import type { createAuth } from './auth.js';
+import type { createHtml } from './html.js';
+import type { createDate } from './date.js';
+import type { createRequest } from './request.js';
 import { db, ctx } from '../tests/test-setup.js';
-import { createValidation } from './validation.js';
+import type { createValidation } from './validation.js';
 import type { BookmarkToExport } from '../type.js';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
@@ -71,11 +71,8 @@ describe.concurrent('isValidUrl', () => {
     });
 
     it('should return false for non-string inputs', () => {
-        // @ts-ignore to simulate incorrect input
         expect(validationUtils.isValidUrl(null)).toBeFalsy();
-        // @ts-ignore to simulate incorrect input
         expect(validationUtils.isValidUrl(undefined)).toBeFalsy();
-        // @ts-ignore to simulate incorrect input
         expect(validationUtils.isValidUrl(123)).toBeFalsy();
     });
 });
@@ -114,11 +111,8 @@ describe.concurrent('isUrlLike', () => {
     });
 
     it('should return false for non-string inputs', () => {
-        // @ts-ignore to simulate incorrect input
         expect(validationUtils.isUrlLike(null)).toBeFalsy();
-        // @ts-ignore to simulate incorrect input
         expect(validationUtils.isUrlLike(undefined)).toBeFalsy();
-        // @ts-ignore to simulate incorrect input
         expect(validationUtils.isUrlLike(123)).toBeFalsy();
     });
 
@@ -223,7 +217,7 @@ describe.concurrent('createBookmarkHTML', () => {
     it('should create correct HTML for a single bookmark', () => {
         const bm: BookmarkToExport = {
             url: 'https://example.com',
-            add_date: 1695748000,
+            add_date: 1_695_748_000,
             title: 'Example',
         };
 
@@ -234,15 +228,15 @@ describe.concurrent('createBookmarkHTML', () => {
 
 describe.concurrent('createBookmarksDocument', () => {
     it('should create a complete bookmarks document', () => {
-        const bms: BookmarkToExport[] = [
+        const bms: Array<BookmarkToExport> = [
             {
                 url: 'https://example.com',
-                add_date: 1695748000,
+                add_date: 1_695_748_000,
                 title: 'Example',
             },
             {
                 url: 'https://another.com',
-                add_date: 1695752000,
+                add_date: 1_695_752_000,
                 title: 'Another Example',
             },
         ];
@@ -263,7 +257,7 @@ describe.concurrent('createBookmarksDocument', () => {
     });
 
     it('should create an empty document for no bookmarks', () => {
-        const bm: BookmarkToExport[] = [];
+        const bm: Array<BookmarkToExport> = [];
 
         const expectedDocument = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
 	<!-- This is an automatically generated file.
@@ -275,8 +269,8 @@ describe.concurrent('createBookmarksDocument', () => {
 	<DL><p>
 	</DL><p>`;
 
-        expect(utilUtils.createBookmarkDocument(bm).replace(/\s+/g, ' ').trim()).toBe(
-            expectedDocument.replace(/\s+/g, ' ').trim(),
+        expect(utilUtils.createBookmarkDocument(bm).replaceAll(/\s+/g, ' ').trim()).toBe(
+            expectedDocument.replaceAll(/\s+/g, ' ').trim(),
         );
     });
 });
@@ -616,12 +610,8 @@ describe.concurrent('highlightSearchTerm', () => {
     });
 
     it('should handle non-string inputs by converting them to strings', () => {
-        // @ts-ignore - Testing with number input
         expect(htmlUtils.highlightSearchTerm(123, '2')).toBe('1<mark>2</mark>3');
-
-        // @ts-ignore - Testing with object input
         const obj = { toString: () => 'test object' };
-        // @ts-ignore - Testing with object input
         expect(htmlUtils.highlightSearchTerm(obj, 'object')).toBe('test <mark>object</mark>');
     });
 
@@ -634,9 +624,7 @@ describe.concurrent('highlightSearchTerm', () => {
 
 describe.concurrent('nl2br', () => {
     it('should return empty string for null or undefined input', () => {
-        // @ts-ignore - Testing with null input
         expect(htmlUtils.nl2br(null)).toBe('');
-        // @ts-ignore - Testing with undefined input
         expect(htmlUtils.nl2br(undefined)).toBe('');
     });
 
@@ -665,12 +653,8 @@ describe.concurrent('nl2br', () => {
     });
 
     it('should handle non-string inputs by converting them to strings', () => {
-        // @ts-ignore - Testing with number input
         expect(htmlUtils.nl2br(123)).toBe('123');
-
-        // @ts-ignore - Testing with object input
         const obj = { toString: () => 'test object' };
-        // @ts-ignore - Testing with object input
         expect(htmlUtils.nl2br(obj)).toBe('test&nbsp;object');
     });
 
@@ -716,9 +700,9 @@ describe('insertBookmark', () => {
 
         const bookmark = await db('bookmarks').where({ url: 'https://example.com' }).first();
         expect(bookmark).toBeDefined();
-        expect(bookmark.title).toBe('Example Site');
-        expect(bookmark.url).toBe('https://example.com');
-        expect(bookmark.user_id).toBe(1);
+        expect(bookmark?.title).toBe('Example Site');
+        expect(bookmark?.url).toBe('https://example.com');
+        expect(bookmark?.user_id).toBe(1);
     });
 
     it('should insert bookmark with default title when title is not provided', async () => {
@@ -729,9 +713,9 @@ describe('insertBookmark', () => {
 
         const bookmark = await db('bookmarks').where({ url: 'https://example2.com' }).first();
         expect(bookmark).toBeDefined();
-        expect(bookmark.title).toBe('Fetching title...');
-        expect(bookmark.url).toBe('https://example2.com');
-        expect(bookmark.user_id).toBe(1);
+        expect(bookmark?.title).toBe('Fetching title...');
+        expect(bookmark?.url).toBe('https://example2.com');
+        expect(bookmark?.user_id).toBe(1);
     });
 
     it('should call prefetchAssets when bookmark is inserted', async () => {

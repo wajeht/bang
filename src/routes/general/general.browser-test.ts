@@ -112,7 +112,7 @@ test('finds a deep note match after shortening the autocomplete query', async ({
 
 test('loads catalog screenshot previews on hover and keyboard focus', async ({ page }) => {
     await loginUser(page, 'catalog-previews@example.com');
-    const requests: string[] = [];
+    const requests: Array<string> = [];
     await page.route('https://screenshot.jaw.dev/**', async (route) => {
         requests.push(route.request().url());
         await route.fulfill({

@@ -1,5 +1,22 @@
 import type { Request, Response } from 'express';
+import type { ParamsDictionary } from 'express-serve-static-core';
+import type { DeleteIdsBody } from '../../utils/request.js';
 import type { AppContext } from '../../type.js';
+
+type BookmarkFormBody = {
+    url?: string;
+    title?: string;
+    pinned?: string | boolean;
+    hidden?: string | boolean;
+};
+
+type ShowHiddenBody = {
+    showHidden?: string;
+};
+
+type BookmarkTabBody = {
+    tab_id?: string;
+};
 
 export function createBookmarksRouter(ctx: AppContext) {
     const router = ctx.libs.express.Router();
@@ -147,7 +164,7 @@ export function createBookmarksRouter(ctx: AppContext) {
         '/bookmarks/:id/tabs/create',
         ctx.middleware.authentication,
         async (req: Request, res: Response) => {
-            const id = parseInt(String(req.params.id ?? ''));
+            const id = Number.parseInt(String(req.params.id ?? ''));
 
             const bookmark = await ctx
                 .db('bookmarks')
@@ -182,12 +199,13 @@ export function createBookmarksRouter(ctx: AppContext) {
             const bookmark = await ctx
                 .db('bookmarks')
                 .where({
-                    id: req.params.id,
-                    user_id: req.session.user?.id,
+                    id: Number.parseInt(String(req.params.id ?? '')),
+                    user_id: req.session.user?.id ?? 0,
                 })
                 .first();
 
-            if (!bookmark) throw new ctx.errors.NotFoundError('Bookmark not found');
+            if (!bookmark) {throw new ctx.errors.NotFoundError('Bookmark not found');}
+
             ctx.utils.request.assertCanAccessHiddenItem(req, bookmark, 'bookmark');
 
             return res.render('bookmarks/bookmarks-actions-new.html', {
@@ -217,7 +235,10 @@ export function createBookmarksRouter(ctx: AppContext) {
     router.post('/api/bookmarks', ctx.middleware.authentication, postBookmarkHandler);
     router.post('/bookmarks', ctx.middleware.authentication, postBookmarkHandler);
 
-    async function postBookmarkHandler(req: Request, res: Response) {
+    async function postBookmarkHandler(
+        req: Request<ParamsDictionary, Response, BookmarkFormBody>,
+        res: Response,
+    ) {
         const { url, title, pinned, hidden } = req.body;
 
         if (!url) {
@@ -310,7 +331,10 @@ export function createBookmarksRouter(ctx: AppContext) {
     router.patch('/api/bookmarks/:id', ctx.middleware.authentication, updateBookmarkHandler);
     router.post('/bookmarks/:id/update', ctx.middleware.authentication, updateBookmarkHandler);
 
-    async function updateBookmarkHandler(req: Request, res: Response) {
+    async function updateBookmarkHandler(
+        req: Request<ParamsDictionary, Response, BookmarkFormBody>,
+        res: Response,
+    ) {
         const { url, title, pinned, hidden } = req.body;
 
         if (!title) {
@@ -365,6 +389,10 @@ export function createBookmarksRouter(ctx: AppContext) {
             hidden: hidden === 'on' || hidden === true,
         });
 
+        if (!updatedBookmark) {
+            throw new ctx.errors.NotFoundError('Bookmark not found');
+        }
+
         if (ctx.utils.request.isApiRequest(req)) {
             res.status(200).json({
                 message: `Bookmark ${updatedBookmark.title} updated successfully!`,
@@ -406,7 +434,7 @@ export function createBookmarksRouter(ctx: AppContext) {
     router.post('/bookmarks/:id/delete', ctx.middleware.authentication, deleteBookmarkHandler);
     router.post('/bookmarks/delete', ctx.middleware.authentication, deleteBookmarkHandler);
 
-    async function deleteBookmarkHandler(req: Request, res: Response) {
+    async function deleteBookmarkHandler(req: Request<ParamsDictionary, unknown, DeleteIdsBody>, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
         const bookmarkIds = ctx.utils.request.extractIdsForDelete(req);
         const deletedCount = await ctx.models.bookmarks.delete(bookmarkIds, user.id);
@@ -451,7 +479,7 @@ export function createBookmarksRouter(ctx: AppContext) {
 
     async function toggleBookmarkPinHandler(req: Request, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
-        const bookmarkId = parseInt(String(req.params.id ?? ''));
+        const bookmarkId = Number.parseInt(String(req.params.id ?? ''));
 
         const currentBookmark = await ctx.models.bookmarks.read(bookmarkId, user.id);
 
@@ -464,6 +492,10 @@ export function createBookmarksRouter(ctx: AppContext) {
         const updatedBookmark = await ctx.models.bookmarks.update(bookmarkId, user.id, {
             pinned: !currentBookmark.pinned,
         });
+
+        if (!updatedBookmark) {
+            throw new ctx.errors.NotFoundError('Bookmark not found');
+        }
 
         if (ctx.utils.request.isApiRequest(req)) {
             res.status(200).json({
@@ -504,9 +536,12 @@ export function createBookmarksRouter(ctx: AppContext) {
         toggleBookmarkHideHandler,
     );
 
-    async function toggleBookmarkHideHandler(req: Request, res: Response) {
+    async function toggleBookmarkHideHandler(
+        req: Request<ParamsDictionary, Response, ShowHiddenBody>,
+        res: Response,
+    ) {
         const user = ctx.utils.request.requireUser(req.user);
-        const bookmarkId = parseInt(String(req.params.id ?? ''));
+        const bookmarkId = Number.parseInt(String(req.params.id ?? ''));
 
         const dbUser = await ctx.db('users').where({ id: user.id }).first();
 
@@ -527,6 +562,10 @@ export function createBookmarksRouter(ctx: AppContext) {
         const updatedBookmark = await ctx.models.bookmarks.update(bookmarkId, user.id, {
             hidden: !currentBookmark.hidden,
         });
+
+        if (!updatedBookmark) {
+            throw new ctx.errors.NotFoundError('Bookmark not found');
+        }
 
         if (ctx.utils.request.isApiRequest(req)) {
             res.status(200).json({
@@ -569,7 +608,7 @@ export function createBookmarksRouter(ctx: AppContext) {
             const user = ctx.utils.request.requireUser(req.user);
 
             const bookmark = await ctx.models.bookmarks.read(
-                parseInt(String(req.params.id ?? '')),
+                Number.parseInt(String(req.params.id ?? '')),
                 user.id,
             );
 
@@ -589,14 +628,15 @@ export function createBookmarksRouter(ctx: AppContext) {
     router.post(
         '/bookmarks/:id/tabs',
         ctx.middleware.authentication,
-        async (req: Request, res: Response) => {
+        async (req: Request<ParamsDictionary, Response, BookmarkTabBody>, res: Response) => {
             const user = ctx.utils.request.requireUser(req.user);
-            const tab_id = parseInt(req.body.tab_id);
-            const id = parseInt(String(req.params.id ?? ''));
+            const tab_id = Number.parseInt(String(req.body.tab_id ?? ''));
+            const id = Number.parseInt(String(req.params.id ?? ''));
 
             const item = await ctx.models.bookmarks.read(id, user.id);
 
-            if (!item) throw new ctx.errors.NotFoundError('Item not found');
+            if (!item) {throw new ctx.errors.NotFoundError('Item not found');}
+
             ctx.utils.request.assertCanAccessHiddenItem(req, item, 'bookmark');
 
             await ctx.utils.util.addToTabs(user.id, tab_id, 'bookmarks', id);

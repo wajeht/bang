@@ -23,7 +23,7 @@ describe('General Routes', () => {
             ctx.utils.search.invalidateTriggerCache(user.id);
             ctx.models.settings.invalidateCache();
 
-            const queries: string[] = [];
+            const queries: Array<string> = [];
             const setupQuery = /\bfrom\s+[`"]?(?:bangs|tabs|settings)\b/i;
 
             function recordQuery(query: { sql: string }) {
@@ -67,10 +67,10 @@ describe('General Routes', () => {
             'should reuse the session token for %s without rewriting the session',
             async (q, url) => {
                 const { agent } = await authenticateAgent(app);
-                const writes: string[] = [];
+                const writes: Array<string> = [];
 
                 function recordWrite({ sql }: { sql: string }) {
-                    if (sql.startsWith('insert into `sessions`')) writes.push(sql);
+                    if (sql.startsWith('insert into `sessions`')) {writes.push(sql);}
                 }
 
                 db.on('query', recordWrite);

@@ -77,37 +77,47 @@ export interface CreateUserOptions {
 export async function createUser(db: Knex, email: string, options: CreateUserOptions = {}) {
     const { id, isAdmin = false, username = email.split('@')[0] } = options;
 
-    let user = await db('users').where({ email }).first();
-
-    if (!user) {
-        const data: Record<string, unknown> = {
-            username,
-            email,
-            is_admin: isAdmin,
-            ...defaultUserProps,
-        };
-
-        if (id !== undefined) {
-            data.id = id;
-        }
-
-        [user] = await db('users')
-            .insert(data)
-            .onConflict(id !== undefined ? 'id' : 'email')
-            .ignore()
-            .returning('*');
+    for (let attempt = 0; attempt < 20; attempt++) {
+        let user = await db('users').where({ email }).first();
 
         if (!user) {
-            user = await db('users').where({ email }).first();
+            const data: Record<string, unknown> = {
+                username,
+                email,
+                is_admin: isAdmin,
+                ...defaultUserProps,
+            };
+
+            if (id !== undefined) {
+                data.id = id;
+            }
+
+            [user] = await db('users')
+                .insert(data)
+                .onConflict(id !== undefined ? 'id' : 'email')
+                .ignore()
+                .returning('*');
+
+            if (!user) {
+                user = await db('users').where({ email }).first();
+            }
         }
+
+        if (user) {
+            if (isAdmin && !user.is_admin) {
+                await db('users').where({ id: user.id }).update({ is_admin: true });
+                user.is_admin = true;
+            }
+
+            return user;
+        }
+
+        await new Promise((resolve) => {
+            setTimeout(resolve, 5);
+        });
     }
 
-    if (isAdmin && !user.is_admin) {
-        await db('users').where({ id: user.id }).update({ is_admin: true });
-        user.is_admin = true;
-    }
-
-    return user;
+    throw new Error('Test user creation failed');
 }
 
 const DATA_TABLES = [

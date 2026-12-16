@@ -7,6 +7,7 @@ import request from 'supertest';
 import { dayjs } from '../../libs.js';
 import { db, app } from '../../tests/test-setup.js';
 import { describe, it, expect } from 'vite-plus/test';
+import type { Bookmark } from '../../type.js';
 
 describe('Reminders Routes', () => {
     describe('GET /reminders', () => {
@@ -104,9 +105,9 @@ describe('Reminders Routes', () => {
 
             const reminder = await db('reminders').where({ user_id: user.id }).first();
             expect(reminder).toBeDefined();
-            expect(reminder.title).toBe('Tomorrow Reminder');
-            expect(reminder.content).toBe('Remember tomorrow');
-            expect(reminder.reminder_type).toBe('once');
+            expect(reminder?.title).toBe('Tomorrow Reminder');
+            expect(reminder?.content).toBe('Remember tomorrow');
+            expect(reminder?.reminder_type).toBe('once');
         });
 
         it('should create a daily reminder', async () => {
@@ -124,9 +125,9 @@ describe('Reminders Routes', () => {
 
             const reminder = await db('reminders').where({ user_id: user.id }).first();
             expect(reminder).toBeDefined();
-            expect(reminder.title).toBe('Daily Reminder');
-            expect(reminder.reminder_type).toBe('recurring');
-            expect(reminder.frequency).toBe('daily');
+            expect(reminder?.title).toBe('Daily Reminder');
+            expect(reminder?.reminder_type).toBe('recurring');
+            expect(reminder?.frequency).toBe('daily');
         });
 
         it('should create a reminder with custom date', async () => {
@@ -149,8 +150,8 @@ describe('Reminders Routes', () => {
 
             const reminder = await db('reminders').where({ user_id: user.id }).first();
             expect(reminder).toBeDefined();
-            expect(reminder.title).toBe('Custom Date Reminder');
-            expect(reminder.reminder_type).toBe('once');
+            expect(reminder?.title).toBe('Custom Date Reminder');
+            expect(reminder?.reminder_type).toBe('once');
         });
 
         it('should validate required fields', async () => {
@@ -315,10 +316,10 @@ describe('Reminders Routes', () => {
                 .expect(302);
 
             const updatedReminder = await db('reminders').where({ id: reminder.id }).first();
-            expect(updatedReminder.title).toBe('Updated Title');
-            expect(updatedReminder.content).toBe('Updated content');
-            expect(updatedReminder.reminder_type).toBe('recurring');
-            expect(updatedReminder.frequency).toBe('weekly');
+            expect(updatedReminder?.title).toBe('Updated Title');
+            expect(updatedReminder?.content).toBe('Updated content');
+            expect(updatedReminder?.reminder_type).toBe('recurring');
+            expect(updatedReminder?.frequency).toBe('weekly');
         });
 
         it('should not allow updating reminders from other users', async () => {
@@ -354,7 +355,7 @@ describe('Reminders Routes', () => {
                 .expect(404);
 
             const unchangedReminder = await db('reminders').where({ id: reminder.id }).first();
-            expect(unchangedReminder.title).toBe('Other User Reminder');
+            expect(unchangedReminder?.title).toBe('Other User Reminder');
         });
     });
 
@@ -437,14 +438,16 @@ describe('Reminders Routes', () => {
                     user_id: user.id,
                     title: 'Daily Reminder',
                     content: 'Daily task',
-                    reminder_type: 'daily',
+                    reminder_type: 'recurring',
+                    frequency: 'daily',
                     due_date: dayjs().subtract(1, 'day').toISOString(),
                 },
                 {
                     user_id: user.id,
                     title: 'Weekly Reminder',
                     content: 'Weekly task',
-                    reminder_type: 'weekly',
+                    reminder_type: 'recurring',
+                    frequency: 'weekly',
                     due_date: dayjs().subtract(8, 'days').toISOString(),
                 },
             ]);
@@ -459,8 +462,8 @@ describe('Reminders Routes', () => {
             expect(dailyReminder).toBeDefined();
             expect(weeklyReminder).toBeDefined();
 
-            expect(dailyReminder.due_date).toBeDefined();
-            expect(weeklyReminder.due_date).toBeDefined();
+            expect(dailyReminder?.due_date).toBeDefined();
+            expect(weeklyReminder?.due_date).toBeDefined();
         });
     });
 
@@ -614,7 +617,7 @@ describe('Reminders Routes', () => {
 
             const response = await agent
                 .post('/api/reminders/delete')
-                .send({ id: [reminder.id, 99999] })
+                .send({ id: [reminder.id, 99_999] })
                 .expect(200);
 
             expect(response.body.data.deletedCount).toBe(1);
@@ -744,15 +747,16 @@ describe('Reminders Routes', () => {
                 })
                 .expect(302);
 
-            const bookmarks = await new Promise<any[]>((resolve) => {
-                setTimeout(async () => {
-                    const result = await db('bookmarks').where({ user_id: user.id });
-                    resolve(result);
+            const bookmarks = await new Promise<Array<Bookmark>>((resolve) => {
+                setTimeout(() => {
+                    void db('bookmarks')
+                        .where({ user_id: user.id })
+                        .then((result) => resolve(result));
                 }, 100);
             });
 
             expect(bookmarks).toHaveLength(2);
-            expect(bookmarks.map((b: any) => b.title).sort((a, b) => a.localeCompare(b))).toEqual([
+            expect(bookmarks.map((b) => b.title).sort((a, b) => a.localeCompare(b))).toEqual([
                 'Different Title From Reminder',
                 'Original Bookmark',
             ]);

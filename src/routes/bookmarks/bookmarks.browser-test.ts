@@ -37,7 +37,7 @@ test.describe('Bookmarks', () => {
         const tomorrow = new Date();
         tomorrow.setDate(tomorrow.getDate() + 1);
         const tomorrowString = tomorrow.toISOString().split('T')[0];
-        await page.getByLabel('📅 Custom Date').fill(tomorrowString!);
+        await page.getByLabel('📅 Custom Date').fill(tomorrowString);
 
         await page.getByRole('button', { name: '💾 Save' }).click();
 
@@ -48,7 +48,12 @@ test.describe('Bookmarks', () => {
         const actionsCell = reminderRow.locator('td').last();
         const bookmarkLink = actionsCell.locator('a[href*="/bookmarks/create"]');
         const bookmarkUrl = await bookmarkLink.getAttribute('href');
-        await page.goto(bookmarkUrl!);
+
+        if (!bookmarkUrl) {
+            throw new Error('Bookmark link not found');
+        }
+
+        await page.goto(bookmarkUrl);
 
         await expect(page.getByText('⭐️ Create Bookmark from Reminder')).toBeVisible();
 
@@ -90,7 +95,12 @@ test.describe('Bookmarks', () => {
         const actionsCell = reminderRow.locator('td').last();
         const bookmarkLink = actionsCell.locator('a[href*="/bookmarks/create"]');
         const bookmarkUrl = await bookmarkLink.getAttribute('href');
-        await page.goto(bookmarkUrl!);
+
+        if (!bookmarkUrl) {
+            throw new Error('Bookmark link not found');
+        }
+
+        await page.goto(bookmarkUrl);
 
         await expect(page.getByText('⭐️ Create Bookmark from Reminder')).toBeVisible();
 

@@ -3,6 +3,10 @@ import type { SessionData } from 'express-session';
 import type { Knex } from 'knex';
 import { prepareQuery } from './prepared-query.js';
 
+function isSessionData(value: unknown): value is SessionData {
+    return value != null && Object(value) === value && !Array.isArray(value);
+}
+
 export class SqliteSessionStore extends ConnectSessionKnexStore {
     private readonly read = prepareQuery<{ sess: string }>(
         this.options.knex,
@@ -25,9 +29,16 @@ export class SqliteSessionStore extends ConnectSessionKnexStore {
 
             const [row] = await this.read(sid);
 
-            if (row) session = JSON.parse(row.sess);
+            if (row) {
+                const parsed: unknown = JSON.parse(row.sess);
+
+                if (isSessionData(parsed)) {
+                    session = parsed;
+                }
+            }
         } catch (error) {
-            if (!callback) throw error;
+            if (!callback) {throw error;}
+
             callback(error);
 
             return null;
@@ -45,7 +56,8 @@ export class SqliteSessionStore extends ConnectSessionKnexStore {
                 await this.extend(new Date(session.cookie.expires).toISOString(), sid);
             }
         } catch (error) {
-            if (!callback) throw error;
+            if (!callback) {throw error;}
+
             callback(error instanceof Error ? error : new Error(String(error)));
 
             return;

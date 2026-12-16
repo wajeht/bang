@@ -19,6 +19,69 @@ const colors = {
     SILENT: 'dim',
 } as const;
 
+function formatError(error: Error, depth = 0): string {
+    const result = error.message;
+
+    return error.cause instanceof Error && depth < 10
+        ? result + ' Caused by: ' + formatError(error.cause, depth + 1)
+        : result;
+}
+
+function formatValue<T>(value: T): string {
+    if (value instanceof Error) {return formatError(value);}
+
+    if (value != null && Object(value) === value && Object.prototype.toString.call(value) !== '[object Function]') {
+        try {
+            return JSON.stringify(value);
+        } catch {
+            return '[Circular]';
+        }
+    }
+
+    return String(value);
+}
+
+function isPlainObject<T>(value: T): value is T & object {
+    return (
+        value != null &&
+        Object(value) === value &&
+        !Array.isArray(value) &&
+        !(value instanceof Error) &&
+        Object.prototype.toString.call(value) !== '[object Function]'
+    );
+}
+
+function appendTags(result: string, obj: Record<string, string>): string {
+    for (const key in obj) {
+        const value = obj[key];
+
+        if (value !== undefined && value !== null) {
+            result = result ? result + ' ' + key + '=' + value : key + '=' + value;
+        }
+    }
+
+    return result;
+}
+
+function appendExtraTags<T extends object>(result: string, obj: T): string {
+    for (const key in obj) {
+        const value = obj[key];
+
+        if (value !== undefined && value !== null) {
+            const formatted = formatValue(value);
+
+            const tag =
+                value === formatted && formatted.includes(' ')
+                    ? key + '="' + formatted + '"'
+                    : key + '=' + formatted;
+
+            result = result ? result + ' ' + tag : tag;
+        }
+    }
+
+    return result;
+}
+
 export const Log = {
     state,
     priority: { DEBUG: 0, INFO: 1, WARN: 2, ERROR: 3, SILENT: 4 },
@@ -27,90 +90,29 @@ export const Log = {
     create(options: LoggerOptions = {}): Logger {
         const tags: Record<string, string> = {};
 
-        if (options.service) tags['service'] = options.service;
+        if (options.service) {tags['service'] = options.service;}
 
         if (options.tags) {
             for (const key in options.tags) {
-                tags[key] = options.tags[key]!;
+                const value = options.tags[key];
+
+                if (value !== undefined) {tags[key] = value;}
             }
         }
 
-        if (options.level) this.state.globalLevel = options.level;
+        if (options.level) {this.state.globalLevel = options.level;}
 
         const service = options.service;
 
         if (service && !options.tags) {
             const cached = this.state.loggers.get(service);
 
-            if (cached) return cached;
+            if (cached) {return cached;}
         }
 
         const { state, colors, priority } = this;
 
-        function formatError(error: Error, depth = 0): string {
-            const result = error.message;
-
-            return error.cause instanceof Error && depth < 10
-                ? result + ' Caused by: ' + formatError(error.cause, depth + 1)
-                : result;
-        }
-
-        function formatValue<T>(value: T): string {
-            if (value instanceof Error) return formatError(value);
-
-            if (value != null && Object(value) === value && !(value instanceof Function)) {
-                try {
-                    return JSON.stringify(value);
-                } catch {
-                    return '[Circular]';
-                }
-            }
-
-            return String(value);
-        }
-
-        function isPlainObject<T>(value: T): value is T & object {
-            return (
-                value != null &&
-                Object(value) === value &&
-                !Array.isArray(value) &&
-                !(value instanceof Error) &&
-                !(value instanceof Function)
-            );
-        }
-
-        function appendTags(result: string, obj: Record<string, string>): string {
-            for (const key in obj) {
-                const value = obj[key];
-
-                if (value !== undefined && value !== null) {
-                    result = result ? result + ' ' + key + '=' + value : key + '=' + value;
-                }
-            }
-
-            return result;
-        }
-
-        function appendExtraTags<T extends object>(result: string, obj: T): string {
-            for (const key in obj) {
-                const value = obj[key];
-
-                if (value !== undefined && value !== null) {
-                    const formatted = formatValue(value);
-
-                    const tag =
-                        value === formatted && formatted.includes(' ')
-                            ? key + '="' + formatted + '"'
-                            : key + '=' + formatted;
-
-                    result = result ? result + ' ' + tag : tag;
-                }
-            }
-
-            return result;
-        }
-
-        function build(level: LogLevel, message: string, args: any[]): string {
+        function build(level: LogLevel, message: string, args: Array<unknown>): string {
             const timestamp = styleText('dim', new Date().toISOString().slice(0, 19));
             const levelLabel = styleText(colors[level], level.padStart(5));
 
@@ -144,8 +146,9 @@ export const Log = {
                 .join(' ');
         }
 
-        function log(level: LogLevel, message: string, args: any[]): void {
-            if (priority[level] < priority[state.globalLevel]) return;
+        function log(level: LogLevel, message: string, args: Array<unknown>): void {
+            if (priority[level] < priority[state.globalLevel]) {return;}
+
             const output = build(level, message, args);
 
             if (level === 'ERROR') {
@@ -184,24 +187,25 @@ export const Log = {
                 };
             },
 
-            table(tabularData: any, properties?: readonly string[]) {
-                if (state.globalLevel === 'SILENT') return;
+            table<T>(tabularData: T, properties?: ReadonlyArray<string>) {
+                if (state.globalLevel === 'SILENT') {return;}
+
                 const timestamp = styleText('dim', new Date().toISOString().slice(0, 19));
                 console.log(timestamp + ' ' + styleText('cyan', 'TABLE:'));
                 console.table(tabularData, properties ? [...properties] : undefined);
             },
 
-            box(title: string, content: string | string[]) {
+            box(title: string, content: string | Array<string>) {
                 const width = process.stdout.columns || 100;
                 const maxLen = width - 4;
                 const border = styleText('dim', '│');
                 // eslint-disable-next-line no-control-regex
-                const regex = /\x1b\[[0-9;]*m/g;
+                const regex = /\u001b\[[0-9;]*m/g;
 
                 const drawLine = (char: string) =>
                     styleText('dim', `${char}${'─'.repeat(width - 2)}${char}`);
 
-                const stripAnsi = (str: string) => str.replace(regex, '');
+                const stripAnsi = (str: string) => str.replaceAll(regex, '');
 
                 const pad = (line: string) =>
                     line + ' '.repeat(Math.max(0, maxLen - stripAnsi(line).length));
@@ -214,7 +218,7 @@ export const Log = {
                 const lines = Array.isArray(content) ? content : content.split('\n');
 
                 for (let i = 0; i < lines.length; i++) {
-                    const line = lines[i]!;
+                    const line = lines[i] ?? '';
 
                     if (stripAnsi(line).length <= maxLen) {
                         console.log(`${border} ${pad(line)} ${border}`);
@@ -228,7 +232,7 @@ export const Log = {
             },
         };
 
-        if (service) state.loggers.set(service, logger);
+        if (service) {state.loggers.set(service, logger);}
 
         return logger;
     },

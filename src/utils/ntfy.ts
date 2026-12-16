@@ -18,14 +18,18 @@ function truncate(str: string, max: number): string {
 export function createNtfy(ctx: AppContext) {
     const bodyObject = ctx.libs.z.record(ctx.libs.z.string(), ctx.libs.z.json());
 
-    function sanitizeObject(obj: core.util.JSONType, depth = 0): core.util.JSONType {
-        if (depth > 3 || obj == null) return obj;
+    function handleNotificationFailure(error: Error): void {
+        ctx.logger.error('ntfy notification failed', { error });
+    }
 
-        if (Array.isArray(obj)) return obj.slice(0, 5).map((v) => sanitizeObject(v, depth + 1));
+    function sanitizeObject(obj: core.util.JSONType, depth = 0): core.util.JSONType {
+        if (depth > 3 || obj == null) {return obj;}
+
+        if (Array.isArray(obj)) {return obj.slice(0, 5).map((v) => sanitizeObject(v, depth + 1));}
 
         const parsed = bodyObject.safeParse(obj);
 
-        if (!parsed.success) return obj;
+        if (!parsed.success) {return obj;}
 
         const result: Record<string, core.util.JSONType> = {};
 
@@ -41,13 +45,13 @@ export function createNtfy(ctx: AppContext) {
     }
 
     function describeCause(cause: unknown): string | undefined {
-        if (cause == null) return undefined;
+        if (cause == null) {return undefined;}
 
-        if (cause instanceof Error) return `${cause.name}: ${cause.message}`;
+        if (cause instanceof Error) {return `${cause.name}: ${cause.message}`;}
 
         const text = ctx.libs.z.string().safeParse(cause);
 
-        if (text.success) return text.data;
+        if (text.success) {return text.data;}
 
         try {
             return JSON.stringify(cause);
@@ -58,7 +62,7 @@ export function createNtfy(ctx: AppContext) {
 
     return {
         sendErrorNotification(req: Request, error: Error, statusCode: number): void {
-            if (!ctx.config.ntfy.url || !ctx.config.ntfy.topic) return;
+            if (!ctx.config.ntfy.url || !ctx.config.ntfy.topic) {return;}
 
             const user = req.session?.user || req.user;
             const stackLines = error.stack?.split('\n') || [];
@@ -68,7 +72,7 @@ export function createNtfy(ctx: AppContext) {
             const body = sanitizeObject(ctx.libs.z.json().catch(null).parse(req.body));
 
             const bodyStr =
-                body instanceof Object && Object.keys(body).length > 0
+                body !== null && Object.keys(body).length > 0
                     ? JSON.stringify(body)
                     : undefined;
 
@@ -104,7 +108,7 @@ export function createNtfy(ctx: AppContext) {
                 headers,
                 body: JSON.stringify(data),
                 signal: AbortSignal.timeout(5000),
-            }).catch((err) => ctx.logger.error('ntfy notification failed', { error: err }));
+            }).catch(handleNotificationFailure);
         },
     };
 }

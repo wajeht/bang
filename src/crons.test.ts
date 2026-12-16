@@ -10,11 +10,15 @@ import { db } from './tests/test-setup.js';
 import type { AppContext } from './type.js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
+function isRequest(input: Request | string | URL): input is Request {
+    return Object.prototype.toString.call(input) === '[object Request]';
+}
+
 describe('cron service', () => {
     let ctx: AppContext;
     let service: ReturnType<typeof createCronService>;
     let originalFetch: typeof globalThis.fetch;
-    let fetchedUrls: string[];
+    let fetchedUrls: Array<string>;
 
     beforeAll(async () => {
         ctx = await createContext();
@@ -24,8 +28,8 @@ describe('cron service', () => {
         service = createCronService(ctx);
         fetchedUrls = [];
         originalFetch = globalThis.fetch;
-        globalThis.fetch = vi.fn(async (input: any) => {
-            fetchedUrls.push(input instanceof Request ? input.url : String(input));
+        globalThis.fetch = vi.fn(async (input: Request | string | URL) => {
+            fetchedUrls.push(isRequest(input) ? input.url : String(input));
 
             return new Response('', { status: 200 });
         });

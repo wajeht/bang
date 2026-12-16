@@ -1,4 +1,5 @@
 import type { Request } from 'express';
+import type { ParamsDictionary } from 'express-serve-static-core';
 import type { User, PageType, AppContext } from '../type.js';
 
 interface HiddenItem {
@@ -8,6 +9,10 @@ interface HiddenItem {
 }
 
 type HiddenItemType = 'note' | 'bookmark' | 'bang';
+
+export interface DeleteIdsBody {
+    id?: string | Array<string>;
+}
 
 export function createRequest(context: AppContext) {
     const queryString = context.libs.z.string().catch('');
@@ -26,7 +31,7 @@ export function createRequest(context: AppContext) {
     return {
         queryString,
         requireUser(user: User | null | undefined): User {
-            if (!user) throw new context.errors.UnauthorizedError();
+            if (!user) {throw new context.errors.UnauthorizedError();}
 
             return user;
         },
@@ -43,20 +48,20 @@ export function createRequest(context: AppContext) {
                 queryString.parse(query.direction ?? '').toLowerCase() === 'asc' ? 'asc' : 'desc';
 
             return {
-                perPage: parseInt(queryString.parse(query.per_page ?? ''), 10) || defaultPerPage,
-                page: parseInt(queryString.parse(query.page ?? ''), 10) || 1,
+                perPage: Number.parseInt(queryString.parse(query.per_page ?? ''), 10) || defaultPerPage,
+                page: Number.parseInt(queryString.parse(query.page ?? ''), 10) || 1,
                 search: queryString.parse(query.search ?? '').toLowerCase(),
                 sortKey: queryString.parse(query.sort_key ?? '') || 'created_at',
                 direction,
             };
         },
 
-        extractIdsForDelete(req: Request): number[] {
-            let ids: number[] = [];
+        extractIdsForDelete(req: Request<ParamsDictionary, unknown, DeleteIdsBody>): Array<number> {
+            let ids: Array<number> = [];
 
             // Check if ID is provided in params
             if (req.params.id) {
-                ids = [parseInt(String(req.params.id ?? ''))];
+                ids = [Number.parseInt(String(req.params.id ?? ''))];
             }
 
             // Check if IDs are provided in body (for bulk delete)
@@ -66,9 +71,9 @@ export function createRequest(context: AppContext) {
                     ids = [];
 
                     for (let i = 0; i < bodyIds.length; i++) {
-                        const parsed = parseInt(bodyIds[i]);
+                        const parsed = Number.parseInt(String(bodyIds[i] ?? ''));
 
-                        if (!isNaN(parsed)) {
+                        if (!Number.isNaN(parsed)) {
                             ids.push(parsed);
                         }
                     }
@@ -78,7 +83,7 @@ export function createRequest(context: AppContext) {
                         throw new context.errors.ValidationError({ id: 'IDs array is required' });
                     }
 
-                    ids = [parseInt(req.body.id)];
+                    ids = [Number.parseInt(req.body.id)];
                 }
             }
 
@@ -113,7 +118,7 @@ export function createRequest(context: AppContext) {
             const authHeader = req.header('Authorization');
 
             if (authHeader?.startsWith('Bearer ')) {
-                return authHeader.substring(7);
+                return authHeader.slice(7);
             }
 
             return apiKey;
@@ -143,13 +148,13 @@ export function createRequest(context: AppContext) {
         },
 
         canAccessHiddenItem(req: Request, item: HiddenItem, resourceType: HiddenItemType): boolean {
-            if (!req.user || item.user_id !== req.user.id) return false;
+            if (!req.user || item.user_id !== req.user.id) {return false;}
 
-            if (!item.hidden) return true;
+            if (!item.hidden) {return true;}
 
             // Authentication middleware verifies this credential before protected handlers run.
             // Response negotiation and a session alone never grant API-key authority.
-            if (this.extractApiKey(req)) return true;
+            if (this.extractApiKey(req)) {return true;}
 
             const now = Date.now();
             const verifiedAt = req.session?.hiddenItemsVerifiedAt;
@@ -160,7 +165,7 @@ export function createRequest(context: AppContext) {
                 now >= verifiedAt &&
                 now - verifiedAt < 30 * 60 * 1000
             )
-                return true;
+                {return true;}
 
             const expiresAt = req.session?.verifiedHiddenItems?.[`${resourceType}_${item.id}`];
 

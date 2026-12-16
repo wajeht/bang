@@ -1,5 +1,7 @@
 import { test, expect, loginUser } from '../../tests/browser-test-fixtures.js';
 
+const noop = (): void => {};
+
 test.describe('Notes', () => {
     test.beforeEach(async ({ page }) => {
         await loginUser(page, 'notes-test@example.com');
@@ -24,7 +26,7 @@ test.describe('Notes', () => {
     });
 
     test('reuses a pending Markdown preview when the button is clicked', async ({ page }) => {
-        let releasePreview: () => void = () => {};
+        let releasePreview: () => void = noop;
 
         const pending = new Promise<void>((resolve) => {
             releasePreview = resolve;

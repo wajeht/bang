@@ -1,7 +1,7 @@
 import { createUserFixture } from '../tests/test-db.js';
 import { createRequestFixture } from '../tests/http-fixtures.js';
 
-import { createRequest } from './request.js';
+import type { createRequest } from './request.js';
 import { ctx } from '../tests/test-setup.js';
 import { ValidationError } from '../error.js';
 import { describe, expect, expectTypeOf, it, beforeAll } from 'vite-plus/test';
@@ -95,7 +95,8 @@ describe.concurrent('extractIdsForDelete', () => {
         } catch (error) {
             expect(error).toBeInstanceOf(ValidationError);
 
-            if (!(error instanceof ValidationError)) throw error;
+            if (!(error instanceof ValidationError)) {throw error;}
+
             expect(error.errors.id).toBe('IDs array is required');
         }
     });
@@ -112,7 +113,8 @@ describe.concurrent('extractIdsForDelete', () => {
         } catch (error) {
             expect(error).toBeInstanceOf(ValidationError);
 
-            if (!(error instanceof ValidationError)) throw error;
+            if (!(error instanceof ValidationError)) {throw error;}
+
             expect(error.errors.id).toBe('No valid IDs provided');
         }
     });
@@ -129,7 +131,8 @@ describe.concurrent('extractIdsForDelete', () => {
         } catch (error) {
             expect(error).toBeInstanceOf(ValidationError);
 
-            if (!(error instanceof ValidationError)) throw error;
+            if (!(error instanceof ValidationError)) {throw error;}
+
             expect(error.errors.id).toBe('No valid IDs provided');
         }
     });
@@ -176,7 +179,8 @@ describe.concurrent('extractIdsForDelete', () => {
         } catch (error) {
             expect(error).toBeInstanceOf(ValidationError);
 
-            if (!(error instanceof ValidationError)) throw error;
+            if (!(error instanceof ValidationError)) {throw error;}
+
             expect(error.errors.id).toBe('No valid IDs provided');
         }
     });

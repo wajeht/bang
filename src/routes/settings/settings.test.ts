@@ -2,7 +2,14 @@ import { authenticateAgent, createUnauthenticatedAgent } from '../../tests/api-t
 import request from 'supertest';
 import { db, app, ctx } from '../../tests/test-setup.js';
 import { createMail } from '../../utils/mail.js';
+import { libs } from '../../libs.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test';
+
+const exportDataSchema = libs.z.object({
+    bookmarks: libs.z.array(libs.z.object({ title: libs.z.string(), hidden: libs.z.number() })),
+    notes: libs.z.array(libs.z.object({ title: libs.z.string(), hidden: libs.z.number() })),
+    actions: libs.z.array(libs.z.object({ trigger: libs.z.string(), hidden: libs.z.number() })),
+});
 
 describe('Settings Routes', () => {
     describe('GET /settings', () => {
@@ -98,10 +105,10 @@ describe('Settings Routes', () => {
                 .expect(302);
 
             const updatedUser = await db('users').where({ id: user.id }).first();
-            expect(updatedUser.username).toBe('updateduser');
-            expect(updatedUser.default_search_provider).toBe('google');
-            expect(updatedUser.autocomplete_search_on_homepage).toBe(1);
-            expect(updatedUser.theme).toBe('dark');
+            expect(updatedUser?.username).toBe('updateduser');
+            expect(updatedUser?.default_search_provider).toBe('google');
+            expect(updatedUser?.autocomplete_search_on_homepage).toBe(1);
+            expect(updatedUser?.theme).toBe('dark');
         });
 
         it('should allow updating profile while keeping same username', async () => {
@@ -120,11 +127,11 @@ describe('Settings Routes', () => {
                 .expect(302);
 
             const updatedUser = await db('users').where({ id: user.id }).first();
-            expect(updatedUser.username).toBe(user.username);
-            expect(updatedUser.email).toBe(user.email);
-            expect(updatedUser.default_search_provider).toBe('google');
-            expect(updatedUser.timezone).toBe('America/New_York');
-            expect(updatedUser.theme).toBe('light');
+            expect(updatedUser?.username).toBe(user.username);
+            expect(updatedUser?.email).toBe(user.email);
+            expect(updatedUser?.default_search_provider).toBe('google');
+            expect(updatedUser?.timezone).toBe('America/New_York');
+            expect(updatedUser?.theme).toBe('light');
         });
 
         it('should validate email format', async () => {
@@ -244,7 +251,7 @@ describe('Settings Routes', () => {
                 .expect(302);
 
             const updatedUser = await db('users').where({ id: user.id }).first();
-            const preferences = JSON.parse(updatedUser.column_preferences);
+            const preferences = JSON.parse(libs.z.string().parse(updatedUser?.column_preferences));
             expect(preferences.bookmarks.title).toBe(true);
             expect(preferences.bookmarks.url).toBe(true);
             expect(preferences.actions.name).toBe(true);
@@ -311,7 +318,7 @@ describe('Settings Routes', () => {
                 .expect(302);
 
             const updatedUser = await db('users').where({ id: user.id }).first();
-            const preferences = JSON.parse(updatedUser.column_preferences);
+            const preferences = JSON.parse(libs.z.string().parse(updatedUser?.column_preferences));
             expect(preferences.reminders.title).toBe(true);
             expect(preferences.reminders.default_reminder_timing).toBe('weekly');
             expect(preferences.reminders.default_reminder_time).toBe('14:30');
@@ -381,7 +388,7 @@ describe('Settings Routes', () => {
                 .get('/')
                 .query({ q: '!importedtabs' })
                 .expect(302)
-                .expect('Location', `/tabs/${tab.id}/launch`);
+                .expect('Location', `/tabs/${tab?.id}/launch`);
         });
 
         it('should preserve the trigger cache when an import rolls back', async () => {
@@ -657,7 +664,7 @@ describe('Settings Routes', () => {
                 .expect(302);
 
             const updatedUser = await db('users').where({ id: user.id }).first();
-            expect(updatedUser.theme).toBe('dark');
+            expect(updatedUser?.theme).toBe('dark');
         });
 
         it('should reject invalid theme values during import', async () => {
@@ -678,7 +685,7 @@ describe('Settings Routes', () => {
                 .expect(302);
 
             const updatedUser = await db('users').where({ id: user.id }).first();
-            expect(updatedUser.theme).toBe('light');
+            expect(updatedUser?.theme).toBe('light');
         });
     });
 
@@ -760,32 +767,32 @@ describe('Settings Routes', () => {
                 })
                 .expect(200);
 
-            const exportData = JSON.parse(response.text);
+            const exportData = exportDataSchema.parse(JSON.parse(response.text));
 
             expect(exportData.bookmarks).toHaveLength(2);
 
             const publicBookmark = exportData.bookmarks.find(
-                (b: any) => b.title === 'Public Bookmark',
+                (b) => b.title === 'Public Bookmark',
             );
 
             const hiddenBookmark = exportData.bookmarks.find(
-                (b: any) => b.title === 'Hidden Bookmark',
+                (b) => b.title === 'Hidden Bookmark',
             );
 
-            expect(publicBookmark.hidden).toBe(0);
-            expect(hiddenBookmark.hidden).toBe(1);
+            expect(publicBookmark?.hidden).toBe(0);
+            expect(hiddenBookmark?.hidden).toBe(1);
 
             expect(exportData.notes).toHaveLength(2);
-            const publicNote = exportData.notes.find((n: any) => n.title === 'Public Note');
-            const hiddenNote = exportData.notes.find((n: any) => n.title === 'Hidden Note');
-            expect(publicNote.hidden).toBe(0);
-            expect(hiddenNote.hidden).toBe(1);
+            const publicNote = exportData.notes.find((n) => n.title === 'Public Note');
+            const hiddenNote = exportData.notes.find((n) => n.title === 'Hidden Note');
+            expect(publicNote?.hidden).toBe(0);
+            expect(hiddenNote?.hidden).toBe(1);
 
             expect(exportData.actions).toHaveLength(2);
-            const publicAction = exportData.actions.find((a: any) => a.trigger === '!public');
-            const hiddenAction = exportData.actions.find((a: any) => a.trigger === '!hidden');
-            expect(publicAction.hidden).toBe(0);
-            expect(hiddenAction.hidden).toBe(1);
+            const publicAction = exportData.actions.find((a) => a.trigger === '!public');
+            const hiddenAction = exportData.actions.find((a) => a.trigger === '!hidden');
+            expect(publicAction?.hidden).toBe(0);
+            expect(hiddenAction?.hidden).toBe(1);
         });
     });
 
@@ -808,7 +815,7 @@ describe('Settings Routes', () => {
                 .expect(302);
 
             const updatedUser = await db('users').where({ id: user.id }).first();
-            expect(updatedUser.hidden_items_password).not.toBeNull();
+            expect(updatedUser?.hidden_items_password).not.toBeNull();
 
             const response = await agent.get('/settings/account').expect(200);
             expect(response.text).toContain('Current Password');
@@ -837,7 +844,7 @@ describe('Settings Routes', () => {
 
             const isNewPassword = await bcrypt.compare(
                 'newpass1234',
-                updatedUser.hidden_items_password,
+                updatedUser?.hidden_items_password ?? '',
             );
 
             expect(isNewPassword).toBe(true);
@@ -860,7 +867,7 @@ describe('Settings Routes', () => {
                 .expect(302);
 
             const updatedUser = await db('users').where({ id: user.id }).first();
-            expect(updatedUser.hidden_items_password).toBeNull();
+            expect(updatedUser?.hidden_items_password).toBeNull();
 
             const response = await agent.get('/settings/account').expect(200);
             expect(response.text).toContain('Set Password');
@@ -901,7 +908,7 @@ describe('Settings Routes', () => {
             expect(response.body).toEqual({ success: true, theme: 'dark' });
 
             const updatedUser = await db('users').where({ id: user.id }).first();
-            expect(updatedUser.theme).toBe('dark');
+            expect(updatedUser?.theme).toBe('dark');
         });
 
         it('should update theme to light', async () => {
@@ -917,7 +924,7 @@ describe('Settings Routes', () => {
             expect(response.body).toEqual({ success: true, theme: 'light' });
 
             const updatedUser = await db('users').where({ id: user.id }).first();
-            expect(updatedUser.theme).toBe('light');
+            expect(updatedUser?.theme).toBe('light');
         });
 
         it('should reject invalid theme', async () => {
@@ -965,8 +972,8 @@ describe('Settings Routes', () => {
             const { agent, user } = await authenticateAgent(app);
 
             const initialUser = await db('users').where({ id: user.id }).first();
-            expect(initialUser.api_key).toBeNull();
-            expect(initialUser.api_key_version).toBe(0);
+            expect(initialUser?.api_key).toBeNull();
+            expect(initialUser?.api_key_version).toBe(0);
 
             await agent
                 .post('/settings/create-api-key')
@@ -975,9 +982,9 @@ describe('Settings Routes', () => {
                 .expect('Location', '/settings/account');
 
             const updatedUser = await db('users').where({ id: user.id }).first();
-            expect(updatedUser.api_key).not.toBeNull();
-            expect(updatedUser.api_key_version).toBe(1);
-            expect(updatedUser.api_key_created_at).not.toBeNull();
+            expect(updatedUser?.api_key).not.toBeNull();
+            expect(updatedUser?.api_key_version).toBe(1);
+            expect(updatedUser?.api_key_created_at).not.toBeNull();
         });
 
         it('should update session so account page shows API key UI', async () => {
@@ -998,14 +1005,14 @@ describe('Settings Routes', () => {
             await agent.post('/settings/create-api-key').send({}).expect(302);
 
             const firstUser = await db('users').where({ id: user.id }).first();
-            expect(firstUser.api_key_version).toBe(1);
-            const firstKey = firstUser.api_key;
+            expect(firstUser?.api_key_version).toBe(1);
+            const firstKey = firstUser?.api_key;
 
             await agent.post('/settings/create-api-key').send({}).expect(302);
 
             const secondUser = await db('users').where({ id: user.id }).first();
-            expect(secondUser.api_key_version).toBe(2);
-            expect(secondUser.api_key).not.toBe(firstKey);
+            expect(secondUser?.api_key_version).toBe(2);
+            expect(secondUser?.api_key).not.toBe(firstKey);
         });
     });
 
@@ -1063,7 +1070,7 @@ describe('Settings Routes', () => {
             await agent.post('/settings/create-api-key').send({}).expect(302);
 
             const userWithKey = await db('users').where({ id: user.id }).first();
-            expect(userWithKey.api_key).not.toBeNull();
+            expect(userWithKey?.api_key).not.toBeNull();
 
             await agent
                 .post('/settings/danger-zone/bulk-delete')
@@ -1071,8 +1078,8 @@ describe('Settings Routes', () => {
                 .expect(302);
 
             const updatedUser = await db('users').where({ id: user.id }).first();
-            expect(updatedUser.api_key).toBeNull();
-            expect(updatedUser.api_key_version).toBe(0);
+            expect(updatedUser?.api_key).toBeNull();
+            expect(updatedUser?.api_key_version).toBe(0);
 
             const response = await agent.get('/settings/account').expect(200);
             expect(response.text).toContain('click to generate api key');
@@ -1100,6 +1107,18 @@ describe('Settings Routes', () => {
     });
 });
 
+function prepareTransport() {
+    const transporter = ctx.libs.nodemailer.createTransport({ streamTransport: true });
+    const sendMail = vi.spyOn(transporter, 'sendMail');
+    vi.spyOn(ctx.libs.nodemailer, 'createTransport').mockReturnValue(transporter);
+    ctx.utils.mail = createMail({
+        ...ctx,
+        config: { ...ctx.config, app: { ...ctx.config.app, env: 'production' } },
+    });
+
+    return sendMail;
+}
+
 describe('Account deletion with a requested export', () => {
     let originalMail: typeof ctx.utils.mail;
 
@@ -1111,18 +1130,6 @@ describe('Account deletion with a requested export', () => {
         ctx.utils.mail = originalMail;
         vi.restoreAllMocks();
     });
-
-    function prepareTransport() {
-        const transporter = ctx.libs.nodemailer.createTransport({ streamTransport: true });
-        const sendMail = vi.spyOn(transporter, 'sendMail');
-        vi.spyOn(ctx.libs.nodemailer, 'createTransport').mockReturnValue(transporter);
-        ctx.utils.mail = createMail({
-            ...ctx,
-            config: { ...ctx.config, app: { ...ctx.config.app, env: 'production' } },
-        });
-
-        return sendMail;
-    }
 
     it('should retain the account, data, and session when export delivery fails', async () => {
         const { agent, user } = await authenticateAgent(app);

@@ -16,7 +16,7 @@ export function createAssets() {
     function computeFileHash(filePath: string): string {
         const cached = hashCache.get(filePath);
 
-        if (cached) return cached;
+        if (cached) {return cached;}
 
         const absolutePath = path.resolve(PUBLIC_DIR, filePath);
         const content = fs.readFileSync(absolutePath);
@@ -27,7 +27,7 @@ export function createAssets() {
     }
 
     function getAssetVersions(): AssetVersions {
-        if (cachedVersions) return cachedVersions;
+        if (cachedVersions) {return cachedVersions;}
 
         cachedVersions = {
             style: computeFileHash('style.css'),

@@ -1,5 +1,5 @@
 import type { AppContext } from './type.js';
-import { type ScheduledTask } from 'node-cron';
+import type { ScheduledTask } from 'node-cron';
 
 export const PREFETCH_RECENT_DAYS = 7;
 
@@ -11,7 +11,7 @@ const PREFETCH_BATCH_SIZE = 5;
 
 const PREFETCH_BATCH_DELAY_MS = 2000;
 
-const PREFETCH_REQUEST_TIMEOUT_MS = 10000;
+const PREFETCH_REQUEST_TIMEOUT_MS = 10_000;
 
 export interface CronService {
     start: () => Promise<void>;
@@ -80,15 +80,15 @@ export async function screenshotPrefetchTask(context: AppContext): Promise<void>
         const urls = new Set<string>();
 
         for (const b of bookmarks) {
-            if (b.url) urls.add(b.url);
+            if (b.url) {urls.add(b.url);}
         }
 
         for (const a of actions) {
-            if (a.url) urls.add(a.url);
+            if (a.url) {urls.add(a.url);}
         }
 
         for (const t of tabItems) {
-            if (t.url) urls.add(t.url);
+            if (t.url) {urls.add(t.url);}
         }
 
         for (const r of reminders) {
@@ -117,28 +117,22 @@ export async function screenshotPrefetchTask(context: AppContext): Promise<void>
 }
 
 export function createCronService(context: AppContext): CronService {
-    let cronJobs: ScheduledTask[] = [];
+    let cronJobs: Array<ScheduledTask> = [];
     let isRunning = false;
 
     async function start() {
         const log = context.logger.tag('service', 'cron');
 
-        // every 15 minutes
         cronJobs.push(
+            // every 15 minutes
             context.libs.cron.schedule('*/15 * * * *', () => reminderCheckTask(context), {
                 timezone: 'UTC',
             }),
-        );
-
-        // every monday at 9am
-        cronJobs.push(
+            // every monday at 9am
             context.libs.cron.schedule('0 9 * * 1', () => verificationReminderTask(context), {
                 timezone: 'UTC',
             }),
-        );
-
-        // every day at 3am UTC
-        cronJobs.push(
+            // every day at 3am UTC
             context.libs.cron.schedule('0 3 * * *', () => screenshotPrefetchTask(context), {
                 timezone: 'UTC',
             }),
