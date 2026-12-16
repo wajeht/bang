@@ -2,19 +2,19 @@ import packageJson from '../package.json' with { type: 'json' };
 
 export const config = {
     app: {
-        port: parseInt(process.env.APP_PORT || '80', 10),
+        port: Number.parseInt(process.env.APP_PORT || '80', 10),
         env: process.env.APP_ENV || process.env.NODE_ENV || 'development',
         version: packageJson.version,
         appUrl: process.env.APP_URL || 'localhost',
         adminEmail: process.env.APP_ADMIN_EMAIL || '',
         secretSalt: process.env.APP_SECRET_SALT || 'bang',
         apiKeySecret: process.env.APP_API_KEY_SECRET || 'bang',
-        slowRequestMs: parseInt(process.env.APP_SLOW_REQUEST_MS || '1000', 10),
+        slowRequestMs: Number.parseInt(process.env.APP_SLOW_REQUEST_MS || '1000', 10),
     } as const,
 
     email: {
         host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-        port: parseInt(process.env.EMAIL_PORT || '587', 10),
+        port: Number.parseInt(process.env.EMAIL_PORT || '587', 10),
         secure: process.env.EMAIL_SECURE === 'true', // true for 465, false for other ports
         user: process.env.EMAIL_USER || '',
         password: process.env.EMAIL_PASSWORD || '',

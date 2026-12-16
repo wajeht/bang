@@ -1,5 +1,17 @@
 import type { Request, Response } from 'express';
+import type { ParamsDictionary } from 'express-serve-static-core';
+import type { DeleteIdsBody } from '../../utils/request.js';
 import type { AppContext } from '../../type.js';
+
+type TabFormBody = {
+    title?: string;
+    trigger?: string;
+};
+
+type TabItemFormBody = {
+    title?: string;
+    url?: string;
+};
 
 export function createTabsRouter(ctx: AppContext) {
     const router = ctx.libs.express.Router();
@@ -34,7 +46,7 @@ export function createTabsRouter(ctx: AppContext) {
         ctx.middleware.authentication,
         async (req: Request, res: Response) => {
             const user = ctx.utils.request.requireUser(req.user);
-            const tab = await ctx.models.tabs.read(parseInt(String(req.params.id ?? '')), user.id);
+            const tab = await ctx.models.tabs.read(Number.parseInt(String(req.params.id ?? '')), user.id);
 
             if (!tab) {
                 throw new ctx.errors.NotFoundError('Tab group not found');
@@ -57,7 +69,7 @@ export function createTabsRouter(ctx: AppContext) {
             const user = ctx.utils.request.requireUser(req.session.user);
             const id = req.params.id;
 
-            const tabGroup = await ctx.models.tabs.read(parseInt(String(id)), user.id);
+            const tabGroup = await ctx.models.tabs.read(Number.parseInt(String(id)), user.id);
 
             if (!tabGroup) {
                 throw new ctx.errors.NotFoundError('Tab group not found');
@@ -79,7 +91,7 @@ export function createTabsRouter(ctx: AppContext) {
         ctx.middleware.authentication,
         async (req: Request, res: Response) => {
             const user = ctx.utils.request.requireUser(req.session.user);
-            const tabId = req.params.id;
+            const tabId = Number.parseInt(String(req.params.id ?? ''));
             const tab = await ctx.db('tabs').where({ id: tabId, user_id: user.id }).first();
 
             if (!tab) {
@@ -101,7 +113,8 @@ export function createTabsRouter(ctx: AppContext) {
         ctx.middleware.authentication,
         async (req: Request, res: Response) => {
             const user = ctx.utils.request.requireUser(req.user);
-            const { id, itemId } = req.params;
+            const id = Number.parseInt(String(req.params.id ?? ''));
+            const itemId = Number.parseInt(String(req.params.itemId ?? ''));
 
             const tab = await ctx.db
                 .select('*')
@@ -211,7 +224,10 @@ export function createTabsRouter(ctx: AppContext) {
     router.post('/api/tabs', ctx.middleware.authentication, postTabsPageHandler);
     router.post('/tabs', ctx.middleware.authentication, postTabsPageHandler);
 
-    async function postTabsPageHandler(req: Request, res: Response) {
+    async function postTabsPageHandler(
+        req: Request<ParamsDictionary, Response, TabFormBody>,
+        res: Response,
+    ) {
         const user = ctx.utils.request.requireUser(req.user);
         const { title, trigger } = req.body;
 
@@ -294,11 +310,11 @@ export function createTabsRouter(ctx: AppContext) {
     router.patch('/api/tabs/:id', ctx.middleware.authentication, updateTabHandler);
     router.post('/tabs/:id/update', ctx.middleware.authentication, updateTabHandler);
 
-    async function updateTabHandler(req: Request, res: Response) {
+    async function updateTabHandler(req: Request<ParamsDictionary, Response, TabFormBody>, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
         const { title, trigger } = req.body;
 
-        const tab = await ctx.models.tabs.read(parseInt(String(req.params.id ?? '')), user.id);
+        const tab = await ctx.models.tabs.read(Number.parseInt(String(req.params.id ?? '')), user.id);
 
         if (!tab) {
             throw new ctx.errors.NotFoundError('Tab group not found');
@@ -344,7 +360,7 @@ export function createTabsRouter(ctx: AppContext) {
             throw new ctx.errors.ValidationError({ trigger: 'This trigger already exists' });
         }
 
-        await ctx.models.tabs.update(parseInt(String(req.params.id ?? '')), user.id, {
+        await ctx.models.tabs.update(Number.parseInt(String(req.params.id ?? '')), user.id, {
             title,
             trigger: formattedTrigger,
         });
@@ -385,7 +401,7 @@ export function createTabsRouter(ctx: AppContext) {
     router.post('/tabs/:id/delete', ctx.middleware.authentication, deleteTabHandler);
     router.post('/tabs/delete', ctx.middleware.authentication, deleteTabHandler);
 
-    async function deleteTabHandler(req: Request, res: Response) {
+    async function deleteTabHandler(req: Request<ParamsDictionary, unknown, DeleteIdsBody>, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
         const tabIds = ctx.utils.request.extractIdsForDelete(req);
         const deletedCount = await ctx.models.tabs.delete(tabIds, user.id);
@@ -442,9 +458,12 @@ export function createTabsRouter(ctx: AppContext) {
     router.post('/api/tabs/:id/items', ctx.middleware.authentication, postTabItemCreateHandler);
     router.post('/tabs/:id/items/create', ctx.middleware.authentication, postTabItemCreateHandler);
 
-    async function postTabItemCreateHandler(req: Request, res: Response) {
+    async function postTabItemCreateHandler(
+        req: Request<ParamsDictionary, Response, TabItemFormBody>,
+        res: Response,
+    ) {
         const user = ctx.utils.request.requireUser(req.user);
-        const tabId = req.params.id;
+        const tabId = Number.parseInt(String(req.params.id ?? ''));
         const { title, url } = req.body;
 
         if (!title) {
@@ -513,9 +532,13 @@ export function createTabsRouter(ctx: AppContext) {
         postTabItemUpdateHandler,
     );
 
-    async function postTabItemUpdateHandler(req: Request, res: Response) {
+    async function postTabItemUpdateHandler(
+        req: Request<ParamsDictionary, Response, TabItemFormBody>,
+        res: Response,
+    ) {
         const user = ctx.utils.request.requireUser(req.user);
-        const { id, itemId } = req.params;
+        const id = Number.parseInt(String(req.params.id ?? ''));
+        const itemId = Number.parseInt(String(req.params.itemId ?? ''));
 
         const tab = await ctx.db('tabs').where({ id, user_id: user.id }).first();
 
@@ -594,8 +617,8 @@ export function createTabsRouter(ctx: AppContext) {
 
     async function deleteTabItemHandler(req: Request, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
-        const tabId = parseInt(String(req.params.id ?? ''));
-        const itemId = parseInt(String(req.params.itemId ?? ''));
+        const tabId = Number.parseInt(String(req.params.id ?? ''));
+        const itemId = Number.parseInt(String(req.params.itemId ?? ''));
 
         const tab = await ctx.db('tabs').where({ id: tabId, user_id: user.id }).first();
 

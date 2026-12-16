@@ -31,7 +31,7 @@ describe('banger', () => {
 
     describe('fetchBangsFromSource', () => {
         it('should fetch bangs from URL when response is array', async () => {
-            const mockBangs: Bang[] = [
+            const mockBangs: Array<Bang> = [
                 {
                     c: 'Multimedia',
                     d: 'www.example.com',
@@ -53,7 +53,7 @@ describe('banger', () => {
         });
 
         it('should fetch bangs from URL when response has bangs property', async () => {
-            const mockBangs: Bang[] = [
+            const mockBangs: Array<Bang> = [
                 {
                     c: 'Multimedia',
                     d: 'www.example.com',
@@ -195,7 +195,7 @@ describe('banger', () => {
 
             expect(result).toContain('export const bangs');
             expect(result).toContain('"test"');
-            expect(result.trim().split('\n')).toHaveLength(3);
+            expect(result.trim().split('\n')).toHaveLength(5);
         });
     });
 
@@ -381,14 +381,10 @@ describe('banger', () => {
 
             const content = generateBangFile(hashMap);
             fs.writeFileSync('output.ts', content);
-            console.log(`Hash map with ${hashMap.size} unique bangs written to output.ts`);
 
             expect(fs.writeFileSync).toHaveBeenCalledWith(
                 'output.ts',
                 expect.stringContaining('export const bangs'),
-            );
-            expect(console.log).toHaveBeenCalledWith(
-                'Hash map with 1 unique bangs written to output.ts',
             );
         });
     });

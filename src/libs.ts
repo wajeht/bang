@@ -20,7 +20,8 @@ import session from 'express-session';
 import compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import timezone from 'dayjs/plugin/timezone.js';
-import * as dompurify from 'isomorphic-dompurify';
+import dompurify from 'isomorphic-dompurify';
+import type { Application } from 'express';
 
 dayjsBase.extend(utc);
 
@@ -28,12 +29,20 @@ dayjsBase.extend(timezone);
 
 export const dayjs = dayjsBase;
 
-const expressJSDocSwagger: typeof import('express-jsdoc-swagger').default = createRequire(
-    import.meta.url,
-)('express-jsdoc-swagger');
+type ExpressJSDocSwaggerFactory = (app: Application) => <TOptions>(options: TOptions) => void;
+
+function isExpressJSDocSwaggerFactory(value: unknown): value is ExpressJSDocSwaggerFactory {
+    return value != null && Object(value) === value && 'call' in Object(value);
+}
+
+const expressJSDocSwaggerModule: unknown = createRequire(import.meta.url)('express-jsdoc-swagger');
+
+if (!isExpressJSDocSwaggerFactory(expressJSDocSwaggerModule)) {
+    throw new Error('express-jsdoc-swagger did not export a factory function');
+}
 
 export const libs = {
-    expressJSDocSwagger,
+    expressJSDocSwagger: expressJSDocSwaggerModule,
     z,
     // Core utilities
     jwt,

@@ -11,7 +11,7 @@ export interface PaginationOptions {
 }
 
 export interface PaginationResult<T = unknown> {
-    data: T[];
+    data: Array<T>;
     pagination: {
         perPage: number;
         currentPage: number;
@@ -26,8 +26,8 @@ export interface PaginationResult<T = unknown> {
 
 let _db: Knex | null = null;
 
-async function paginateQuery<T extends {}>(
-    query: Knex.QueryBuilder<T, T[]>,
+async function paginateQuery<TRecord extends object, TResult extends Array<object>>(
+    query: Knex.QueryBuilder<TRecord, TResult>,
     { perPage = 10, currentPage = 1, isLengthAware = false }: PaginationOptions = {},
 ) {
     perPage = Math.max(1, Math.floor(perPage));
@@ -111,25 +111,43 @@ export function createDatabase(ctx: { config: Config; logger: Logger; libs: Libs
 
     async function checkDatabaseHealth() {
         try {
-            const [walMode] = await db.raw('PRAGMA journal_mode');
-            const [cacheSize] = await db.raw('PRAGMA cache_size');
-            const [busyTimeout] = await db.raw('PRAGMA busy_timeout');
-            const [threads] = await db.raw('PRAGMA threads');
-            const [mmapSize] = await db.raw('PRAGMA mmap_size');
-            const [syncMode] = await db.raw('PRAGMA synchronous');
+            const walResult: unknown = await db.raw('PRAGMA journal_mode');
+            const cacheResult: unknown = await db.raw('PRAGMA cache_size');
+            const timeoutResult: unknown = await db.raw('PRAGMA busy_timeout');
+            const threadsResult: unknown = await db.raw('PRAGMA threads');
+            const mmapResult: unknown = await db.raw('PRAGMA mmap_size');
+            const syncResult: unknown = await db.raw('PRAGMA synchronous');
+
+            const rowsSchema = ctx.libs.z
+                .array(
+                    ctx.libs.z.record(
+                        ctx.libs.z.string(),
+                        ctx.libs.z.union([ctx.libs.z.string(), ctx.libs.z.number()]),
+                    ),
+                )
+                .catch([]);
+
+            const walRow: Record<string, string | number> = rowsSchema.parse(walResult)[0] ?? {};
+            const cacheRow: Record<string, string | number> = rowsSchema.parse(cacheResult)[0] ?? {};
+            const timeoutRow: Record<string, string | number> = rowsSchema.parse(timeoutResult)[0] ?? {};
+            const threadsRow: Record<string, string | number> = rowsSchema.parse(threadsResult)[0] ?? {};
+            const mmapRow: Record<string, string | number> = rowsSchema.parse(mmapResult)[0] ?? {};
+            const syncRow: Record<string, string | number> = rowsSchema.parse(syncResult)[0] ?? {};
+
+            const journalMode = ctx.libs.z.string().catch('unknown').parse(walRow['journal_mode']);
+            const cacheSize = ctx.libs.z.number().catch(0).parse(cacheRow['cache_size']);
+            const busyTimeout = ctx.libs.z.number().catch(0).parse(timeoutRow['timeout']);
+            const threads = ctx.libs.z.number().catch(0).parse(threadsRow['threads']);
+            const mmapSize = ctx.libs.z.number().catch(0).parse(mmapRow['mmap_size']);
+            const syncMode = ctx.libs.z.number().catch(-1).parse(syncRow['synchronous']);
 
             const healthInfo = {
-                journalMode: walMode.journal_mode || walMode,
-                cacheSize: cacheSize.cache_size || cacheSize,
-                busyTimeout: busyTimeout.timeout || busyTimeout,
-                threads: threads.threads || threads,
-                mmapSize: `${Math.round((mmapSize.mmap_size || mmapSize) / 1024 / 1024)}MB`,
-                synchronous:
-                    (syncMode.synchronous || syncMode) === 1
-                        ? 'NORMAL'
-                        : (syncMode.synchronous || syncMode) === 0
-                          ? 'OFF'
-                          : 'FULL',
+                journalMode,
+                cacheSize,
+                busyTimeout,
+                threads,
+                mmapSize: `${Math.round(mmapSize / 1024 / 1024)}MB`,
+                synchronous: syncMode === 1 ? 'NORMAL' : syncMode === 0 ? 'OFF' : 'FULL',
             };
 
             logger.table(healthInfo);
@@ -168,7 +186,12 @@ export function createDatabase(ctx: { config: Config; logger: Logger; libs: Libs
             logger.info('Checking for database upgrades');
             logger.info('Looking for migrations', { directory: dbConfig.directory });
 
-            const [batchNo, migrations] = await db.migrate.latest(dbConfig);
+            const latestResult: unknown = await db.migrate.latest(dbConfig);
+
+            const [batchNo, migrations] = ctx.libs.z
+                .tuple([ctx.libs.z.number(), ctx.libs.z.array(ctx.libs.z.string())])
+                .catch([0, []])
+                .parse(latestResult);
 
             if (migrations.length === 0) {
                 logger.info('Database upgrade not required');

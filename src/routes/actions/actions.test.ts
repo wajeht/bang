@@ -3,6 +3,10 @@ import request from 'supertest';
 import { db, app, ctx } from '../../tests/test-setup.js';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vite-plus/test';
 
+function isRequest(input: Request | string | URL): input is Request {
+    return Object.prototype.toString.call(input) === '[object Request]';
+}
+
 describe('Action creation validation', () => {
     beforeEach(() => {
         vi.spyOn(ctx.utils.util, 'fetchPageTitle').mockResolvedValue('Example page');
@@ -237,11 +241,13 @@ describe('Actions API', () => {
                 })
                 .expect(201);
 
-            await new Promise((resolve) => setTimeout(resolve, 50));
+            await new Promise((resolve) => {
+                setTimeout(resolve, 50);
+            });
 
             const screenshotCalls = fetchSpy.mock.calls.filter(
                 (call) =>
-                    new URL(call[0] instanceof Request ? call[0].url : call[0]).hostname ===
+                    new URL(isRequest(call[0]) ? call[0].url : call[0]).hostname ===
                     'screenshot.jaw.dev',
             );
 
@@ -301,7 +307,7 @@ describe('Actions API', () => {
                     .first();
 
                 expect(action).toBeDefined();
-                expect(action.hidden).toBe(1);
+                expect(action?.hidden).toBe(1);
             });
 
             it('should reject hidden search actions (only redirect actions can be hidden)', async () => {
@@ -363,7 +369,7 @@ describe('Actions API', () => {
                     .expect(200);
 
                 const updatedAction = await db('bangs').where({ id: action.id }).first();
-                expect(updatedAction.hidden).toBe(1);
+                expect(updatedAction?.hidden).toBe(1);
             });
 
             it('should reject hiding action without global password', async () => {
@@ -393,7 +399,7 @@ describe('Actions API', () => {
                     .expect(302);
 
                 const action2 = await db('bangs').where({ id: action.id }).first();
-                expect(action2.hidden).toBe(0);
+                expect(action2?.hidden).toBe(0);
             });
         });
 
@@ -458,12 +464,12 @@ describe('Actions API', () => {
                 await agent.post(`/actions/${action.id}/hide`).type('form').send({}).expect(302);
 
                 const updatedAction = await db('bangs').where({ id: action.id }).first();
-                expect(updatedAction.hidden).toBe(1);
+                expect(updatedAction?.hidden).toBe(1);
 
                 await agent.post(`/actions/${action.id}/hide`).type('form').send({}).expect(302);
 
                 const unhiddenAction = await db('bangs').where({ id: action.id }).first();
-                expect(unhiddenAction.hidden).toBe(0);
+                expect(unhiddenAction?.hidden).toBe(0);
             });
 
             it('should reject hiding action without global password', async () => {
@@ -483,7 +489,7 @@ describe('Actions API', () => {
                 await agent.post(`/actions/${action.id}/hide`).type('form').send({}).expect(302);
 
                 const unchangedAction = await db('bangs').where({ id: action.id }).first();
-                expect(unchangedAction.hidden).toBe(0);
+                expect(unchangedAction?.hidden).toBe(0);
             });
 
             it('should reject hiding non-redirect type action', async () => {
@@ -507,7 +513,7 @@ describe('Actions API', () => {
                 await agent.post(`/actions/${action.id}/hide`).type('form').send({}).expect(302);
 
                 const unchangedAction = await db('bangs').where({ id: action.id }).first();
-                expect(unchangedAction.hidden).toBe(0);
+                expect(unchangedAction?.hidden).toBe(0);
             });
 
             it('should preserve showHidden query param in redirect', async () => {
@@ -577,7 +583,7 @@ describe('Actions API', () => {
                 expect(response.body.message).toContain('hidden successfully');
 
                 const updatedAction = await db('bangs').where({ id: action.id }).first();
-                expect(updatedAction.hidden).toBe(1);
+                expect(updatedAction?.hidden).toBe(1);
             });
 
             it('should reject hiding via API without global password', async () => {
@@ -599,7 +605,7 @@ describe('Actions API', () => {
                 expect(response.body.message).toContain('Validation');
 
                 const unchangedAction = await db('bangs').where({ id: action.id }).first();
-                expect(unchangedAction.hidden).toBe(0);
+                expect(unchangedAction?.hidden).toBe(0);
             });
 
             it('should reject hiding non-redirect type action via API', async () => {
@@ -625,7 +631,7 @@ describe('Actions API', () => {
                 expect(response.body.message).toContain('Validation');
 
                 const unchangedAction = await db('bangs').where({ id: action.id }).first();
-                expect(unchangedAction.hidden).toBe(0);
+                expect(unchangedAction?.hidden).toBe(0);
             });
 
             it('should return 404 for non-existent action via API', async () => {
@@ -791,7 +797,7 @@ describe('Actions API', () => {
 
             const response = await agent
                 .post('/api/actions/delete')
-                .send({ id: [action.id, 99999] })
+                .send({ id: [action.id, 99_999] })
                 .expect(200);
 
             expect(response.body.data.deletedCount).toBe(1);

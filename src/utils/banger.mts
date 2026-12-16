@@ -14,7 +14,7 @@ interface Dependencies {
 }
 
 export function mergeBangSources(
-    sources: { bangs: Bang[]; priority: number }[],
+    sources: Array<{ bangs: Array<Bang>; priority: number }>,
 ): Map<string, Bang> {
     const result = new Map<string, Bang>();
 
@@ -32,17 +32,50 @@ export function mergeBangSources(
     return result;
 }
 
-export async function fetchBangsFromSource(url: string, fetcher = fetch): Promise<Bang[]> {
+function isBangArray(value: unknown): value is Array<Bang> {
+    return Array.isArray(value);
+}
+
+function isPlainObject(value: unknown): value is object {
+    return value !== null && value !== undefined && !Array.isArray(value);
+}
+
+function isBangEnvelope(value: unknown): value is { bangs: Array<Bang> } {
+    if (!isPlainObject(value)) {
+        return false;
+    }
+
+    // SAFETY: Array.isArray verifies the bangs property before it is trusted
+    return Array.isArray((value as { bangs?: unknown })['bangs']);
+}
+
+export async function fetchBangsFromSource(url: string, fetcher = fetch): Promise<Array<Bang>> {
     if (url.startsWith('http')) {
         const response = await fetcher(url);
-        const data = await response.json();
+        const data: unknown = await response.json();
 
-        return Array.isArray(data) ? data : data.bangs || [];
+        if (isBangArray(data)) {
+            return data;
+        }
+
+        if (isBangEnvelope(data)) {
+            return data.bangs;
+        }
+
+        return [];
     } else {
         const fileContent = await fs.promises.readFile(url, 'utf8');
-        const module = JSON.parse(fileContent);
+        const parsed: unknown = JSON.parse(fileContent);
 
-        return Array.isArray(module) ? module : module.bangs || [];
+        if (isBangArray(parsed)) {
+            return parsed;
+        }
+
+        if (isBangEnvelope(parsed)) {
+            return parsed.bangs;
+        }
+
+        return [];
     }
 }
 
@@ -53,10 +86,10 @@ export function generateBangFile(bangs: Map<string, Bang>): string {
         rows.push(`    [${JSON.stringify(trigger)}]: ${JSON.stringify(bang)},`);
     }
 
-    return `export const bangs: Record<string, any> = {\n${rows.join('\n')}\n};\n`;
+    return `import type { Bang } from '../type.js';\n\nexport const bangs: Record<string, Bang> = {\n${rows.join('\n')}\n};\n`;
 }
 
-export function getDefaultSources(): BangSource[] {
+export function getDefaultSources(): Array<BangSource> {
     return [
         {
             name: 'Kagi',
@@ -71,7 +104,7 @@ export function getDefaultSources(): BangSource[] {
     ];
 }
 
-export function parseCliArgs(args: string[]): ParseCliArgsResult {
+export function parseCliArgs(args: Array<string>): ParseCliArgsResult {
     if (args.length === 0) {
         return {
             sources: getDefaultSources(),
@@ -87,7 +120,7 @@ export function parseCliArgs(args: string[]): ParseCliArgsResult {
     }
 
     // Multiple args: last is output, rest are sources
-    const outputPath = args[args.length - 1];
+    const outputPath = args.at(-1);
     const sourceUrls = args.slice(0, -1);
 
     const sources = sourceUrls.map((url, index) => ({
@@ -100,7 +133,7 @@ export function parseCliArgs(args: string[]): ParseCliArgsResult {
 }
 
 export async function buildBangs(
-    sources: BangSource[],
+    sources: Array<BangSource>,
     outputPath: string,
     deps: Dependencies = {
         fetch,
@@ -108,7 +141,7 @@ export async function buildBangs(
         console,
     },
 ): Promise<{ totalBangs: number; duplicates: number }> {
-    const fetchedSources: { bangs: Bang[]; priority: number }[] = [];
+    const fetchedSources: Array<{ bangs: Array<Bang>; priority: number }> = [];
 
     for (const source of sources) {
         try {
@@ -137,32 +170,16 @@ export async function buildBangs(
     };
 }
 
-export async function main(args: string[] = process.argv.slice(2)): Promise<void> {
+export async function main(args: Array<string> = process.argv.slice(2)): Promise<void> {
+    const { sources, outputPath } = parseCliArgs(args);
+
+    if (!sources || !outputPath) {
+        process.exit(1);
+    }
+
     try {
-        const { sources, outputPath } = parseCliArgs(args);
-
-        if (!sources || !outputPath) {
-            console.error('Please provide source URLs/files and an output file path.');
-            console.error('Usage: tsx banger.mts [source1] [source2] ... <outputFile>');
-            console.error(
-                'Or use default sources by just providing output file: tsx banger.mts <outputFile>',
-            );
-            process.exit(1);
-        }
-
-        console.log(`Building bangs from ${sources.length} sources...`);
-        sources.forEach((source, index) => {
-            console.log(`  ${index + 1}. ${source.name} (priority: ${source.priority})`);
-        });
-
-        const result = await buildBangs(sources, outputPath);
-
-        console.log(
-            `\n✓ Generated ${result.totalBangs} unique bangs (${result.duplicates} duplicates resolved)`,
-        );
-        console.log(`✓ Written to ${outputPath}`);
-    } catch (error) {
-        console.error('Error:', error instanceof Error ? error.message : 'Unknown error');
+        await buildBangs(sources, outputPath);
+    } catch {
         process.exit(1);
     }
 }
@@ -171,10 +188,10 @@ export async function main(args: string[] = process.argv.slice(2)): Promise<void
 // tsx ./src/banger.mts https://duckduckgo.com/bang.js ./src/db/bang.ts
 // tsx ./src/banger.mts https://raw.githubusercontent.com/kagisearch/bangs/refs/heads/main/data/bangs.json ./src/db/bang.ts
 if (import.meta.url === `file://${process.argv[1]}`) {
-    main().catch(console.error);
+    void main();
 }
 
 interface ParseCliArgsResult {
-    sources?: BangSource[];
+    sources?: Array<BangSource>;
     outputPath?: string;
 }

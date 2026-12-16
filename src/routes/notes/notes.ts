@@ -1,10 +1,24 @@
 import type { Request, Response } from 'express';
+import type { ParamsDictionary } from 'express-serve-static-core';
+import type { DeleteIdsBody } from '../../utils/request.js';
 import type { AppContext } from '../../type.js';
+
+type NoteFormBody = {
+    title?: string;
+    content?: string;
+    pinned?: string | boolean;
+    hidden?: string | boolean;
+};
+
+type RenderMarkdownBody = {
+    content?: string;
+};
 
 export function createNotesRouter(ctx: AppContext) {
     const router = ctx.libs.express.Router();
     const NOTE_CONTENT_PREVIEW_LENGTH = 200;
     const NOTE_CONTENT_PREVIEW_SOURCE_LIMIT = 4000;
+    const csrfTokenSchema = ctx.libs.z.string().catch('');
 
     const noteRenderer = new ctx.libs.Renderer();
     noteRenderer.code = function ({ text, lang }) {
@@ -80,7 +94,7 @@ export function createNotesRouter(ctx: AppContext) {
         const limitedData = data.slice(0, perPage);
 
         const markdownRemovedData = await Promise.all(
-            limitedData.map(async (d: any) => {
+            limitedData.map(async (d) => {
                 const content = String(d.content ?? '');
                 const isSourceTruncated = content.length > NOTE_CONTENT_PREVIEW_SOURCE_LIMIT;
 
@@ -136,7 +150,7 @@ export function createNotesRouter(ctx: AppContext) {
             const user = ctx.utils.request.requireUser(req.user);
 
             const note = await ctx.models.notes.read(
-                parseInt(String(req.params.id ?? '')),
+                Number.parseInt(String(req.params.id ?? '')),
                 user.id,
             );
 
@@ -176,7 +190,7 @@ export function createNotesRouter(ctx: AppContext) {
     async function getNoteHandler(req: Request, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
 
-        let note = await ctx.models.notes.read(parseInt(String(req.params.id ?? '')), user.id);
+        let note = await ctx.models.notes.read(Number.parseInt(String(req.params.id ?? '')), user.id);
 
         if (!note) {
             throw new ctx.errors.NotFoundError('Note not found');
@@ -187,7 +201,8 @@ export function createNotesRouter(ctx: AppContext) {
                 ctx.utils.request.assertCanAccessHiddenItem(req, note, 'note');
             }
 
-            const csrfToken = res.locals.csrfToken || '';
+            const rawCsrfToken: unknown = res.locals.csrfToken;
+            const csrfToken = csrfTokenSchema.parse(rawCsrfToken);
 
             return res.set({ 'Content-Type': 'text/html' }).status(200).send(`
                     <!DOCTYPE html>
@@ -251,14 +266,14 @@ export function createNotesRouter(ctx: AppContext) {
             return;
         }
 
-        let content: string = '';
+        let content: string;
 
         try {
             const escapedContent = note.content
-                .replace(/<script/g, '&lt;script')
-                .replace(/<\/script>/g, '&lt;/script&gt;')
-                .replace(/<template/g, '&lt;template')
-                .replace(/<\/template>/g, '&lt;/template&gt;');
+                .replaceAll('<script', '&lt;script')
+                .replaceAll('</script>', '&lt;/script&gt;')
+                .replaceAll('<template', '&lt;template')
+                .replaceAll('</template>', '&lt;/template&gt;');
 
             content = sharedMarked.parse(escapedContent, { async: false });
         } catch (_error) {
@@ -296,7 +311,10 @@ export function createNotesRouter(ctx: AppContext) {
     router.post('/api/notes', ctx.middleware.authentication, postNoteHandler);
     router.post('/notes', ctx.middleware.authentication, postNoteHandler);
 
-    async function postNoteHandler(req: Request, res: Response) {
+    async function postNoteHandler(
+        req: Request<ParamsDictionary, Response, NoteFormBody>,
+        res: Response,
+    ) {
         const { title, content, pinned, hidden } = req.body;
 
         if (!title) {
@@ -369,7 +387,10 @@ export function createNotesRouter(ctx: AppContext) {
     router.put('/api/notes/:id', ctx.middleware.authentication, updateNoteHandler);
     router.post('/notes/:id/update', ctx.middleware.authentication, updateNoteHandler);
 
-    async function updateNoteHandler(req: Request, res: Response) {
+    async function updateNoteHandler(
+        req: Request<ParamsDictionary, Response, NoteFormBody>,
+        res: Response,
+    ) {
         const { title, content, pinned, hidden } = req.body;
 
         if (!title) {
@@ -393,7 +414,7 @@ export function createNotesRouter(ctx: AppContext) {
         }
 
         const user = ctx.utils.request.requireUser(req.user);
-        const noteId = parseInt(String(req.params.id ?? ''));
+        const noteId = Number.parseInt(String(req.params.id ?? ''));
 
         if (hidden === 'on' || hidden === true) {
             const dbUser = await ctx.db('users').where({ id: user.id }).first();
@@ -419,6 +440,10 @@ export function createNotesRouter(ctx: AppContext) {
             pinned: pinned === 'on' || pinned === true,
             hidden: hidden === 'on' || hidden === true,
         });
+
+        if (!updatedNote) {
+            throw new ctx.errors.NotFoundError('Note not found');
+        }
 
         if (ctx.utils.request.isApiRequest(req)) {
             res.status(200).json({ message: 'note updated successfully' });
@@ -456,7 +481,7 @@ export function createNotesRouter(ctx: AppContext) {
     router.post('/notes/:id/delete', ctx.middleware.authentication, deleteNoteHandler);
     router.post('/notes/delete', ctx.middleware.authentication, deleteNoteHandler);
 
-    async function deleteNoteHandler(req: Request, res: Response) {
+    async function deleteNoteHandler(req: Request<ParamsDictionary, unknown, DeleteIdsBody>, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
         const noteIds = ctx.utils.request.extractIdsForDelete(req);
         const deletedCount = await ctx.models.notes.delete(noteIds, user.id);
@@ -501,7 +526,7 @@ export function createNotesRouter(ctx: AppContext) {
 
     async function toggleNotePinHandler(req: Request, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
-        const noteId = parseInt(String(req.params.id ?? ''));
+        const noteId = Number.parseInt(String(req.params.id ?? ''));
 
         const currentNote = await ctx.models.notes.read(noteId, user.id);
 
@@ -514,6 +539,10 @@ export function createNotesRouter(ctx: AppContext) {
         const updatedNote = await ctx.models.notes.update(noteId, user.id, {
             pinned: !currentNote.pinned,
         });
+
+        if (!updatedNote) {
+            throw new ctx.errors.NotFoundError('Note not found');
+        }
 
         if (ctx.utils.request.isApiRequest(req)) {
             res.status(200).json({
@@ -550,7 +579,7 @@ export function createNotesRouter(ctx: AppContext) {
             const user = ctx.utils.request.requireUser(req.user);
 
             const note = await ctx.models.notes.read(
-                parseInt(String(req.params.id ?? '')),
+                Number.parseInt(String(req.params.id ?? '')),
                 user.id,
             );
 
@@ -563,10 +592,10 @@ export function createNotesRouter(ctx: AppContext) {
             const fileName = note.title
                 .toLowerCase()
                 .trim()
-                .replace(/[^\w\s-]/g, '') // Remove special characters
-                .replace(/\s+/g, '-') // Replace spaces with dashes
-                .replace(/-+/g, '-') // Replace multiple dashes with single dash
-                .replace(/^-|-$/g, ''); // Remove leading/trailing dashes
+                .replaceAll(/[^\w\s-]/g, '') // Remove special characters
+                .replaceAll(/\s+/g, '-') // Replace spaces with dashes
+                .replaceAll(/-+/g, '-') // Replace multiple dashes with single dash
+                .replaceAll(/^-|-$/g, ''); // Remove leading/trailing dashes
 
             res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
             res.setHeader('Content-Disposition', `attachment; filename="${fileName}.md"`);
@@ -592,7 +621,7 @@ export function createNotesRouter(ctx: AppContext) {
     router.post(
         '/api/notes/render-markdown',
         ctx.middleware.authentication,
-        async (req: Request, res: Response) => {
+        async (req: Request<ParamsDictionary, Response, RenderMarkdownBody>, res: Response) => {
             const { content } = req.body;
 
             if (!content || content.trim() === '') {

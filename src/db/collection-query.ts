@@ -9,7 +9,7 @@ export function filterCollection(
     query: Knex.QueryBuilder,
     search: string,
     table: string,
-    fields: readonly string[],
+    fields: ReadonlyArray<string>,
 ) {
     const index = `${table}_fts`;
     const ftsQuery = ctx.utils.util.buildFtsQuery(search);
@@ -24,11 +24,12 @@ export function filterCollection(
     }
 
     for (const term of search.toLowerCase().trim().split(WHITESPACE)) {
-        if (!term) continue;
+        if (!term) {continue;}
+
         const pattern = `%${escapeLikePattern(term)}%`;
         query.andWhere((builder) => {
             for (const field of fields) {
-                builder.orWhereRaw("LOWER(??) LIKE ? ESCAPE '\\'", [field, pattern]);
+                builder.orWhereRaw(String.raw`LOWER(??) LIKE ? ESCAPE '\'`, [field, pattern]);
             }
         });
     }
@@ -41,10 +42,10 @@ export function pickUpdateFields<T extends object>(
     const fields: Partial<T> = {};
 
     for (const key in updates) {
-        if (Object.hasOwn(updates, key) && allowed.has(key)) fields[key] = updates[key];
+        if (Object.hasOwn(updates, key) && allowed.has(key)) {fields[key] = updates[key];}
     }
 
-    if (Object.keys(fields).length === 0) throw new Error('No valid fields provided for update');
+    if (Object.keys(fields).length === 0) {throw new Error('No valid fields provided for update');}
 
     return fields;
 }

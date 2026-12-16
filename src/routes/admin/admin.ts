@@ -1,5 +1,18 @@
 import type { AppContext } from '../../type.js';
 import type { Request, Response, NextFunction } from 'express';
+import type { ParamsDictionary } from 'express-serve-static-core';
+import type { DeleteIdsBody } from '../../utils/request.js';
+
+interface IdentitySettingsBody {
+    app_name?: string;
+    app_url?: string;
+}
+
+interface VisibilitySettingsBody {
+    show_footer?: string;
+    show_search_page?: string;
+    show_about_page?: string;
+}
 
 export function createAdminRouter(ctx: AppContext) {
     const router = ctx.libs.express.Router();
@@ -35,7 +48,7 @@ export function createAdminRouter(ctx: AppContext) {
         '/admin/settings/identity',
         ctx.middleware.authentication,
         ctx.middleware.adminOnly,
-        async (req: Request, res: Response, next: NextFunction) => {
+        async (req: Request<ParamsDictionary, Response, IdentitySettingsBody>, res: Response, next: NextFunction) => {
             try {
                 const { app_name, app_url } = req.body;
 
@@ -75,7 +88,7 @@ export function createAdminRouter(ctx: AppContext) {
         '/admin/settings/visibility',
         ctx.middleware.authentication,
         ctx.middleware.adminOnly,
-        async (req: Request, res: Response, next: NextFunction) => {
+        async (req: Request<ParamsDictionary, Response, VisibilitySettingsBody>, res: Response, next: NextFunction) => {
             try {
                 const { show_footer, show_search_page, show_about_page } = req.body;
 
@@ -105,11 +118,10 @@ export function createAdminRouter(ctx: AppContext) {
             const query = ctx.db.select('*').from('users');
 
             if (search) {
-                query.where((q) =>
-                    q
-                        .whereRaw('LOWER(username) LIKE ?', [`%${search.toLowerCase()}%`])
-                        .orWhereRaw('LOWER(email) LIKE ?', [`%${search.toLowerCase()}%`]),
-                );
+                query.where((q) => {
+                    q.whereRaw('LOWER(username) LIKE ?', [`%${search.toLowerCase()}%`]);
+                    q.orWhereRaw('LOWER(email) LIKE ?', [`%${search.toLowerCase()}%`]);
+                });
             }
 
             const { data, pagination } = await ctx.database.paginate(
@@ -144,9 +156,12 @@ export function createAdminRouter(ctx: AppContext) {
         deleteUserHandler,
     );
 
-    async function deleteUserHandler(req: Request, res: Response) {
+    async function deleteUserHandler(
+        req: Request<ParamsDictionary, unknown, DeleteIdsBody>,
+        res: Response,
+    ) {
         if (req.params.id) {
-            const userId = parseInt(String(req.params.id ?? ''));
+            const userId = Number.parseInt(String(req.params.id ?? ''));
 
             if (req.user?.is_admin && req.user?.id === userId) {
                 req.flash('info', 'you cannot delete yourself');

@@ -5,29 +5,32 @@ import { createContext } from '../context.js';
 import { db } from '../tests/test-setup.js';
 
 import { createSearch } from '../utils/search.js';
-import type { User, AppContext } from '../type.js';
+import type { User, AppContext, Logger } from '../type.js';
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import type { Mock } from 'vite-plus/test';
 
 let ctx: AppContext;
 
 let searchUtils: ReturnType<typeof createSearch>;
 
-let isValidUrl: any;
+let isValidUrl: Mock<typeof ctx.utils.validation.isValidUrl>;
 
-let insertBookmark: any;
+let insertBookmark: Mock<typeof ctx.utils.util.insertBookmark>;
 
-let insertPageTitle: any;
+let insertPageTitle: Mock<typeof ctx.utils.util.insertPageTitle>;
 
-let checkDuplicateBookmarkUrl: any;
+let checkDuplicateBookmarkUrl: Mock<typeof ctx.utils.util.checkDuplicateBookmarkUrl>;
 
-const mockLogger = (): any => ({
+const mockLogger = (): Logger => ({
     tag: () => mockLogger(),
     time: () => ({ stop: () => {} }),
     debug: () => {},
     info: () => {},
     warn: () => {},
     error: () => {},
+    table: () => {},
+    box: () => {},
 });
 
 const RESERVED_TRIGGERS = ['!add', '!bm', '!note', '!del', '!edit', '!find', '!remind'];
@@ -253,7 +256,7 @@ describe('search', () => {
                 ),
             );
             expect(req.session.searchCount).toBe(61);
-            expect(req.session.cumulativeDelay).toBe(10000);
+            expect(req.session.cumulativeDelay).toBe(10_000);
             expect(req.session.user).toBeUndefined();
         });
 
@@ -296,7 +299,7 @@ describe('search', () => {
                     ),
                 );
                 expect(req.session.searchCount).toBe(62);
-                expect(req.session.cumulativeDelay).toBe(10000);
+                expect(req.session.cumulativeDelay).toBe(10_000);
                 expect(req.session.user).toBeUndefined();
             } finally {
                 processDelayedSpy.mockRestore();
@@ -861,9 +864,9 @@ describe('search', () => {
                     .first();
 
                 expect(createdAction).toBeDefined();
-                expect(createdAction.hidden).toBe(1);
-                expect(createdAction.action_type).toBe('redirect');
-                expect(createdAction.name).toBe('Fetching title...'); // Actions are created with placeholder name
+                expect(createdAction?.hidden).toBe(1);
+                expect(createdAction?.action_type).toBe('redirect');
+                expect(createdAction?.name).toBe('Fetching title...'); // Actions are created with placeholder name
             });
 
             it('should reject hidden action creation without global password', async () => {
@@ -929,8 +932,8 @@ describe('search', () => {
                     .first();
 
                 expect(createdAction).toBeDefined();
-                expect(createdAction.hidden).toBe(1);
-                expect(createdAction.action_type).toBe('redirect'); // Always 'redirect' for !add
+                expect(createdAction?.hidden).toBe(1);
+                expect(createdAction?.action_type).toBe('redirect'); // Always 'redirect' for !add
             });
 
             it('should remove --hide flag from action name', async () => {
@@ -960,8 +963,8 @@ describe('search', () => {
                     .first();
 
                 expect(createdAction).toBeDefined();
-                expect(createdAction.hidden).toBe(1);
-                expect(createdAction.name).toBe('Fetching title...'); // Actions are created with placeholder name
+                expect(createdAction?.hidden).toBe(1);
+                expect(createdAction?.name).toBe('Fetching title...'); // Actions are created with placeholder name
             });
         });
 
@@ -1539,7 +1542,7 @@ describe('search', () => {
                     .first();
 
                 expect(createdNote).toBeDefined();
-                expect(createdNote.content).toBe('This is the content of the note');
+                expect(createdNote?.content).toBe('This is the content of the note');
             });
 
             it('should create note with just content (no title)', async () => {
@@ -1567,7 +1570,7 @@ describe('search', () => {
                     .first();
 
                 expect(createdNote).toBeDefined();
-                expect(createdNote.content).toBe('This is just content without a title');
+                expect(createdNote?.content).toBe('This is just content without a title');
             });
 
             it('should create notes with pinned defaulting to false', async () => {
@@ -1592,7 +1595,7 @@ describe('search', () => {
                     .first();
 
                 expect(createdNote).toBeDefined();
-                expect(createdNote.pinned).toBe(0); // SQLite stores boolean as 0/1
+                expect(createdNote?.pinned).toBe(0); // SQLite stores boolean as 0/1
             });
 
             it('should reject note creation with title longer than 255 characters', async () => {
@@ -1728,7 +1731,7 @@ describe('search', () => {
                     .first();
 
                 expect(createdNote).toBeDefined();
-                expect(createdNote.content).toBe('Content with special chars: !@#$%^&*()');
+                expect(createdNote?.content).toBe('Content with special chars: !@#$%^&*()');
             });
 
             it('should handle note creation with multiple pipes (only first pipe is used as separator)', async () => {
@@ -1753,7 +1756,7 @@ describe('search', () => {
                     .first();
 
                 expect(createdNote).toBeDefined();
-                expect(createdNote.content).toBe('pipe | Content also has | more pipes');
+                expect(createdNote?.content).toBe('pipe | Content also has | more pipes');
             });
 
             it('should sort pinned notes at the top', async () => {
@@ -1839,8 +1842,8 @@ describe('search', () => {
                         .first();
 
                     expect(createdNote).toBeDefined();
-                    expect(createdNote.content).toBe('Secret content');
-                    expect(createdNote.hidden).toBe(1); // SQLite stores boolean as 0/1
+                    expect(createdNote?.content).toBe('Secret content');
+                    expect(createdNote?.hidden).toBe(1); // SQLite stores boolean as 0/1
                 });
 
                 it('should reject hidden note creation without global password', async () => {
@@ -1904,8 +1907,8 @@ describe('search', () => {
                         .first();
 
                     expect(createdNote).toBeDefined();
-                    expect(createdNote.content).toBe('Content with  flag in middle'); // --hide removed leaves double space
-                    expect(createdNote.hidden).toBe(1);
+                    expect(createdNote?.content).toBe('Content with  flag in middle'); // --hide removed leaves double space
+                    expect(createdNote?.hidden).toBe(1);
                 });
 
                 it('should create hidden note without title using --hide flag', async () => {
@@ -1938,8 +1941,8 @@ describe('search', () => {
                         .first();
 
                     expect(createdNote).toBeDefined();
-                    expect(createdNote.content).toBe('this is hidden content without title');
-                    expect(createdNote.hidden).toBe(1);
+                    expect(createdNote?.content).toBe('this is hidden content without title');
+                    expect(createdNote?.hidden).toBe(1);
                 });
 
                 it('should create hidden note with --hide at beginning of pipe format', async () => {
@@ -1969,8 +1972,8 @@ describe('search', () => {
                         .first();
 
                     expect(createdNote).toBeDefined();
-                    expect(createdNote.content).toBe('Secret content here');
-                    expect(createdNote.hidden).toBe(1);
+                    expect(createdNote?.content).toBe('Secret content here');
+                    expect(createdNote?.hidden).toBe(1);
                 });
             });
         });
@@ -2118,8 +2121,8 @@ describe('search', () => {
                     user_id: 1,
                     trigger: '!tabonly',
                     title: 'Tab Only Test',
-                    created_at: dayjs().toDate(),
-                    updated_at: dayjs().toDate(),
+                    created_at: dayjs().toISOString(),
+                    updated_at: dayjs().toISOString(),
                 });
 
                 const req = createRequestFixture({
@@ -2198,7 +2201,7 @@ describe('search', () => {
                     .first();
 
                 expect(updatedBang).toBeDefined();
-                expect(updatedBang.url).toBe('https://edit-test.com');
+                expect(updatedBang?.url).toBe('https://edit-test.com');
             });
 
             it('should successfully edit bang URL only', async () => {
@@ -2234,7 +2237,7 @@ describe('search', () => {
                     .first();
 
                 expect(updatedBang).toBeDefined();
-                expect(updatedBang.url).toBe('https://new-url.com');
+                expect(updatedBang?.url).toBe('https://new-url.com');
 
                 vi.restoreAllMocks();
             });
@@ -2309,7 +2312,7 @@ describe('search', () => {
                     .first();
 
                 expect(updatedBang).toBeDefined();
-                expect(updatedBang.url).toBe('https://both-new.com');
+                expect(updatedBang?.url).toBe('https://both-new.com');
 
                 vi.restoreAllMocks();
             });
@@ -2507,7 +2510,7 @@ describe('search', () => {
                     .first();
 
                 expect(updatedBang).toBeDefined();
-                expect(updatedBang.url).toBe('https://new-without-prefix.com');
+                expect(updatedBang?.url).toBe('https://new-without-prefix.com');
 
                 isValidUrl.mockReset();
             });
@@ -2519,8 +2522,8 @@ describe('search', () => {
                     user_id: 1,
                     trigger: '!edittab',
                     title: 'Edit Tab Test',
-                    created_at: dayjs().toDate(),
-                    updated_at: dayjs().toDate(),
+                    created_at: dayjs().toISOString(),
+                    updated_at: dayjs().toISOString(),
                 });
 
                 const req = createRequestFixture({
@@ -2548,7 +2551,7 @@ describe('search', () => {
                     .first();
 
                 expect(updatedTab).toBeDefined();
-                expect(updatedTab.title).toBe('Edit Tab Test');
+                expect(updatedTab?.title).toBe('Edit Tab Test');
 
                 // Verify old trigger no longer exists
                 const oldTab = await db('tabs').where({ user_id: 1, trigger: '!edittab' }).first();
@@ -2630,8 +2633,8 @@ describe('search', () => {
                     user_id: 1,
                     title: 'Existing Bookmark',
                     url: 'https://existing.com',
-                    created_at: dayjs().toDate(),
-                    updated_at: dayjs().toDate(),
+                    created_at: dayjs().toISOString(),
+                    updated_at: dayjs().toISOString(),
                 });
             });
 
@@ -2926,8 +2929,8 @@ describe('search', () => {
                     .first();
 
                 expect(createdReminder).toBeDefined();
-                expect(createdReminder.reminder_type).toBe('recurring');
-                expect(createdReminder.frequency).toBe('weekly');
+                expect(createdReminder?.reminder_type).toBe('recurring');
+                expect(createdReminder?.frequency).toBe('weekly');
             });
 
             it('should create reminder with timing keyword (space-separated format)', async () => {
@@ -2955,9 +2958,9 @@ describe('search', () => {
                     .first();
 
                 expect(createdReminder).toBeDefined();
-                expect(createdReminder.reminder_type).toBe('recurring');
-                expect(createdReminder.frequency).toBe('daily');
-                expect(createdReminder.content).toBe('google.com');
+                expect(createdReminder?.reminder_type).toBe('recurring');
+                expect(createdReminder?.frequency).toBe('daily');
+                expect(createdReminder?.content).toBe('google.com');
             });
 
             it('should create reminder with pipe-separated format', async () => {
@@ -2985,9 +2988,9 @@ describe('search', () => {
                     .first();
 
                 expect(createdReminder).toBeDefined();
-                expect(createdReminder.reminder_type).toBe('recurring');
-                expect(createdReminder.frequency).toBe('weekly');
-                expect(createdReminder.content).toBe('https://bank.com');
+                expect(createdReminder?.reminder_type).toBe('recurring');
+                expect(createdReminder?.frequency).toBe('weekly');
+                expect(createdReminder?.content).toBe('https://bank.com');
             });
 
             it('should create reminder with specific date', async () => {
@@ -3015,9 +3018,9 @@ describe('search', () => {
                     .first();
 
                 expect(createdReminder).toBeDefined();
-                expect(createdReminder.reminder_type).toBe('once');
-                expect(createdReminder.frequency).toBeNull();
-                expect(createdReminder.due_date).toBeDefined();
+                expect(createdReminder?.reminder_type).toBe('once');
+                expect(createdReminder?.frequency).toBeNull();
+                expect(createdReminder?.due_date).toBeDefined();
             });
 
             it('should handle all timing keywords', async () => {
@@ -3047,7 +3050,7 @@ describe('search', () => {
                         .first();
 
                     expect(createdReminder).toBeDefined();
-                    expect(createdReminder.frequency).toBe(timing);
+                    expect(createdReminder?.frequency).toBe(timing);
                 }
             });
 
@@ -3120,7 +3123,7 @@ describe('search', () => {
                     .first();
 
                 expect(createdReminder).toBeDefined();
-                expect(createdReminder.frequency).toBe('weekly');
+                expect(createdReminder?.frequency).toBe('weekly');
             });
 
             it('should handle user without preferences (fallback to defaults)', async () => {
@@ -3151,7 +3154,7 @@ describe('search', () => {
                     .first();
 
                 expect(createdReminder).toBeDefined();
-                expect(createdReminder.frequency).toBe('daily'); // Default fallback
+                expect(createdReminder?.frequency).toBe('daily'); // Default fallback
             });
 
             it('should handle reminder with URL in content', async () => {
@@ -3176,8 +3179,8 @@ describe('search', () => {
                     .first();
 
                 expect(createdReminder).toBeDefined();
-                expect(createdReminder.frequency).toBe('daily');
-                expect(createdReminder.content).toBe('https://example.com');
+                expect(createdReminder?.frequency).toBe('daily');
+                expect(createdReminder?.content).toBe('https://example.com');
             });
 
             it('should detect URL as description without pipe (daily timing)', async () => {
@@ -3202,8 +3205,8 @@ describe('search', () => {
                     .first();
 
                 expect(createdReminder).toBeDefined();
-                expect(createdReminder.frequency).toBe('daily');
-                expect(createdReminder.content).toBe('google.com');
+                expect(createdReminder?.frequency).toBe('daily');
+                expect(createdReminder?.content).toBe('google.com');
             });
 
             it('should detect URL as description without pipe (weekly timing)', async () => {
@@ -3228,8 +3231,8 @@ describe('search', () => {
                     .first();
 
                 expect(createdReminder).toBeDefined();
-                expect(createdReminder.frequency).toBe('weekly');
-                expect(createdReminder.content).toBe('https://example.com');
+                expect(createdReminder?.frequency).toBe('weekly');
+                expect(createdReminder?.content).toBe('https://example.com');
             });
 
             it('should detect URL as description with default timing', async () => {
@@ -3254,8 +3257,8 @@ describe('search', () => {
                     .first();
 
                 expect(createdReminder).toBeDefined();
-                expect(createdReminder.frequency).toBe('weekly');
-                expect(createdReminder.content).toBe('https://github.com');
+                expect(createdReminder?.frequency).toBe('weekly');
+                expect(createdReminder?.content).toBe('https://github.com');
             });
 
             it('should split description and URL content when text precedes URL', async () => {
@@ -3282,8 +3285,8 @@ describe('search', () => {
                     .first();
 
                 expect(createdReminder).toBeDefined();
-                expect(createdReminder.frequency).toBe('weekly');
-                expect(createdReminder.content).toBe('google.com');
+                expect(createdReminder?.frequency).toBe('weekly');
+                expect(createdReminder?.content).toBe('google.com');
             });
 
             it('should split description and URL content with timing keyword', async () => {
@@ -3308,8 +3311,8 @@ describe('search', () => {
                     .first();
 
                 expect(createdReminder).toBeDefined();
-                expect(createdReminder.frequency).toBe('monthly');
-                expect(createdReminder.content).toBe('https://example.com');
+                expect(createdReminder?.frequency).toBe('monthly');
+                expect(createdReminder?.content).toBe('https://example.com');
             });
 
             it('should handle reminder with special characters', async () => {
@@ -3336,7 +3339,7 @@ describe('search', () => {
                     .first();
 
                 expect(createdReminder).toBeDefined();
-                expect(createdReminder.content).toBe('content with symbols');
+                expect(createdReminder?.content).toBe('content with symbols');
             });
 
             it('should handle pipe format without timing keyword (uses default timing)', async () => {
@@ -3361,8 +3364,8 @@ describe('search', () => {
                     .first();
 
                 expect(createdReminder).toBeDefined();
-                expect(createdReminder.frequency).toBe('weekly');
-                expect(createdReminder.content).toBe('google');
+                expect(createdReminder?.frequency).toBe('weekly');
+                expect(createdReminder?.content).toBe('google');
             });
 
             it('should handle pipe format with URL as content', async () => {
@@ -3387,8 +3390,8 @@ describe('search', () => {
                     .first();
 
                 expect(createdReminder).toBeDefined();
-                expect(createdReminder.frequency).toBe('weekly');
-                expect(createdReminder.content).toBe('https://example.com');
+                expect(createdReminder?.frequency).toBe('weekly');
+                expect(createdReminder?.content).toBe('https://example.com');
             });
 
             it('should handle pipe format with timing and URL domain', async () => {
@@ -3413,8 +3416,8 @@ describe('search', () => {
                     .first();
 
                 expect(createdReminder).toBeDefined();
-                expect(createdReminder.frequency).toBe('daily');
-                expect(createdReminder.content).toBe('google.com');
+                expect(createdReminder?.frequency).toBe('daily');
+                expect(createdReminder?.content).toBe('google.com');
             });
 
             it('should handle URL-only reminder with default timing and set title to Untitled', async () => {
@@ -3441,8 +3444,8 @@ describe('search', () => {
                     .first();
 
                 expect(createdReminder).toBeDefined();
-                expect(createdReminder.frequency).toBe('weekly');
-                expect(createdReminder.content).toBe('google.com');
+                expect(createdReminder?.frequency).toBe('weekly');
+                expect(createdReminder?.content).toBe('google.com');
 
                 isValidUrl.mockReset();
             });
@@ -3471,8 +3474,8 @@ describe('search', () => {
                     .first();
 
                 expect(createdReminder).toBeDefined();
-                expect(createdReminder.frequency).toBe('weekly');
-                expect(createdReminder.content).toBe('https://example.com');
+                expect(createdReminder?.frequency).toBe('weekly');
+                expect(createdReminder?.content).toBe('https://example.com');
 
                 isValidUrl.mockReset();
             });
@@ -3505,7 +3508,7 @@ describe('search', () => {
                 await vi.waitFor(() => expect(insertPageTitle).toHaveBeenCalled());
 
                 expect(insertPageTitle).toHaveBeenCalledWith({
-                    reminderId: createdReminder.id,
+                    reminderId: createdReminder?.id,
                     url: 'https://example.com',
                     req,
                 });
@@ -3956,7 +3959,7 @@ describe('search command handling', () => {
             const req = createRequestFixture({
                 logger: mockLogger(),
                 query: { q: '@notes test' },
-                user: user,
+                user,
             });
 
             const res = createResponseFixture({
@@ -3991,7 +3994,7 @@ describe('search command handling', () => {
             const req = createRequestFixture({
                 logger: mockLogger(),
                 query: { q: '!unknown' },
-                user: user,
+                user,
             });
 
             const res = createResponseFixture({
@@ -4024,7 +4027,7 @@ describe('search command handling', () => {
             const req = createRequestFixture({
                 logger: mockLogger(),
                 query: { q: 'regular search' },
-                user: user,
+                user,
             });
 
             const res = createResponseFixture({
@@ -4229,7 +4232,7 @@ describe('Bang Search Optimization', () => {
                 email: `bangopt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}@example.com`,
                 is_admin: false,
                 api_key: `test_api_key_bangopt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-                column_preferences: JSON.stringify({}),
+                column_preferences: db.raw("'{}'"),
             })
             .returning('*');
 
@@ -4409,7 +4412,7 @@ describe('Personal shortcut lookups', () => {
                 email: `perftest_${Date.now()}_${Math.random().toString(36).slice(2, 8)}@example.com`,
                 is_admin: false,
                 api_key: `test_api_key_perf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-                column_preferences: JSON.stringify({}),
+                column_preferences: db.raw("'{}'"),
             })
             .returning('*');
 

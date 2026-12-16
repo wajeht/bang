@@ -20,10 +20,10 @@ describe('HtmlUtils', () => {
         });
 
         it('should escape every character exactly once in long text', () => {
-            const source = `<b title="日誌">'&amp;'</b>🌧️`.repeat(4_000);
+            const source = `<b title="日誌">'&amp;'</b>🌧️`.repeat(4000);
             const expected = '&lt;b title=&quot;日誌&quot;&gt;&#39;&amp;amp;&#39;&lt;/b&gt;🌧️';
 
-            expect(htmlUtils.escapeHtml(source)).toBe(expected.repeat(4_000));
+            expect(htmlUtils.escapeHtml(source)).toBe(expected.repeat(4000));
         });
     });
 
@@ -111,7 +111,7 @@ describe('HtmlUtils', () => {
         });
 
         it('should handle empty arrays', () => {
-            const items: any[] = [];
+            const items: Array<any> = [];
             const result = htmlUtils.applyHighlighting(items, ['title'], 'test');
             expect(result).toEqual([]);
         });

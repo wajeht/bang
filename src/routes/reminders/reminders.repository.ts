@@ -37,11 +37,11 @@ export function createRemindersRepository(ctx: AppContext): Reminders {
             query.from('reminders').where('user_id', user.id);
 
             if (search)
-                filterCollection(ctx, query, search, 'reminders', [
+                {filterCollection(ctx, query, search, 'reminders', [
                     'title',
                     'content',
                     'frequency',
-                ]);
+                ]);}
 
             if (ALLOWED_SORT_KEYS.has(sortKey)) {
                 query.orderBy(sortKey, direction);
@@ -58,6 +58,10 @@ export function createRemindersRepository(ctx: AppContext): Reminders {
             }
 
             const [createdReminder] = await ctx.db('reminders').insert(reminder).returning('*');
+
+            if (!createdReminder) {
+                throw new Error('Reminder creation failed');
+            }
 
             return createdReminder;
         },
@@ -84,7 +88,7 @@ export function createRemindersRepository(ctx: AppContext): Reminders {
             return updatedReminder ?? null;
         },
 
-        delete: async (ids: number[], userId: number) => {
+        delete: async (ids: Array<number>, userId: number) => {
             return ctx.db('reminders').whereIn('id', ids).where('user_id', userId).delete();
         },
     };

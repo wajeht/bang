@@ -21,17 +21,18 @@ it('reads the current session and extends only a live row', async () => {
     });
     const session = await store.get(sid);
 
-    if (!session) throw new Error('Expected a persisted session');
+    if (!session) {throw new Error('Expected a persisted session');}
+
     session.cookie.expires = new Date(Date.now() + 120_000);
     await store.touch(sid, session);
-    expect((await db('sessions').where({ sid }).first()).expired).toBe(
+    expect((await db('sessions').where({ sid }).first())?.expired).toBe(
         session.cookie.expires.toISOString(),
     );
     const expired = new Date(Date.now() - 60_000).toISOString();
     await db('sessions').where({ sid }).update({ expired });
     expect(await store.get(sid, vi.fn())).toBeNull();
     await store.touch(sid, session);
-    expect((await db('sessions').where({ sid }).first()).expired).toBe(expired);
+    expect((await db('sessions').where({ sid }).first())?.expired).toBe(expired);
     await store.destroy(sid);
     await store.touch(sid, session);
     expect(await store.get(sid, vi.fn())).toBeNull();

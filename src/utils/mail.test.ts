@@ -5,6 +5,19 @@ import { dayjs, libs } from '../libs.js';
 import { db, ctx } from '../tests/test-setup.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test';
 
+function createDelivery() {
+    const transporter = libs.nodemailer.createTransport({ streamTransport: true });
+    const sendMail = vi.spyOn(transporter, 'sendMail');
+    vi.spyOn(libs.nodemailer, 'createTransport').mockReturnValue(transporter);
+
+    const mail = createMail({
+        ...ctx,
+        config: { ...ctx.config, app: { ...ctx.config.app, env: 'production' } },
+    });
+
+    return { mail, sendMail };
+}
+
 describe('Mail Utils', () => {
     let mailUtils: ReturnType<typeof createMail>;
     beforeEach(() => {
@@ -706,7 +719,7 @@ describe('Mail Utils', () => {
 
             let reminder = await db('reminders').where('title', 'Multi-day daily reminder').first();
             expect(reminder).toBeTruthy();
-            expect(dayjs.utc(reminder.due_date).isAfter(dueDate)).toBe(true);
+            expect(dayjs.utc(reminder?.due_date).isAfter(dueDate)).toBe(true);
 
             const nextDueDate = dayjs.utc().add(5, 'minutes');
             await db('reminders')
@@ -718,25 +731,12 @@ describe('Mail Utils', () => {
             reminder = await db('reminders').where('title', 'Multi-day daily reminder').first();
             expect(reminder).toBeTruthy();
 
-            expect(dayjs.utc(reminder.due_date).toISOString()).toBe(
+            expect(dayjs.utc(reminder?.due_date).toISOString()).toBe(
                 nextDueDate.add(1, 'day').toISOString(),
             );
         });
 
         describe('Missed reminder recovery', () => {
-            function createDelivery() {
-                const transporter = libs.nodemailer.createTransport({ streamTransport: true });
-                const sendMail = vi.spyOn(transporter, 'sendMail');
-                vi.spyOn(libs.nodemailer, 'createTransport').mockReturnValue(transporter);
-
-                const mail = createMail({
-                    ...ctx,
-                    config: { ...ctx.config, app: { ...ctx.config.app, env: 'production' } },
-                });
-
-                return { mail, sendMail };
-            }
-
             it.each([
                 ['daily', '2026-01-01 09:00', '2026-09-19 10:00', '2026-09-20T09:00:00-05:00'],
                 ['daily', '2026-01-01 09:00', '2026-09-19 08:00', '2026-09-19T09:00:00-05:00'],
@@ -745,7 +745,7 @@ describe('Mail Utils', () => {
                 ['daily', '2026-03-06 09:00', '2026-03-07 10:00', '2026-03-08T09:00:00-05:00'],
                 ['daily', '2026-10-30 09:00', '2026-10-31 10:00', '2026-11-01T09:00:00-06:00'],
                 ['weekly', '2026-02-07 09:00', '2026-03-07 10:00', '2026-03-14T09:00:00-05:00'],
-            ])(
+            ] as const)(
                 'should catch up %s from %s at %s and advance directly to %s',
                 async (frequency, due, current, expected) => {
                     const zone = 'America/Chicago';
@@ -770,7 +770,7 @@ describe('Mail Utils', () => {
 
                     expect(sendMail).toHaveBeenCalledOnce();
                     const updated = await db('reminders').where('id', reminder.id).first();
-                    expect(dayjs.utc(updated.due_date).tz(zone).format()).toBe(expected);
+                    expect(dayjs.utc(updated?.due_date).tz(zone).format()).toBe(expected);
                 },
             );
 
@@ -801,7 +801,9 @@ describe('Mail Utils', () => {
                 const pending = await db('reminders').where('user_id', testUser.id);
                 expect(pending).toHaveLength(2);
 
-                for (const reminder of pending) expect(reminder.due_date).toBe(dueDate);
+                for (const reminder of pending) {
+                    expect(reminder.due_date).toBe(dueDate);
+                }
 
                 await mail.processReminderDigests();
 
@@ -1060,7 +1062,7 @@ describe('Mail Utils', () => {
                 expect(updatedReminders).toHaveLength(3);
 
                 // Check they all have the same due_date
-                const dueDates = updatedReminders.map((r: any) => r.due_date);
+                const dueDates = updatedReminders.map((r) => r.due_date);
                 expect(new Set(dueDates).size).toBe(1); // All same
 
                 // Check they're all scheduled for the next day at the same local time
