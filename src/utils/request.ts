@@ -1,4 +1,5 @@
 import type { Request } from 'express';
+import type { ParamsDictionary } from 'express-serve-static-core';
 import type { User, PageType, AppContext } from '../type.js';
 
 interface HiddenItem {
@@ -8,6 +9,10 @@ interface HiddenItem {
 }
 
 type HiddenItemType = 'note' | 'bookmark' | 'bang';
+
+interface DeleteIdsBody {
+    id?: string | Array<string>;
+}
 
 export function createRequest(context: AppContext) {
     const queryString = context.libs.z.string().catch('');
@@ -51,7 +56,7 @@ export function createRequest(context: AppContext) {
             };
         },
 
-        extractIdsForDelete(req: Request): Array<number> {
+        extractIdsForDelete(req: Request<ParamsDictionary, unknown, DeleteIdsBody>): Array<number> {
             let ids: Array<number> = [];
 
             // Check if ID is provided in params
@@ -66,7 +71,7 @@ export function createRequest(context: AppContext) {
                     ids = [];
 
                     for (let i = 0; i < bodyIds.length; i++) {
-                        const parsed = Number.parseInt(bodyIds[i]);
+                        const parsed = Number.parseInt(String(bodyIds[i] ?? ''));
 
                         if (!Number.isNaN(parsed)) {
                             ids.push(parsed);
