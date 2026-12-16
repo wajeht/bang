@@ -23,7 +23,7 @@ async function gracefulShutdown(
     }
 }
 
-function handleWarning(warning: any) {
+function handleWarning(warning: Error): void {
     logger.warn('Process warning', { name: warning.name, message: warning.message });
 }
 
@@ -41,16 +41,24 @@ async function main() {
     const serverInfo = await createServer();
     process.title = 'bang';
 
-    process.on('SIGINT', () => gracefulShutdown('SIGINT', serverInfo));
-    process.on('SIGTERM', () => gracefulShutdown('SIGTERM', serverInfo));
-    process.on('SIGQUIT', () => gracefulShutdown('SIGQUIT', serverInfo));
+    process.on('SIGINT', () => {
+        void gracefulShutdown('SIGINT', serverInfo);
+    });
+    process.on('SIGTERM', () => {
+        void gracefulShutdown('SIGTERM', serverInfo);
+    });
+    process.on('SIGQUIT', () => {
+        void gracefulShutdown('SIGQUIT', serverInfo);
+    });
 
     process.on('warning', handleWarning);
     process.on('uncaughtException', handleUncaughtException);
     process.on('unhandledRejection', handleUnhandledRejection);
 }
 
-main().catch((error: unknown) => {
+function handleStartupFailure(error: Error): void {
     logger.error('Failed to start server', { error });
     process.exit(1);
-});
+}
+
+main().catch(handleStartupFailure);
