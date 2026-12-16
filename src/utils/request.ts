@@ -10,7 +10,7 @@ interface HiddenItem {
 
 type HiddenItemType = 'note' | 'bookmark' | 'bang';
 
-interface DeleteIdsBody {
+export interface DeleteIdsBody {
     id?: string | Array<string>;
 }
 
