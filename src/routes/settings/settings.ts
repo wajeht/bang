@@ -1,5 +1,59 @@
 import type { Request, Response } from 'express';
-import type { ApiKeyPayload, AppContext } from '../../type.js';
+import type { ParamsDictionary } from 'express-serve-static-core';
+import type { ApiKeyPayload, AppContext, DefaultSearchProviders, User } from '../../type.js';
+
+type UpdateAccountBody = {
+    username?: string;
+    email?: string;
+    default_search_provider?: DefaultSearchProviders;
+    autocomplete_search_on_homepage?: string;
+    timezone?: string;
+    theme?: 'system' | 'light' | 'dark';
+};
+
+type ThemeBody = {
+    theme?: 'light' | 'dark';
+};
+
+type HiddenPasswordBody = {
+    currentPassword?: string;
+    newPassword?: string;
+    confirmPassword?: string;
+    removePassword?: string;
+};
+
+type ExportDataBody = {
+    options?: Array<string>;
+};
+
+type ImportDataBody = {
+    config?: string;
+};
+
+type DeleteAccountBody = {
+    confirmation?: string;
+    export_options?: Array<string> | string;
+};
+
+type BulkDeleteBody = {
+    confirmation?: string;
+    delete_options?: Array<string> | string;
+};
+
+type ColumnPreferencesFormSection = Record<string, string | boolean | number>;
+
+type DisplayBody = {
+    column_preferences?: {
+        bookmarks: ColumnPreferencesFormSection;
+        actions: ColumnPreferencesFormSection;
+        notes: ColumnPreferencesFormSection;
+        tabs?: ColumnPreferencesFormSection;
+        users?: ColumnPreferencesFormSection;
+        reminders?: ColumnPreferencesFormSection;
+    };
+    path?: string;
+    hidden?: string;
+};
 
 export function createSettingsRouter(ctx: AppContext) {
     const VALID_TIMEZONES = new Set([
@@ -73,7 +127,7 @@ export function createSettingsRouter(ctx: AppContext) {
     router.post(
         '/settings/account',
         ctx.middleware.authentication,
-        async (req: Request, res: Response) => {
+        async (req: Request<ParamsDictionary, Response, UpdateAccountBody>, res: Response) => {
             const {
                 username,
                 email,
@@ -117,7 +171,7 @@ export function createSettingsRouter(ctx: AppContext) {
                 throw new ctx.errors.ValidationError({ timezone: 'Invalid timezone selected' });
             }
 
-            let parsedAutocompleteSearchOnHomepage = false;
+            let parsedAutocompleteSearchOnHomepage: boolean;
 
             if (autocomplete_search_on_homepage === undefined) {
                 parsedAutocompleteSearchOnHomepage = false;
@@ -181,21 +235,23 @@ export function createSettingsRouter(ctx: AppContext) {
                 .where({ id: currentUserId })
                 .returning('*');
 
-            if (req.session?.user) {
+            const [updatedRow] = updatedUser;
+
+            if (req.session?.user && updatedRow) {
                 req.session.user = {
-                    ...updatedUser[0],
+                    ...updatedRow,
                     column_preferences: ctx.utils.util.parseColumnPreferences(
-                        updatedUser[0].column_preferences,
+                        updatedRow.column_preferences,
                     ),
                 };
                 req.session.save();
             }
 
-            if (req.user) {
+            if (req.user && updatedRow) {
                 req.user = {
-                    ...updatedUser[0],
+                    ...updatedRow,
                     column_preferences: ctx.utils.util.parseColumnPreferences(
-                        updatedUser[0].column_preferences,
+                        updatedRow.column_preferences,
                     ),
                 };
             }
@@ -209,7 +265,7 @@ export function createSettingsRouter(ctx: AppContext) {
     router.post(
         '/settings/display',
         ctx.middleware.authentication,
-        async (req: Request, res: Response) => {
+        async (req: Request<ParamsDictionary, Response, DisplayBody>, res: Response) => {
             const { column_preferences } = req.body;
 
             if (
@@ -236,12 +292,12 @@ export function createSettingsRouter(ctx: AppContext) {
             column_preferences.bookmarks.hidden = column_preferences.bookmarks.hidden === 'on';
 
             column_preferences.bookmarks.default_per_page = Number.parseInt(
-                column_preferences.bookmarks.default_per_page,
+                String(column_preferences.bookmarks.default_per_page),
                 10,
             );
 
             if (
-                isNaN(column_preferences.bookmarks.default_per_page) ||
+                Number.isNaN(column_preferences.bookmarks.default_per_page) ||
                 column_preferences.bookmarks.default_per_page < 1
             ) {
                 throw new ctx.errors.ValidationError({
@@ -279,12 +335,12 @@ export function createSettingsRouter(ctx: AppContext) {
             column_preferences.actions.hidden = column_preferences.actions.hidden === 'on';
 
             column_preferences.actions.default_per_page = Number.parseInt(
-                column_preferences.actions.default_per_page,
+                String(column_preferences.actions.default_per_page),
                 10,
             );
 
             if (
-                isNaN(column_preferences.actions.default_per_page) ||
+                Number.isNaN(column_preferences.actions.default_per_page) ||
                 column_preferences.actions.default_per_page < 1
             ) {
                 throw new ctx.errors.ValidationError({
@@ -320,7 +376,7 @@ export function createSettingsRouter(ctx: AppContext) {
 
             if (
                 column_preferences.notes.view_type &&
-                !VALID_NOTE_VIEW_TYPES.has(column_preferences.notes.view_type)
+                !VALID_NOTE_VIEW_TYPES.has(String(column_preferences.notes.view_type))
             ) {
                 column_preferences.notes.view_type = 'table'; // Default to table if invalid
             }
@@ -337,12 +393,12 @@ export function createSettingsRouter(ctx: AppContext) {
             }
 
             column_preferences.notes.default_per_page = Number.parseInt(
-                column_preferences.notes.default_per_page,
+                String(column_preferences.notes.default_per_page),
                 10,
             );
 
             if (
-                isNaN(column_preferences.notes.default_per_page) ||
+                Number.isNaN(column_preferences.notes.default_per_page) ||
                 column_preferences.notes.default_per_page < 1
             ) {
                 throw new ctx.errors.ValidationError({
@@ -371,12 +427,12 @@ export function createSettingsRouter(ctx: AppContext) {
                 column_preferences.tabs.created_at = column_preferences.tabs.created_at === 'on';
 
                 column_preferences.tabs.default_per_page = Number.parseInt(
-                    column_preferences.tabs.default_per_page,
+                    String(column_preferences.tabs.default_per_page),
                     10,
                 );
 
                 if (
-                    isNaN(column_preferences.tabs.default_per_page) ||
+                    Number.isNaN(column_preferences.tabs.default_per_page) ||
                     column_preferences.tabs.default_per_page < 1
                 ) {
                     throw new ctx.errors.ValidationError({
@@ -410,12 +466,12 @@ export function createSettingsRouter(ctx: AppContext) {
                 column_preferences.users.created_at = column_preferences.users.created_at === 'on';
 
                 column_preferences.users.default_per_page = Number.parseInt(
-                    column_preferences.users.default_per_page,
+                    String(column_preferences.users.default_per_page),
                     10,
                 );
 
                 if (
-                    isNaN(column_preferences.users.default_per_page) ||
+                    Number.isNaN(column_preferences.users.default_per_page) ||
                     column_preferences.users.default_per_page < 1
                 ) {
                     throw new ctx.errors.ValidationError({
@@ -460,12 +516,12 @@ export function createSettingsRouter(ctx: AppContext) {
                     column_preferences.reminders.created_at === 'on';
 
                 column_preferences.reminders.default_per_page = Number.parseInt(
-                    column_preferences.reminders.default_per_page,
+                    String(column_preferences.reminders.default_per_page),
                     10,
                 );
 
                 if (
-                    isNaN(column_preferences.reminders.default_per_page) ||
+                    Number.isNaN(column_preferences.reminders.default_per_page) ||
                     column_preferences.reminders.default_per_page < 1
                 ) {
                     throw new ctx.errors.ValidationError({
@@ -476,7 +532,7 @@ export function createSettingsRouter(ctx: AppContext) {
                 if (column_preferences.reminders.default_reminder_timing) {
                     if (
                         !VALID_REMINDER_TIMINGS.has(
-                            column_preferences.reminders.default_reminder_timing,
+                            String(column_preferences.reminders.default_reminder_timing),
                         )
                     ) {
                         throw new ctx.errors.ValidationError({
@@ -488,7 +544,7 @@ export function createSettingsRouter(ctx: AppContext) {
                 // Validate default_reminder_time (HH:MM format)
                 if (column_preferences.reminders.default_reminder_time) {
                     if (
-                        !REGEX_TIME_FORMAT.test(column_preferences.reminders.default_reminder_time)
+                        !REGEX_TIME_FORMAT.test(String(column_preferences.reminders.default_reminder_time))
                     ) {
                         throw new ctx.errors.ValidationError({
                             reminders:
@@ -531,10 +587,12 @@ export function createSettingsRouter(ctx: AppContext) {
                     column_preferences[section] &&
                     ctx.utils.validation.formSection.safeParse(column_preferences[section]).success
                 ) {
-                    updatedPreferences[section] = {
-                        ...updatedPreferences[section],
-                        ...column_preferences[section],
-                    };
+                    Object.assign(updatedPreferences, {
+                        [section]: {
+                            ...updatedPreferences[section],
+                            ...column_preferences[section],
+                        },
+                    });
                 }
             }
 
@@ -542,12 +600,17 @@ export function createSettingsRouter(ctx: AppContext) {
                 .db('users')
                 .where('id', user.id)
                 .update({
-                    column_preferences: JSON.stringify(updatedPreferences),
+                    // SQLite stores column_preferences as a JSON string.
+                    column_preferences: ctx.db.raw('?', [JSON.stringify(updatedPreferences)]),
                 });
 
-            req.session.user!.column_preferences = updatedPreferences;
+            if (req.session.user) {
+                req.session.user.column_preferences = updatedPreferences;
+            }
 
-            req.user!.column_preferences = updatedPreferences;
+            if (req.user) {
+                req.user.column_preferences = updatedPreferences;
+            }
 
             req.flash('success', 'Column settings updated');
 
@@ -561,7 +624,7 @@ export function createSettingsRouter(ctx: AppContext) {
     router.post(
         '/api/settings/theme',
         ctx.middleware.authentication,
-        async (req: Request, res: Response) => {
+        async (req: Request<ParamsDictionary, Response, ThemeBody>, res: Response) => {
             const { theme } = req.body;
             const validThemes = ['light', 'dark'];
 
@@ -572,8 +635,13 @@ export function createSettingsRouter(ctx: AppContext) {
             const user = ctx.utils.request.requireUser(req.user);
             await ctx.db('users').where('id', user.id).update({ theme });
 
-            req.session.user!.theme = theme;
-            req.user!.theme = theme;
+            if (req.session.user) {
+                req.session.user.theme = theme;
+            }
+
+            if (req.user) {
+                req.user.theme = theme;
+            }
 
             return new Promise<void>((resolve) => {
                 req.session.save(() => {
@@ -612,23 +680,25 @@ export function createSettingsRouter(ctx: AppContext) {
                 })
                 .returning('*');
 
-            if (req.session?.user) {
-                req.session.user = {
-                    ...updatedUser,
-                    column_preferences: ctx.utils.util.parseColumnPreferences(
-                        updatedUser.column_preferences,
-                    ),
-                };
-                req.session.save();
-            }
+            if (updatedUser) {
+                if (req.session?.user) {
+                    req.session.user = {
+                        ...updatedUser,
+                        column_preferences: ctx.utils.util.parseColumnPreferences(
+                            updatedUser.column_preferences,
+                        ),
+                    };
+                    req.session.save();
+                }
 
-            if (req.user) {
-                req.user = {
-                    ...updatedUser,
-                    column_preferences: ctx.utils.util.parseColumnPreferences(
-                        updatedUser.column_preferences,
-                    ),
-                };
+                if (req.user) {
+                    req.user = {
+                        ...updatedUser,
+                        column_preferences: ctx.utils.util.parseColumnPreferences(
+                            updatedUser.column_preferences,
+                        ),
+                    };
+                }
             }
 
             req.flash('success', '📱 api key created');
@@ -654,7 +724,7 @@ export function createSettingsRouter(ctx: AppContext) {
     router.post(
         '/settings/hidden-password',
         ctx.middleware.authentication,
-        async (req: Request, res: Response) => {
+        async (req: Request<ParamsDictionary, Response, HiddenPasswordBody>, res: Response) => {
             const { currentPassword, newPassword, confirmPassword, removePassword } = req.body;
             const user = ctx.utils.request.requireUser(req.session.user);
 
@@ -776,7 +846,7 @@ export function createSettingsRouter(ctx: AppContext) {
     router.post(
         '/settings/data/export',
         ctx.middleware.authentication,
-        async (req: Request, res: Response) => {
+        async (req: Request<ParamsDictionary, Response, ExportDataBody>, res: Response) => {
             const { options } = req.body;
 
             if (!options || !Array.isArray(options) || options.length === 0) {
@@ -786,12 +856,12 @@ export function createSettingsRouter(ctx: AppContext) {
             }
 
             const userId = ctx.utils.request.requireUser(req.user).id;
-            const includeBookmarks = req.body.options.includes('bookmarks');
-            const includeActions = req.body.options.includes('actions');
-            const includeNotes = req.body.options.includes('notes');
-            const includeTabs = req.body.options.includes('tabs');
-            const includeReminders = req.body.options.includes('reminders');
-            const includeUserPreferences = req.body.options.includes('user_preferences');
+            const includeBookmarks = options.includes('bookmarks');
+            const includeActions = options.includes('actions');
+            const includeNotes = options.includes('notes');
+            const includeTabs = options.includes('tabs');
+            const includeReminders = options.includes('reminders');
+            const includeUserPreferences = options.includes('user_preferences');
 
             const exportData = await ctx.utils.util.generateUserDataExport(userId, {
                 includeBookmarks,
@@ -816,17 +886,89 @@ export function createSettingsRouter(ctx: AppContext) {
     router.post(
         '/settings/data/import',
         ctx.middleware.authentication,
-        async (req: Request, res: Response) => {
+        async (req: Request<ParamsDictionary, Response, ImportDataBody>, res: Response) => {
             const { config } = req.body;
 
             if (!config) {
                 throw new ctx.errors.ValidationError({ config: 'Please provide a config' });
             }
 
+            const importDataSchema = ctx.libs.z.object({
+                version: ctx.libs.z.string(),
+                bookmarks: ctx.libs.z
+                    .array(
+                        ctx.libs.z.object({
+                            title: ctx.libs.z.string(),
+                            url: ctx.libs.z.string(),
+                            pinned: ctx.libs.z.boolean().optional(),
+                            hidden: ctx.libs.z.boolean().optional(),
+                        }),
+                    )
+                    .optional(),
+                actions: ctx.libs.z
+                    .array(
+                        ctx.libs.z.object({
+                            trigger: ctx.libs.z.string(),
+                            name: ctx.libs.z.string(),
+                            url: ctx.libs.z.string(),
+                            action_type: ctx.libs.z.enum(['search', 'redirect']),
+                            hidden: ctx.libs.z.boolean().optional(),
+                        }),
+                    )
+                    .optional(),
+                notes: ctx.libs.z
+                    .array(
+                        ctx.libs.z.object({
+                            title: ctx.libs.z.string(),
+                            content: ctx.libs.z.string(),
+                            pinned: ctx.libs.z.boolean().optional(),
+                            hidden: ctx.libs.z.boolean().optional(),
+                        }),
+                    )
+                    .optional(),
+                tabs: ctx.libs.z
+                    .array(
+                        ctx.libs.z.object({
+                            trigger: ctx.libs.z.string(),
+                            title: ctx.libs.z.string(),
+                            items: ctx.libs.z
+                                .array(
+                                    ctx.libs.z.object({
+                                        title: ctx.libs.z.string(),
+                                        url: ctx.libs.z.string(),
+                                    }),
+                                )
+                                .optional(),
+                        }),
+                    )
+                    .optional(),
+                reminders: ctx.libs.z
+                    .array(
+                        ctx.libs.z.object({
+                            title: ctx.libs.z.string(),
+                            content: ctx.libs.z.string().optional(),
+                            reminder_type: ctx.libs.z.enum(['once', 'recurring']),
+                            frequency: ctx.libs.z.enum(['daily', 'weekly', 'monthly']).optional(),
+                            due_date: ctx.libs.z.string().optional(),
+                        }),
+                    )
+                    .optional(),
+                user_preferences: ctx.libs.z
+                    .object({
+                        username: ctx.libs.z.string().optional(),
+                        default_search_provider: ctx.libs.z.string().optional(),
+                        autocomplete_search_on_homepage: ctx.libs.z.boolean().optional(),
+                        column_preferences: ctx.libs.z.unknown().optional(),
+                        timezone: ctx.libs.z.string().optional(),
+                        theme: ctx.libs.z.string().optional(),
+                    })
+                    .optional(),
+            });
+
             let importData;
 
             try {
-                importData = JSON.parse(req.body.config);
+                importData = importDataSchema.parse(JSON.parse(config));
             } catch {
                 throw new ctx.errors.ValidationError({ config: 'Invalid JSON format' });
             }
@@ -840,7 +982,7 @@ export function createSettingsRouter(ctx: AppContext) {
             try {
                 await ctx.db.transaction(async (trx) => {
                     // Import bookmarks
-                    if (importData.bookmarks?.length > 0) {
+                    if (importData.bookmarks && importData.bookmarks.length > 0) {
                         const bookmarks = importData.bookmarks.map(
                             (bookmark: {
                                 title: string;
@@ -861,7 +1003,7 @@ export function createSettingsRouter(ctx: AppContext) {
                     }
 
                     // Import actions
-                    if (importData.actions?.length > 0) {
+                    if (importData.actions && importData.actions.length > 0) {
                         for (const action of importData.actions) {
                             if (VALID_ACTION_TYPES.has(action.action_type)) {
                                 // Check if action already exists for this user
@@ -889,7 +1031,7 @@ export function createSettingsRouter(ctx: AppContext) {
                     }
 
                     // Import notes
-                    if (importData.notes?.length > 0) {
+                    if (importData.notes && importData.notes.length > 0) {
                         const notes = importData.notes.map(
                             (note: {
                                 title: string;
@@ -910,7 +1052,7 @@ export function createSettingsRouter(ctx: AppContext) {
                     }
 
                     // Import tabs and tab items
-                    if (importData.tabs?.length > 0) {
+                    if (importData.tabs && importData.tabs.length > 0) {
                         for (const tabData of importData.tabs) {
                             // Check if tab already exists for this user
                             const existingTab = await trx('tabs')
@@ -920,11 +1062,11 @@ export function createSettingsRouter(ctx: AppContext) {
                                 })
                                 .first();
 
-                            let tabId;
+                            let tabId: number;
 
                             if (!existingTab) {
                                 // Insert the tab if it doesn't exist
-                                const [newTabId] = await trx('tabs')
+                                const [newTab] = await trx('tabs')
                                     .insert({
                                         user_id: userId,
                                         trigger: tabData.trigger,
@@ -933,13 +1075,17 @@ export function createSettingsRouter(ctx: AppContext) {
                                     })
                                     .returning('id');
 
-                                tabId = newTabId.id;
+                                if (!newTab?.id) {
+                                    throw new Error('Tab group creation failed');
+                                }
+
+                                tabId = newTab.id;
                             } else {
-                                tabId = existingTab.id;
+                                tabId = existingTab.id ?? 0;
                             }
 
                             // Insert the tab items if they exist
-                            if (tabData.items?.length > 0) {
+                            if (tabData.items && tabData.items.length > 0) {
                                 const tabItems = tabData.items.map(
                                     (item: { title: string; url: string }) => ({
                                         tab_id: tabId,
@@ -955,15 +1101,8 @@ export function createSettingsRouter(ctx: AppContext) {
                     }
 
                     // Import reminders
-                    if (importData.reminders?.length > 0) {
-                        const reminders = importData.reminders.map(
-                            (reminder: {
-                                title: string;
-                                content?: string;
-                                reminder_type: string;
-                                frequency?: string;
-                                due_date?: string;
-                            }) => ({
+                    if (importData.reminders && importData.reminders.length > 0) {
+                        const reminders = importData.reminders.map((reminder) => ({
                                 user_id: userId,
                                 title: reminder.title,
                                 content: reminder.content || null,
@@ -980,7 +1119,7 @@ export function createSettingsRouter(ctx: AppContext) {
                     // Import user preferences
                     if (importData.user_preferences) {
                         const userPrefs = importData.user_preferences;
-                        const updateData: any = {};
+                        const updateData: Partial<User> = {};
 
                         // Only update allowed fields
                         if (userPrefs.username) {
@@ -988,7 +1127,20 @@ export function createSettingsRouter(ctx: AppContext) {
                         }
 
                         if (userPrefs.default_search_provider) {
-                            updateData.default_search_provider = userPrefs.default_search_provider;
+                            const providerSchema = ctx.libs.z.enum([
+                                'duckduckgo',
+                                'google',
+                                'yahoo',
+                                'bing',
+                            ]);
+
+                            const parsedProvider = providerSchema.safeParse(
+                                userPrefs.default_search_provider,
+                            );
+
+                            if (parsedProvider.success) {
+                                updateData.default_search_provider = parsedProvider.data;
+                            }
                         }
 
                         if (userPrefs.autocomplete_search_on_homepage !== undefined) {
@@ -997,8 +1149,8 @@ export function createSettingsRouter(ctx: AppContext) {
                         }
 
                         if (userPrefs.column_preferences) {
-                            updateData.column_preferences = JSON.stringify(
-                                ctx.utils.util.parseColumnPreferences(userPrefs.column_preferences),
+                            updateData.column_preferences = ctx.utils.util.parseColumnPreferences(
+                                userPrefs.column_preferences,
                             );
                         }
 
@@ -1009,15 +1161,27 @@ export function createSettingsRouter(ctx: AppContext) {
                         }
 
                         if (userPrefs.theme) {
-                            const validThemes = ['system', 'light', 'dark'];
+                            const themeSchema = ctx.libs.z.enum(['system', 'light', 'dark']);
+                            const parsedTheme = themeSchema.safeParse(userPrefs.theme);
 
-                            if (validThemes.includes(userPrefs.theme)) {
-                                updateData.theme = userPrefs.theme;
+                            if (parsedTheme.success) {
+                                updateData.theme = parsedTheme.data;
                             }
                         }
 
                         if (Object.keys(updateData).length > 0) {
-                            await trx('users').where('id', userId).update(updateData);
+                            await trx('users').where('id', userId).update({
+                                ...updateData,
+                                // SQLite stores column_preferences as a JSON string; knex does not
+                                // serialize objects on update, so bind it as a raw parameter.
+                                ...(updateData.column_preferences !== undefined
+                                    ? {
+                                          column_preferences: ctx.db.raw('?', [
+                                              JSON.stringify(updateData.column_preferences),
+                                          ]),
+                                      }
+                                    : null),
+                            });
 
                             if (req.session?.user) {
                                 if (updateData.username) {
@@ -1111,7 +1275,7 @@ export function createSettingsRouter(ctx: AppContext) {
     router.post(
         '/settings/danger-zone/delete',
         ctx.middleware.authentication,
-        async (req: Request, res: Response) => {
+        async (req: Request<ParamsDictionary, Response, DeleteAccountBody>, res: Response) => {
             const user = req.session.user;
 
             if (!user) {
@@ -1176,7 +1340,7 @@ export function createSettingsRouter(ctx: AppContext) {
     router.post(
         '/settings/danger-zone/bulk-delete',
         ctx.middleware.authentication,
-        async (req: Request, res: Response) => {
+        async (req: Request<ParamsDictionary, Response, BulkDeleteBody>, res: Response) => {
             const user = req.session.user;
 
             if (!user) {

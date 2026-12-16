@@ -1,7 +1,7 @@
 import { styleText } from 'node:util';
 import type { Request } from 'express';
-import type { AppContext } from '../type.js';
-import type { Attachment } from 'nodemailer';
+import type { AppContext, Reminder, ReminderFrequency, ReminderType, User } from '../type.js';
+import type { Attachment, SendMailOptions } from 'nodemailer';
 
 export function createMail(context: AppContext) {
     const logger = context.logger.tag('service', 'mail');
@@ -22,7 +22,7 @@ export function createMail(context: AppContext) {
     });
 
     return {
-        async sendEmailWithFallback(mailOptions: any, emailType: string): Promise<void> {
+        async sendEmailWithFallback(mailOptions: SendMailOptions, emailType: string): Promise<void> {
             if (
                 DEV_ENVIRONMENTS.has(context.config.app.env) &&
                 (await this.isMailpitRunning()) === false
@@ -35,41 +35,43 @@ export function createMail(context: AppContext) {
             await emailTransporter.sendMail(mailOptions);
         },
 
-        logEmailToConsole(mailOptions: any, emailType: string): void {
+        logEmailToConsole(mailOptions: SendMailOptions, emailType: string): void {
             const timestamp = context.libs.dayjs().format('h:mm:ss A');
             const width = process.stdout.columns || 100;
             const divider = styleText('dim', '─'.repeat(width - 4));
 
             // Email headers
+            const displayString = context.libs.z.string().catch('');
+
             const headerLines = [
-                styleText('yellow', 'From:    ') + styleText('white', mailOptions.from),
-                styleText('yellow', 'To:      ') + styleText('white', mailOptions.to),
-                styleText('yellow', 'Subject: ') + styleText('white', mailOptions.subject),
+                styleText('yellow', 'From:    ') +
+                    styleText('white', displayString.parse(mailOptions.from)),
+                styleText('yellow', 'To:      ') +
+                    styleText('white', displayString.parse(mailOptions.to)),
+                styleText('yellow', 'Subject: ') + styleText('white', mailOptions.subject ?? ''),
             ];
 
             // Attachments if any
             if (mailOptions.attachments && mailOptions.attachments.length > 0) {
                 headerLines.push(divider, styleText('blue', '📎 Attachments:'));
 
-                for (let i = 0; i < mailOptions.attachments.length; i++) {
-                    const att = mailOptions.attachments[i];
+                for (const [i, att] of mailOptions.attachments.entries()) {
                     headerLines.push(
                         styleText('dim', `  ${i + 1}. `) +
-                            styleText('white', att.filename) +
+                            styleText('white', String(att.filename ?? '')) +
                             styleText('dim', ` (${att.contentType})`),
                     );
                 }
             }
 
-            headerLines.push(divider, styleText('green', '✉️  Message Body:'));
-            headerLines.push(divider);
+            headerLines.push(divider, styleText('green', '✉️  Message Body:'), divider);
 
             // Format the content - handle both text and HTML
-            let content = mailOptions.text || '';
+            let content = displayString.parse(mailOptions.text);
 
             // If it's HTML, decode HTML entities for console display
             if (mailOptions.html && !mailOptions.text) {
-                content = context.utils.html.decodeHtmlEntities(mailOptions.html);
+                content = context.utils.html.decodeHtmlEntities(displayString.parse(mailOptions.html));
             }
 
             const contentLines = content.split('\n');
@@ -308,11 +310,11 @@ ${branding.appUrl}`,
             email: string;
             username: string;
             reminders: Array<{
-                id: number;
+                id?: number;
                 title: string;
-                url?: string;
-                reminder_type: 'once' | 'recurring';
-                frequency?: 'daily' | 'weekly' | 'monthly';
+                url?: string | null;
+                reminder_type: ReminderType;
+                frequency?: ReminderFrequency | null;
             }>;
             date: string;
         }): Promise<void> {
@@ -419,14 +421,25 @@ ${formatReminderListHTML}
                 }
 
                 // Group reminders by user
-                const remindersByUser = dueReminders.reduce(
-                    (
-                        acc: Record<
-                            number,
-                            { email: string; username: string; timezone: string; reminders: Array<any> }
-                        >,
-                        reminder: any,
-                    ) => {
+                const remindersByUser = dueReminders.reduce<
+                    Record<
+                        number,
+                        {
+                            email: string;
+                            username: string;
+                            timezone: string;
+                            reminders: Array<{
+                                id?: number;
+                                title: string;
+                                url?: string | null;
+                                reminder_type: ReminderType;
+                                frequency?: ReminderFrequency | null;
+                                due_date?: Date | string | null;
+                            }>;
+                        }
+                    >
+                >(
+                    (acc, reminder: Reminder & Pick<User, 'email' | 'username' | 'timezone'>) => {
                         const userId = reminder.user_id;
 
                         if (!acc[userId]) {

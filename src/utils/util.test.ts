@@ -71,11 +71,8 @@ describe.concurrent('isValidUrl', () => {
     });
 
     it('should return false for non-string inputs', () => {
-        // @ts-ignore to simulate incorrect input
         expect(validationUtils.isValidUrl(null)).toBeFalsy();
-        // @ts-ignore to simulate incorrect input
         expect(validationUtils.isValidUrl(undefined)).toBeFalsy();
-        // @ts-ignore to simulate incorrect input
         expect(validationUtils.isValidUrl(123)).toBeFalsy();
     });
 });
@@ -114,11 +111,8 @@ describe.concurrent('isUrlLike', () => {
     });
 
     it('should return false for non-string inputs', () => {
-        // @ts-ignore to simulate incorrect input
         expect(validationUtils.isUrlLike(null)).toBeFalsy();
-        // @ts-ignore to simulate incorrect input
         expect(validationUtils.isUrlLike(undefined)).toBeFalsy();
-        // @ts-ignore to simulate incorrect input
         expect(validationUtils.isUrlLike(123)).toBeFalsy();
     });
 
@@ -616,12 +610,8 @@ describe.concurrent('highlightSearchTerm', () => {
     });
 
     it('should handle non-string inputs by converting them to strings', () => {
-        // @ts-ignore - Testing with number input
         expect(htmlUtils.highlightSearchTerm(123, '2')).toBe('1<mark>2</mark>3');
-
-        // @ts-ignore - Testing with object input
         const obj = { toString: () => 'test object' };
-        // @ts-ignore - Testing with object input
         expect(htmlUtils.highlightSearchTerm(obj, 'object')).toBe('test <mark>object</mark>');
     });
 
@@ -634,9 +624,7 @@ describe.concurrent('highlightSearchTerm', () => {
 
 describe.concurrent('nl2br', () => {
     it('should return empty string for null or undefined input', () => {
-        // @ts-ignore - Testing with null input
         expect(htmlUtils.nl2br(null)).toBe('');
-        // @ts-ignore - Testing with undefined input
         expect(htmlUtils.nl2br(undefined)).toBe('');
     });
 
@@ -665,12 +653,8 @@ describe.concurrent('nl2br', () => {
     });
 
     it('should handle non-string inputs by converting them to strings', () => {
-        // @ts-ignore - Testing with number input
         expect(htmlUtils.nl2br(123)).toBe('123');
-
-        // @ts-ignore - Testing with object input
         const obj = { toString: () => 'test object' };
-        // @ts-ignore - Testing with object input
         expect(htmlUtils.nl2br(obj)).toBe('test&nbsp;object');
     });
 
@@ -716,9 +700,9 @@ describe('insertBookmark', () => {
 
         const bookmark = await db('bookmarks').where({ url: 'https://example.com' }).first();
         expect(bookmark).toBeDefined();
-        expect(bookmark.title).toBe('Example Site');
-        expect(bookmark.url).toBe('https://example.com');
-        expect(bookmark.user_id).toBe(1);
+        expect(bookmark?.title).toBe('Example Site');
+        expect(bookmark?.url).toBe('https://example.com');
+        expect(bookmark?.user_id).toBe(1);
     });
 
     it('should insert bookmark with default title when title is not provided', async () => {
@@ -729,9 +713,9 @@ describe('insertBookmark', () => {
 
         const bookmark = await db('bookmarks').where({ url: 'https://example2.com' }).first();
         expect(bookmark).toBeDefined();
-        expect(bookmark.title).toBe('Fetching title...');
-        expect(bookmark.url).toBe('https://example2.com');
-        expect(bookmark.user_id).toBe(1);
+        expect(bookmark?.title).toBe('Fetching title...');
+        expect(bookmark?.url).toBe('https://example2.com');
+        expect(bookmark?.user_id).toBe(1);
     });
 
     it('should call prefetchAssets when bookmark is inserted', async () => {

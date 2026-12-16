@@ -59,6 +59,10 @@ export function createRemindersRepository(ctx: AppContext): Reminders {
 
             const [createdReminder] = await ctx.db('reminders').insert(reminder).returning('*');
 
+            if (!createdReminder) {
+                throw new Error('Reminder creation failed');
+            }
+
             return createdReminder;
         },
 

@@ -81,6 +81,7 @@ export async function fetchPublicPageTitle(rawUrl: string): Promise<string> {
 
         function finish(title = 'Untitled') {
             if (settled) {return;}
+
             settled = true;
             clearTimeout(deadline);
             request?.destroy();
@@ -117,6 +118,7 @@ export async function fetchPublicPageTitle(rawUrl: string): Promise<string> {
                     : await dns.lookup(hostname, { all: true, verbatim: true });
 
                 if (settled) {return;}
+
                 address = addresses[0];
 
                 if (!address || addresses.some((entry) => !isPublicAddress(entry.address))) {

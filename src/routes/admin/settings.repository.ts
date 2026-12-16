@@ -4,6 +4,10 @@ const SETTINGS_CACHE_TTL = 24 * 60 * 60 * 1000; // 24 hours
 
 let settingsCache: { data: Record<string, string>; cachedAt: number } | null = null;
 
+function invalidateCache(): void {
+    settingsCache = null;
+}
+
 export function createSettingsRepository(ctx: AppContext): Settings {
     async function getAll(): Promise<Record<string, string>> {
         if (settingsCache && Date.now() - settingsCache.cachedAt < SETTINGS_CACHE_TTL) {
@@ -35,7 +39,7 @@ export function createSettingsRepository(ctx: AppContext): Settings {
             .onConflict('key')
             .merge({ value, updated_at: ctx.db.fn.now() });
 
-        settingsCache = null;
+        invalidateCache();
     }
 
     async function setMany(settings: Record<string, string>): Promise<void> {
@@ -48,11 +52,7 @@ export function createSettingsRepository(ctx: AppContext): Settings {
             }
         });
 
-        settingsCache = null;
-    }
-
-    function invalidateCache(): void {
-        settingsCache = null;
+        invalidateCache();
     }
 
     async function getBranding(): Promise<{

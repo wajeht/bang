@@ -68,7 +68,7 @@ export function createRequest(context: AppContext) {
                     for (let i = 0; i < bodyIds.length; i++) {
                         const parsed = Number.parseInt(bodyIds[i]);
 
-                        if (!isNaN(parsed)) {
+                        if (!Number.isNaN(parsed)) {
                             ids.push(parsed);
                         }
                     }

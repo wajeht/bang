@@ -1,4 +1,6 @@
-export const bangs: Record<string, any> = {
+import type { Bang } from '../type.js';
+
+export const bangs: Record<string, Bang> = {
     ["01net"]: {"s":"01net","d":"www.01net.com","t":"01net","u":"https://www.01net.com/recherche/recherche.php?searchstring={{{s}}}&chaine=home","c":"Tech","sc":"Downloads (apps)"},
     ["02faq"]: {"s":"BMW 2002 FAQ","d":"www.bmw2002faq.com","t":"02faq","u":"https://www.bmw2002faq.com/search/?q={{{s}}}","c":"Entertainment","sc":"Forum"},
     ["0bo"]: {"s":"Box Office Mojo","d":"boxofficemojo.com","t":"0bo","ts":["mojo","bom"],"u":"https://boxofficemojo.com/search/?q={{{s}}}","c":"Entertainment","sc":"Movies"},

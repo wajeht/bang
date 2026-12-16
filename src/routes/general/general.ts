@@ -201,6 +201,7 @@ export function createGeneralRouter(ctx: AppContext) {
                     const bang = bangsArray[i];
 
                     if (!bang) {continue;}
+
                     const url = bang.u.replace('{{{s}}}', '');
 
                     if (url && url.startsWith('http')) {

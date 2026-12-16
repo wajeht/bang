@@ -28,6 +28,7 @@ export function prepareQuery<Row>(db: Knex, sql: string) {
             }
 
             if (statement.reader) {return statement.all(...bindings);}
+
             statement.run(...bindings);
 
             return [];

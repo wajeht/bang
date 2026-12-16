@@ -184,6 +184,11 @@ export default defineConfig({
                 files: ['src/routes/**/*.ts'],
                 rules: { 'no-console': 'error' },
             },
+            {
+                // The logger is the single console sink; everything else logs through it.
+                files: ['src/utils/logger.ts'],
+                rules: { 'no-console': 'off' },
+            },
         ],
         ignorePatterns: [
             '.agent/**',

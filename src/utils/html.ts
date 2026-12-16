@@ -135,10 +135,7 @@ export function createHtml() {
 
         escapeHtml,
 
-        highlightSearchTerm(
-            text: string | null | undefined,
-            searchTerm: string | null | undefined,
-        ) {
+        highlightSearchTerm<T>(text: T, searchTerm: string | null | undefined) {
             if (text == null) {return text;}
 
             return highlight(String(text), buildSearchPattern(searchTerm));
@@ -150,6 +147,7 @@ export function createHtml() {
             searchTerm: string | null | undefined,
         ): Array<T> {
             if (!searchTerm || !items.length) {return items;}
+
             const pattern = buildSearchPattern(searchTerm);
 
             for (const item of items) {
@@ -183,7 +181,7 @@ export function createHtml() {
                 .trim();
         },
 
-        nl2br(str: string | null | undefined): string {
+        nl2br<T>(str: T): string {
             if (str === null || str === undefined || str === '') {
                 return '';
             }

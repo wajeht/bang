@@ -1,5 +1,15 @@
 import type { AppContext } from '../type.js';
 
+function isValidUrl<T>(url: T): boolean {
+    try {
+        new URL(String(url));
+
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 export function createValidation({ libs }: Pick<AppContext, 'libs'>) {
     const formFlag = libs.z.union([libs.z.boolean(), libs.z.literal('on')]).optional();
     const formSection = libs.z.record(libs.z.string(), libs.z.json());
@@ -10,16 +20,6 @@ export function createValidation({ libs }: Pick<AppContext, 'libs'>) {
 
     const REGEX_DOMAIN_PATTERN =
         /^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/i;
-
-    function isValidUrl(url: string): boolean {
-        try {
-            new URL(url);
-
-            return true;
-        } catch {
-            return false;
-        }
-    }
 
     function isValidEmail(email: string): boolean {
         return REGEX_EMAIL.test(email);
@@ -33,6 +33,7 @@ export function createValidation({ libs }: Pick<AppContext, 'libs'>) {
         const parsed = libs.z.string().safeParse(input);
 
         if (!parsed.success || !parsed.data) {return false;}
+
         const str = parsed.data;
 
         const trimmed = str.trim();

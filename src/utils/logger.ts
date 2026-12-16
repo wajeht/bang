@@ -19,6 +19,69 @@ const colors = {
     SILENT: 'dim',
 } as const;
 
+function formatError(error: Error, depth = 0): string {
+    const result = error.message;
+
+    return error.cause instanceof Error && depth < 10
+        ? result + ' Caused by: ' + formatError(error.cause, depth + 1)
+        : result;
+}
+
+function formatValue<T>(value: T): string {
+    if (value instanceof Error) {return formatError(value);}
+
+    if (value != null && Object(value) === value && Object.prototype.toString.call(value) !== '[object Function]') {
+        try {
+            return JSON.stringify(value);
+        } catch {
+            return '[Circular]';
+        }
+    }
+
+    return String(value);
+}
+
+function isPlainObject<T>(value: T): value is T & object {
+    return (
+        value != null &&
+        Object(value) === value &&
+        !Array.isArray(value) &&
+        !(value instanceof Error) &&
+        Object.prototype.toString.call(value) !== '[object Function]'
+    );
+}
+
+function appendTags(result: string, obj: Record<string, string>): string {
+    for (const key in obj) {
+        const value = obj[key];
+
+        if (value !== undefined && value !== null) {
+            result = result ? result + ' ' + key + '=' + value : key + '=' + value;
+        }
+    }
+
+    return result;
+}
+
+function appendExtraTags<T extends object>(result: string, obj: T): string {
+    for (const key in obj) {
+        const value = obj[key];
+
+        if (value !== undefined && value !== null) {
+            const formatted = formatValue(value);
+
+            const tag =
+                value === formatted && formatted.includes(' ')
+                    ? key + '="' + formatted + '"'
+                    : key + '=' + formatted;
+
+            result = result ? result + ' ' + tag : tag;
+        }
+    }
+
+    return result;
+}
+
 export const Log = {
     state,
     priority: { DEBUG: 0, INFO: 1, WARN: 2, ERROR: 3, SILENT: 4 },
@@ -31,7 +94,9 @@ export const Log = {
 
         if (options.tags) {
             for (const key in options.tags) {
-                tags[key] = options.tags[key]!;
+                const value = options.tags[key];
+
+                if (value !== undefined) {tags[key] = value;}
             }
         }
 
@@ -47,70 +112,7 @@ export const Log = {
 
         const { state, colors, priority } = this;
 
-        function formatError(error: Error, depth = 0): string {
-            const result = error.message;
-
-            return error.cause instanceof Error && depth < 10
-                ? result + ' Caused by: ' + formatError(error.cause, depth + 1)
-                : result;
-        }
-
-        function formatValue<T>(value: T): string {
-            if (value instanceof Error) {return formatError(value);}
-
-            if (value != null && Object(value) === value && !(value instanceof Function)) {
-                try {
-                    return JSON.stringify(value);
-                } catch {
-                    return '[Circular]';
-                }
-            }
-
-            return String(value);
-        }
-
-        function isPlainObject<T>(value: T): value is T & object {
-            return (
-                value != null &&
-                Object(value) === value &&
-                !Array.isArray(value) &&
-                !(value instanceof Error) &&
-                !(value instanceof Function)
-            );
-        }
-
-        function appendTags(result: string, obj: Record<string, string>): string {
-            for (const key in obj) {
-                const value = obj[key];
-
-                if (value !== undefined && value !== null) {
-                    result = result ? result + ' ' + key + '=' + value : key + '=' + value;
-                }
-            }
-
-            return result;
-        }
-
-        function appendExtraTags<T extends object>(result: string, obj: T): string {
-            for (const key in obj) {
-                const value = obj[key];
-
-                if (value !== undefined && value !== null) {
-                    const formatted = formatValue(value);
-
-                    const tag =
-                        value === formatted && formatted.includes(' ')
-                            ? key + '="' + formatted + '"'
-                            : key + '=' + formatted;
-
-                    result = result ? result + ' ' + tag : tag;
-                }
-            }
-
-            return result;
-        }
-
-        function build(level: LogLevel, message: string, args: Array<any>): string {
+        function build(level: LogLevel, message: string, args: Array<unknown>): string {
             const timestamp = styleText('dim', new Date().toISOString().slice(0, 19));
             const levelLabel = styleText(colors[level], level.padStart(5));
 
@@ -144,8 +146,9 @@ export const Log = {
                 .join(' ');
         }
 
-        function log(level: LogLevel, message: string, args: Array<any>): void {
+        function log(level: LogLevel, message: string, args: Array<unknown>): void {
             if (priority[level] < priority[state.globalLevel]) {return;}
+
             const output = build(level, message, args);
 
             if (level === 'ERROR') {
@@ -184,8 +187,9 @@ export const Log = {
                 };
             },
 
-            table(tabularData: any, properties?: ReadonlyArray<string>) {
+            table<T>(tabularData: T, properties?: ReadonlyArray<string>) {
                 if (state.globalLevel === 'SILENT') {return;}
+
                 const timestamp = styleText('dim', new Date().toISOString().slice(0, 19));
                 console.log(timestamp + ' ' + styleText('cyan', 'TABLE:'));
                 console.table(tabularData, properties ? [...properties] : undefined);
@@ -214,7 +218,7 @@ export const Log = {
                 const lines = Array.isArray(content) ? content : content.split('\n');
 
                 for (let i = 0; i < lines.length; i++) {
-                    const line = lines[i]!;
+                    const line = lines[i] ?? '';
 
                     if (stripAnsi(line).length <= maxLen) {
                         console.log(`${border} ${pad(line)} ${border}`);

@@ -104,7 +104,7 @@ export function createNtfy(ctx: AppContext) {
                 headers,
                 body: JSON.stringify(data),
                 signal: AbortSignal.timeout(5000),
-            }).catch((error_) => ctx.logger.error('ntfy notification failed', { error: error_ }));
+            }).catch((error_: unknown) => ctx.logger.error('ntfy notification failed', { error: error_ }));
         },
     };
 }

@@ -123,22 +123,16 @@ export function createCronService(context: AppContext): CronService {
     async function start() {
         const log = context.logger.tag('service', 'cron');
 
-        // every 15 minutes
         cronJobs.push(
+            // every 15 minutes
             context.libs.cron.schedule('*/15 * * * *', () => reminderCheckTask(context), {
                 timezone: 'UTC',
             }),
-        );
-
-        // every monday at 9am
-        cronJobs.push(
+            // every monday at 9am
             context.libs.cron.schedule('0 9 * * 1', () => verificationReminderTask(context), {
                 timezone: 'UTC',
             }),
-        );
-
-        // every day at 3am UTC
-        cronJobs.push(
+            // every day at 3am UTC
             context.libs.cron.schedule('0 3 * * *', () => screenshotPrefetchTask(context), {
                 timezone: 'UTC',
             }),

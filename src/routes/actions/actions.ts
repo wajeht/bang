@@ -1,6 +1,23 @@
 import type { Request, Response } from 'express';
+import type { ParamsDictionary } from 'express-serve-static-core';
 import { validateActionShortcut } from '../../utils/action-shortcut.js';
-import type { AppContext } from '../../type.js';
+import type { ActionTypes, AppContext } from '../../type.js';
+
+type ActionFormBody = {
+    url?: string;
+    name?: string;
+    actionType?: ActionTypes;
+    trigger?: string;
+    hidden?: string | boolean;
+};
+
+type ToggleHiddenBody = {
+    showHidden?: string;
+};
+
+type AddTabBody = {
+    tab_id?: string;
+};
 
 export function createActionsRouter(ctx: AppContext) {
     const router = ctx.libs.express.Router();
@@ -103,12 +120,10 @@ export function createActionsRouter(ctx: AppContext) {
         '/actions/:id/edit',
         ctx.middleware.authentication,
         async (req: Request, res: Response) => {
-            const action = await ctx.db
-                .select('bangs.*')
-                .from('bangs')
+            const action = await ctx.db('bangs')
                 .where({
-                    'bangs.id': req.params.id,
-                    'bangs.user_id': ctx.utils.request.requireUser(req.user).id,
+                    id: Number.parseInt(String(req.params.id ?? '')),
+                    user_id: ctx.utils.request.requireUser(req.user).id,
                 })
                 .first();
 
@@ -177,7 +192,7 @@ export function createActionsRouter(ctx: AppContext) {
     router.post('/api/actions', ctx.middleware.authentication, postActionHandler);
     router.post('/actions', ctx.middleware.authentication, postActionHandler);
 
-    async function postActionHandler(req: Request, res: Response) {
+    async function postActionHandler(req: Request<ParamsDictionary, Response, ActionFormBody>, res: Response) {
         const { url, name, actionType, trigger, hidden } = req.body;
         const user = ctx.utils.request.requireUser(req.user);
 
@@ -282,7 +297,7 @@ export function createActionsRouter(ctx: AppContext) {
     router.patch('/api/actions/:id', ctx.middleware.authentication, updateActionHandler);
     router.post('/actions/:id/update', ctx.middleware.authentication, updateActionHandler);
 
-    async function updateActionHandler(req: Request, res: Response) {
+    async function updateActionHandler(req: Request<ParamsDictionary, Response, ActionFormBody>, res: Response) {
         const { url, name, actionType, trigger, hidden } = req.body;
         const user = ctx.utils.request.requireUser(req.user);
         const actionId = Number(req.params.id);
@@ -366,6 +381,10 @@ export function createActionsRouter(ctx: AppContext) {
             actionType,
             hidden: hidden === 'on' || hidden === true,
         });
+
+        if (!updatedAction) {
+            throw new ctx.errors.NotFoundError('Action not found');
+        }
 
         if (currentAction.trigger !== formattedTrigger) {
             ctx.utils.search.invalidateTriggerCache(user.id);
@@ -457,7 +476,7 @@ export function createActionsRouter(ctx: AppContext) {
     router.post('/actions/:id/hide', ctx.middleware.authentication, toggleActionHideHandler);
     router.post('/api/actions/:id/hide', ctx.middleware.authentication, toggleActionHideHandler);
 
-    async function toggleActionHideHandler(req: Request, res: Response) {
+    async function toggleActionHideHandler(req: Request<ParamsDictionary, Response, ToggleHiddenBody>, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
         const actionId = Number.parseInt(String(req.params.id ?? ''));
 
@@ -487,6 +506,10 @@ export function createActionsRouter(ctx: AppContext) {
             hidden: !currentAction.hidden,
             actionType: currentAction.action_type,
         });
+
+        if (!updatedAction) {
+            throw new ctx.errors.NotFoundError('Action not found');
+        }
 
         if (ctx.utils.request.isApiRequest(req)) {
             res.status(200).json({
@@ -546,14 +569,15 @@ export function createActionsRouter(ctx: AppContext) {
     router.post(
         '/actions/:id/tabs',
         ctx.middleware.authentication,
-        async (req: Request, res: Response) => {
+        async (req: Request<ParamsDictionary, Response, AddTabBody>, res: Response) => {
             const user = ctx.utils.request.requireUser(req.user);
-            const tab_id = Number.parseInt(req.body.tab_id);
+            const tab_id = Number.parseInt(req.body.tab_id ?? '');
             const id = Number.parseInt(String(req.params.id ?? ''));
 
             const item = await ctx.models.actions.read(id, user.id);
 
             if (!item) {throw new ctx.errors.NotFoundError('Item not found');}
+
             ctx.utils.request.assertCanAccessHiddenItem(req, item, 'bang');
 
             await ctx.utils.util.addToTabs(user.id, tab_id, 'bangs', id);

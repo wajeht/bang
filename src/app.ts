@@ -91,6 +91,7 @@ export async function createServer() {
         const addr = server.address();
 
         if (!addr) {throw new Error('Server has no listening address');}
+
         const pipe = ctx.libs.z.string().safeParse(addr);
 
         const bind = pipe.success

@@ -5,6 +5,7 @@ import { createApp } from '../app.js';
 import { Log } from '../utils/logger.js';
 import { beforeAll, beforeEach, afterAll } from 'vite-plus/test';
 import { createDb, createUser, cleanupTables } from './test-db.js';
+import '../db/tables.js';
 import type { Application } from 'express';
 import type { AppContext } from '../type.js';
 

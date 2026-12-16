@@ -1,8 +1,28 @@
 import type { Request, Response } from 'express';
+import type { ParamsDictionary } from 'express-serve-static-core';
 import type { AppContext } from '../../type.js';
+
+type ReminderBookmarkBody = {
+    url?: string;
+    title?: string;
+    pinned?: string | boolean;
+    delete_reminder?: string | boolean;
+};
+
+type ReminderFormBody = {
+    title?: string;
+    content?: string | null;
+    when?: string;
+    custom_date?: string;
+    custom_time?: string;
+};
 
 export function createRemindersRouter(ctx: AppContext) {
     const REGEX_TIME_FORMAT = /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/;
+
+    const onBookmarkInsertFailure = (cause: unknown): void => {
+        ctx.logger.error('Failed to insert bookmark', { error: cause });
+    };
 
     const router = ctx.libs.express.Router();
 
@@ -83,7 +103,7 @@ export function createRemindersRouter(ctx: AppContext) {
     router.post(
         '/reminders/:id/bookmarks',
         ctx.middleware.authentication,
-        async (req: Request, res: Response) => {
+        async (req: Request<ParamsDictionary, Response, ReminderBookmarkBody>, res: Response) => {
             const user = ctx.utils.request.requireUser(req.session.user);
             const reminderId = Number.parseInt(String(req.params.id ?? ''), 10);
             const { url, title, pinned, delete_reminder } = req.body;
@@ -132,7 +152,7 @@ export function createRemindersRouter(ctx: AppContext) {
                     pinned: pinned === 'on' || pinned === true,
                     req,
                 })
-                .catch((error) => ctx.logger.error('Failed to insert bookmark', { error }));
+                .catch(onBookmarkInsertFailure);
 
             // Delete reminder if requested
             if (delete_reminder === 'on' || delete_reminder === true) {
@@ -180,6 +200,8 @@ export function createRemindersRouter(ctx: AppContext) {
                 const updates: Array<{ id: number; due_date: string }> = [];
 
                 for (const reminder of recurringReminders) {
+                    if (!reminder.id || !reminder.frequency) {continue;}
+
                     const timing = ctx.utils.search.parseReminderTiming(
                         reminder.frequency.toLowerCase(),
                         user.column_preferences?.reminders?.default_reminder_time,
@@ -189,10 +211,7 @@ export function createRemindersRouter(ctx: AppContext) {
                     if (timing.isValid && timing.nextDue) {
                         updates.push({
                             id: reminder.id,
-                            due_date:
-                                timing.nextDue instanceof Date
-                                    ? timing.nextDue.toISOString()
-                                    : timing.nextDue,
+                            due_date: timing.nextDue.toISOString(),
                         });
                     }
                 }
@@ -322,7 +341,10 @@ export function createRemindersRouter(ctx: AppContext) {
     router.post('/api/reminders', ctx.middleware.authentication, postReminderHandler);
     router.post('/reminders', ctx.middleware.authentication, postReminderHandler);
 
-    async function postReminderHandler(req: Request, res: Response) {
+    async function postReminderHandler(
+        req: Request<ParamsDictionary, Response, ReminderFormBody>,
+        res: Response,
+    ) {
         const { title, content, when, custom_date, custom_time } = req.body;
         const user = ctx.utils.request.requireUser(req.user);
 
@@ -342,7 +364,7 @@ export function createRemindersRouter(ctx: AppContext) {
             });
         }
 
-        const timeInput = when === 'custom' ? custom_date : when;
+        const timeInput = when === 'custom' ? (custom_date ?? '') : when;
 
         const timeToUse =
             when === 'custom' && custom_time
@@ -373,8 +395,7 @@ export function createRemindersRouter(ctx: AppContext) {
             content: trimmedContent,
             reminder_type: timing.type,
             frequency: timing.frequency,
-            due_date:
-                timing.nextDue instanceof Date ? timing.nextDue.toISOString() : timing.nextDue,
+            due_date: timing.nextDue.toISOString(),
         });
 
         if (ctx.utils.request.isApiRequest(req)) {
@@ -410,7 +431,10 @@ export function createRemindersRouter(ctx: AppContext) {
     router.patch('/api/reminders/:id', ctx.middleware.authentication, updateReminderHandler);
     router.post('/reminders/:id/update', ctx.middleware.authentication, updateReminderHandler);
 
-    async function updateReminderHandler(req: Request, res: Response) {
+    async function updateReminderHandler(
+        req: Request<ParamsDictionary, Response, ReminderFormBody>,
+        res: Response,
+    ) {
         const user = ctx.utils.request.requireUser(req.user);
         const reminderId = Number.parseInt(String(req.params.id ?? ''));
         const { title, content, when, custom_date, custom_time } = req.body;
@@ -431,7 +455,7 @@ export function createRemindersRouter(ctx: AppContext) {
             });
         }
 
-        const timeInput = when === 'custom' ? custom_date : when;
+        const timeInput = when === 'custom' ? (custom_date ?? '') : when;
 
         const timeToUse =
             when === 'custom' && custom_time
@@ -461,8 +485,7 @@ export function createRemindersRouter(ctx: AppContext) {
             content: trimmedContent,
             reminder_type: timing.type,
             frequency: timing.frequency,
-            due_date:
-                timing.nextDue instanceof Date ? timing.nextDue.toISOString() : timing.nextDue,
+            due_date: timing.nextDue.toISOString(),
         });
 
         if (!updatedReminder) {

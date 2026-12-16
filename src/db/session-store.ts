@@ -28,6 +28,7 @@ export class SqliteSessionStore extends ConnectSessionKnexStore {
             if (row) {session = JSON.parse(row.sess);}
         } catch (error) {
             if (!callback) {throw error;}
+
             callback(error);
 
             return null;
@@ -46,6 +47,7 @@ export class SqliteSessionStore extends ConnectSessionKnexStore {
             }
         } catch (error) {
             if (!callback) {throw error;}
+
             callback(error instanceof Error ? error : new Error(String(error)));
 
             return;

@@ -119,8 +119,8 @@ describe('Hidden item authorization', () => {
             ['notes', note.id],
             ['bookmarks', bookmark.id],
             ['bangs', action.id],
-        ]) {
-            expect((await db(table).where({ id }).first()).hidden).toBe(1);
+        ] as const) {
+            expect((await db(table).where({ id }).first())?.hidden).toBe(1);
         }
 
         await agent.post('/verify-hidden-password').send({ password: 'test-password' }).expect(302);
