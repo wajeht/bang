@@ -109,21 +109,22 @@ export function createActionsRepository(ctx: AppContext): Actions {
         },
 
         read: async (id: number, userId: number) => {
-            const action = await ctx.db
-                .select(
-                    'bangs.id',
-                    'bangs.user_id',
-                    'bangs.name',
-                    'bangs.trigger',
-                    'bangs.url',
-                    'bangs.action_type',
-                    'bangs.created_at',
-                    'bangs.last_read_at',
-                    'bangs.hidden',
-                )
-                .from('bangs')
-                .where({ id, user_id: userId })
-                .first();
+            const query = ctx.db<Action>('bangs');
+
+            query.select(
+                'bangs.id',
+                'bangs.user_id',
+                'bangs.name',
+                'bangs.trigger',
+                'bangs.url',
+                'bangs.action_type',
+                'bangs.created_at',
+                'bangs.last_read_at',
+                'bangs.hidden',
+            );
+            query.where({ id, user_id: userId });
+
+            const action = await query.first();
 
             return action ?? null;
         },

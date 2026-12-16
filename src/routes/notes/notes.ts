@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import type { ParamsDictionary } from 'express-serve-static-core';
+import type { DeleteIdsBody } from '../../utils/request.js';
 import type { AppContext } from '../../type.js';
 
 type NoteFormBody = {
@@ -480,7 +481,7 @@ export function createNotesRouter(ctx: AppContext) {
     router.post('/notes/:id/delete', ctx.middleware.authentication, deleteNoteHandler);
     router.post('/notes/delete', ctx.middleware.authentication, deleteNoteHandler);
 
-    async function deleteNoteHandler(req: Request, res: Response) {
+    async function deleteNoteHandler(req: Request<ParamsDictionary, unknown, DeleteIdsBody>, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
         const noteIds = ctx.utils.request.extractIdsForDelete(req);
         const deletedCount = await ctx.models.notes.delete(noteIds, user.id);

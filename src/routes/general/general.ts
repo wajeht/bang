@@ -68,8 +68,8 @@ export function createGeneralRouter(ctx: AppContext) {
         },
     );
 
-    router.get('/', async (req: Request, res: Response) => {
-        const query = res.locals.searchQuery ?? ctx.utils.search.getSearchQuery(req);
+    router.get('/', async (req: Request, res: Response<unknown, { searchQuery?: string }>) => {
+        const query: string | undefined = res.locals.searchQuery ?? ctx.utils.search.getSearchQuery(req);
 
         if (!query) {
             return res.render('general/home.html', {

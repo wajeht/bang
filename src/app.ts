@@ -87,7 +87,7 @@ export async function createServer() {
         socket.on('close', () => activeSockets.delete(socket));
     });
 
-    server.on('listening', async () => {
+    server.on('listening', () => {
         const addr = server.address();
 
         if (!addr) {throw new Error('Server has no listening address');}
@@ -100,7 +100,7 @@ export async function createServer() {
 
         ctx.logger.info('Server is listening', { bind });
 
-        await ctx.services.crons.start();
+        void ctx.services.crons.start();
     });
 
     server.on('error', (error: NodeJS.ErrnoException) => {

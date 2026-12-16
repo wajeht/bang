@@ -398,7 +398,9 @@ export function createUtil(context: AppContext) {
                 await Promise.allSettled(requests);
 
                 if (delayBetweenBatchesMs > 0 && i + batchSize < urls.length) {
-                    await new Promise((resolve) => setTimeout(resolve, delayBetweenBatchesMs));
+                    await new Promise((resolve) => {
+                        setTimeout(resolve, delayBetweenBatchesMs);
+                    });
                 }
             }
         },
@@ -508,6 +510,10 @@ export function createUtil(context: AppContext) {
             hidden?: boolean;
             req?: Request;
         }): Promise<void> {
+            const onPageTitleFailure = (cause: unknown): void => {
+                logger.error('Error inserting page title', { error: cause, url });
+            };
+
             try {
                 const [bookmark] = await db('bookmarks')
                     .insert({
@@ -521,7 +527,7 @@ export function createUtil(context: AppContext) {
 
                 if (!title) {
                     void this.insertPageTitle({ bookmarkId: bookmark?.id, url, req }).catch(
-                        (error: unknown) => logger.error('Error inserting page title', { error, url }),
+                        onPageTitleFailure,
                     );
                 }
 

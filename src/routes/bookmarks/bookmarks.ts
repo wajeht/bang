@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import type { ParamsDictionary } from 'express-serve-static-core';
+import type { DeleteIdsBody } from '../../utils/request.js';
 import type { AppContext } from '../../type.js';
 
 type BookmarkFormBody = {
@@ -433,7 +434,7 @@ export function createBookmarksRouter(ctx: AppContext) {
     router.post('/bookmarks/:id/delete', ctx.middleware.authentication, deleteBookmarkHandler);
     router.post('/bookmarks/delete', ctx.middleware.authentication, deleteBookmarkHandler);
 
-    async function deleteBookmarkHandler(req: Request, res: Response) {
+    async function deleteBookmarkHandler(req: Request<ParamsDictionary, unknown, DeleteIdsBody>, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
         const bookmarkIds = ctx.utils.request.extractIdsForDelete(req);
         const deletedCount = await ctx.models.bookmarks.delete(bookmarkIds, user.id);
