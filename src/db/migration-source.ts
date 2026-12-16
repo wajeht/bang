@@ -11,6 +11,20 @@ const MIGRATION_RECORD_EXTENSION = '.js';
 
 const MIGRATION_SOURCE_EXTENSIONS = new Set(['.js', '.ts']);
 
+type MigrationModule = {
+    up?: Knex.Migration['up'];
+    down?: Knex.Migration['down'];
+    default?: Knex.Migration;
+};
+
+function isMigrationModule(value: unknown): value is MigrationModule {
+    return (
+        value != null &&
+        Object(value) === value &&
+        ('up' in Object(value) || 'down' in Object(value) || 'default' in Object(value))
+    );
+}
+
 export class CustomMigrationSource implements Knex.MigrationSource<string> {
     private migrationFiles = new Map<string, string>();
 
@@ -85,7 +99,11 @@ export class CustomMigrationSource implements Knex.MigrationSource<string> {
                 logger.info('Loading migration', { path: migrationPath });
             }
 
-            const migrationModule = await import(migrationPath);
+            const migrationModule: unknown = await import(migrationPath);
+
+            if (!isMigrationModule(migrationModule)) {
+                throw new Error(`Migration ${migration} did not resolve to a module`);
+            }
 
             // Handle both named exports and default exports
             if (migrationModule.up && migrationModule.down) {
