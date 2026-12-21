@@ -4,11 +4,8 @@ on:
     push:
         branches: [main]
 
-permissions:
-    contents: read
-
 jobs:
     mirror:
-        uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/github.yml@71b9a8b9d85afa70341e8ae60dc0911cb405979f
+        uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/github.yml@993fd3f24759f6d3745f1f7a0c618522919cf58c
         secrets:
             MIRROR_SSH_KEY: ${{ secrets.MIRROR_SSH_KEY }}
