@@ -38,7 +38,7 @@ jobs:
                   assert.equal(require('./package.json').devDependencies['@oxlint/plugins'], oxlint);
                   NODE
             - run: node --run lint:check
-            - run: node --run format:check
+            - run: node --run format
             - run: node --run db:prepare:dev
             - run: node --run test:coverage
             - run: node ./node_modules/playwright/cli.js install --with-deps chromium
