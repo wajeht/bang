@@ -42,3 +42,5 @@ playwright-report
 # Other
 .nvmrc
 captain-definition
+.forgejo
+.env*

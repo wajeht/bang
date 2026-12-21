@@ -1,0 +1,14 @@
+name: Public mirror
+
+on:
+    push:
+        branches: [main]
+
+permissions:
+    contents: read
+
+jobs:
+    mirror:
+        uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/github.yml@71b9a8b9d85afa70341e8ae60dc0911cb405979f
+        secrets:
+            MIRROR_SSH_KEY: ${{ secrets.MIRROR_SSH_KEY }}

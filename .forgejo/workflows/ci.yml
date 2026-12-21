@@ -1,0 +1,54 @@
+name: CI
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        name: Test
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        container:
+            image: node:26.15.1-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
+        steps:
+            - name: Check out the exact commit
+              run: |
+                  test ! -S /var/run/docker.sock
+                  git init -q
+                  git remote add origin "$FORGEJO_SERVER_URL/$FORGEJO_REPOSITORY.git"
+                  git -c credential.helper='!f() { echo username=x-access-token; echo "password=$FORGEJO_TOKEN"; }; f' \
+                    fetch --depth=1 origin "$FORGEJO_SHA"
+                  git checkout --detach FETCH_HEAD
+            - run: cp .env.ci .env
+            - run: npm install --global "$(node -p 'require("./package.json").packageManager')" --ignore-scripts --no-audit --no-fund
+            - run: npm ci
+            - run: npm rebuild bcrypt better-sqlite3 esbuild --ignore-scripts=false
+            - name: Check Oxlint plugin compatibility
+              run: |
+                  node --input-type=commonjs <<'NODE'
+                  const assert = require('node:assert/strict');
+                  const { createRequire } = require('node:module');
+                  const vite = createRequire(require.resolve('vite-plus/package.json'));
+                  const oxlint = vite('oxlint/package.json').version;
+                  assert.equal(require('./package.json').devDependencies['@oxlint/plugins'], oxlint);
+                  NODE
+            - run: node --run lint:check
+            - run: node --run format:check
+            - run: node --run db:prepare:dev
+            - run: node --run test:coverage
+            - run: node ./node_modules/playwright/cli.js install --with-deps chromium
+            - run: node --run db:prepare:dev
+            - run: node --run test:browser:headless
+
+    image:
+        needs: check
+        uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/image.yml@71b9a8b9d85afa70341e8ae60dc0911cb405979f
+        with:
+            publish: ${{ forgejo.event_name == 'push' && forgejo.ref == 'refs/heads/main' }}
+        secrets:
+            REGISTRY_TOKEN: ${{ forgejo.event_name == 'push' && forgejo.ref == 'refs/heads/main' && secrets.REGISTRY_TOKEN || '' }}

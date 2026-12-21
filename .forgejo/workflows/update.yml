@@ -1,0 +1,47 @@
+name: Update bangs
+
+on:
+    schedule:
+        - cron: '0 12 * * 6'
+    workflow_dispatch:
+
+permissions:
+    contents: write
+    pull-requests: write
+
+jobs:
+    refresh:
+        name: Update bangs
+        if: forgejo.ref == 'refs/heads/main'
+        runs-on: ubuntu-24.04
+        timeout-minutes: 25
+        container:
+            image: node:26.15.1-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
+        steps:
+            - name: Check out the exact commit
+              run: |
+                  test ! -S /var/run/docker.sock
+                  git init -q
+                  git remote add origin "$FORGEJO_SERVER_URL/$FORGEJO_REPOSITORY.git"
+                  git -c credential.helper='!f() { echo username=x-access-token; echo "password=$FORGEJO_TOKEN"; }; f' \
+                    fetch --depth=1 origin "$FORGEJO_SHA"
+                  git checkout --detach FETCH_HEAD
+            - run: npm install --global "$(node -p 'require("./package.json").packageManager')" --ignore-scripts --no-audit --no-fund
+            - run: npm ci
+            - run: npm rebuild bcrypt esbuild --ignore-scripts=false
+            - run: node --run build:bang
+            - run: node --run format
+            - name: Open a Forgejo pull request
+              run: |
+                  set -eu
+                  test "$FORGEJO_REF" = refs/heads/main
+                  git add -- src/db/bang.ts
+                  if git diff --cached --quiet; then exit 0; fi
+                  git -c user.name=forgejo-actions -c user.email=forgejo-actions@noreply.git.jaw.dev commit -m 'chore: refresh bang data'
+                  # An outstanding update stays open for review. Never overwrite a branch.
+                  git -c credential.helper='!f() { echo username=x-access-token; echo "password=$FORGEJO_TOKEN"; }; f' \
+                    push origin HEAD:refs/heads/bot/update-bangs
+                  printf 'header = "Authorization: Bearer %s"\n' "$FORGEJO_TOKEN" | \
+                    curl -fsS --config - -H 'Content-Type: application/json' \
+                      -d '{"head":"bot/update-bangs","base":"main","title":"chore: refresh bang data"}' \
+                      "${FORGEJO_SERVER_URL%/}/api/v1/repos/$FORGEJO_REPOSITORY/pulls" >/dev/null
