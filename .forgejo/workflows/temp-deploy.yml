@@ -1,0 +1,29 @@
+name: Temp Deploy
+on:
+    pull_request:
+        types: [opened, synchronize, reopened, labeled, unlabeled]
+
+concurrency:
+    group: preview-${{ forgejo.event.pull_request.number }}
+    cancel-in-progress: false
+
+jobs:
+    temp-build:
+        if: forgejo.event.pull_request.head.repo.full_name == forgejo.repository
+        uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/image.yml@66299d0f383a88cb056d490f8cbb620d350f07ab
+        with:
+            preview: true
+        secrets:
+            REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+
+    temp-deploy:
+        needs: temp-build
+        uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/temp-deploy.yml@66299d0f383a88cb056d490f8cbb620d350f07ab
+        with:
+            scripts-ref: 66299d0f383a88cb056d490f8cbb620d350f07ab
+            app-path: apps/bang
+            service-name: bang
+            digest: ${{ needs.temp-build.outputs.digest }}
+        secrets:
+            HOME_OPS_TOKEN: ${{ secrets.HOME_OPS_TOKEN }}
+            DOCKER_CD_API_SECRET: ${{ secrets.DOCKER_CD_API_SECRET }}
