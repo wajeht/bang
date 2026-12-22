@@ -44,7 +44,7 @@ jobs:
 
     image:
         needs: check
-        uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/image.yml@66299d0f383a88cb056d490f8cbb620d350f07ab
+        uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/image.yml@40665dec56afed9b944db05c7f2816e8e298a503
         with:
             publish: ${{ forgejo.event_name == 'push' && forgejo.ref == 'refs/heads/main' }}
         secrets:
@@ -53,9 +53,9 @@ jobs:
     deploy:
         needs: image
         if: forgejo.event.ref == 'refs/heads/main'
-        uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/deploy.yml@66299d0f383a88cb056d490f8cbb620d350f07ab
+        uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/deploy.yml@40665dec56afed9b944db05c7f2816e8e298a503
         with:
-            scripts-ref: 66299d0f383a88cb056d490f8cbb620d350f07ab
+            scripts-ref: 40665dec56afed9b944db05c7f2816e8e298a503
             app-path: apps/bang
             service-name: bang
         secrets:
