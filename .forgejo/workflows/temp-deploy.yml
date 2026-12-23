@@ -10,7 +10,7 @@ concurrency:
 jobs:
     temp-build:
         if: forgejo.event.pull_request.head.repo.full_name == forgejo.repository
-        uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/image.yml@40665dec56afed9b944db05c7f2816e8e298a503
+        uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/image.yml@f1025237f02ec07a393fdf57b00d43b755d23487
         with:
             preview: true
         secrets:
@@ -18,9 +18,9 @@ jobs:
 
     temp-deploy:
         needs: temp-build
-        uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/temp-deploy.yml@40665dec56afed9b944db05c7f2816e8e298a503
+        uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/temp-deploy.yml@f1025237f02ec07a393fdf57b00d43b755d23487
         with:
-            scripts-ref: 40665dec56afed9b944db05c7f2816e8e298a503
+            scripts-ref: f1025237f02ec07a393fdf57b00d43b755d23487
             app-path: apps/bang
             service-name: bang
             digest: ${{ needs.temp-build.outputs.digest }}
