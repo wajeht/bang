@@ -28,9 +28,15 @@ function formatError(error: Error, depth = 0): string {
 }
 
 function formatValue<T>(value: T): string {
-    if (value instanceof Error) {return formatError(value);}
+    if (value instanceof Error) {
+        return formatError(value);
+    }
 
-    if (value != null && Object(value) === value && Object.prototype.toString.call(value) !== '[object Function]') {
+    if (
+        value != null &&
+        Object(value) === value &&
+        Object.prototype.toString.call(value) !== '[object Function]'
+    ) {
         try {
             return JSON.stringify(value);
         } catch {
@@ -90,24 +96,32 @@ export const Log = {
     create(options: LoggerOptions = {}): Logger {
         const tags: Record<string, string> = {};
 
-        if (options.service) {tags['service'] = options.service;}
+        if (options.service) {
+            tags['service'] = options.service;
+        }
 
         if (options.tags) {
             for (const key in options.tags) {
                 const value = options.tags[key];
 
-                if (value !== undefined) {tags[key] = value;}
+                if (value !== undefined) {
+                    tags[key] = value;
+                }
             }
         }
 
-        if (options.level) {this.state.globalLevel = options.level;}
+        if (options.level) {
+            this.state.globalLevel = options.level;
+        }
 
         const service = options.service;
 
         if (service && !options.tags) {
             const cached = this.state.loggers.get(service);
 
-            if (cached) {return cached;}
+            if (cached) {
+                return cached;
+            }
         }
 
         const { state, colors, priority } = this;
@@ -147,7 +161,9 @@ export const Log = {
         }
 
         function log(level: LogLevel, message: string, args: Array<unknown>): void {
-            if (priority[level] < priority[state.globalLevel]) {return;}
+            if (priority[level] < priority[state.globalLevel]) {
+                return;
+            }
 
             const output = build(level, message, args);
 
@@ -188,7 +204,9 @@ export const Log = {
             },
 
             table<T>(tabularData: T, properties?: ReadonlyArray<string>) {
-                if (state.globalLevel === 'SILENT') {return;}
+                if (state.globalLevel === 'SILENT') {
+                    return;
+                }
 
                 const timestamp = styleText('dim', new Date().toISOString().slice(0, 19));
                 console.log(timestamp + ' ' + styleText('cyan', 'TABLE:'));
@@ -232,7 +250,9 @@ export const Log = {
             },
         };
 
-        if (service) {state.loggers.set(service, logger);}
+        if (service) {
+            state.loggers.set(service, logger);
+        }
 
         return logger;
     },

@@ -80,15 +80,21 @@ export async function screenshotPrefetchTask(context: AppContext): Promise<void>
         const urls = new Set<string>();
 
         for (const b of bookmarks) {
-            if (b.url) {urls.add(b.url);}
+            if (b.url) {
+                urls.add(b.url);
+            }
         }
 
         for (const a of actions) {
-            if (a.url) {urls.add(a.url);}
+            if (a.url) {
+                urls.add(a.url);
+            }
         }
 
         for (const t of tabItems) {
-            if (t.url) {urls.add(t.url);}
+            if (t.url) {
+                urls.add(t.url);
+            }
         }
 
         for (const r of reminders) {

@@ -162,8 +162,7 @@ export function createSearch(context: AppContext) {
     } as const;
 
     const isValidTiming = (word: string): boolean =>
-        reminderTimingConfig.validKeywords.has(word) ||
-        reminderTimingConfig.datePattern.test(word);
+        reminderTimingConfig.validKeywords.has(word) || reminderTimingConfig.datePattern.test(word);
 
     return {
         searchConfig,
@@ -197,15 +196,21 @@ export function createSearch(context: AppContext) {
             if (triggerCache.size > TRIGGER_CACHE_MAX) {
                 const oldest = triggerCache.keys().next().value;
 
-                if (oldest !== undefined) {triggerCache.delete(oldest);}
+                if (oldest !== undefined) {
+                    triggerCache.delete(oldest);
+                }
             }
 
-            if (entry.misses.has(trigger)) {return [];}
+            if (entry.misses.has(trigger)) {
+                return [];
+            }
 
             const rows = await findTriggers(userId, trigger, userId, trigger);
 
             if (rows.length === 0 && trigger.length <= 128) {
-                if (entry.misses.size >= 128) {entry.misses.clear();}
+                if (entry.misses.size >= 128) {
+                    entry.misses.clear();
+                }
 
                 entry.misses.add(trigger);
             }
@@ -323,7 +328,9 @@ export function createSearch(context: AppContext) {
                     // Find end of URL (next space or end of string)
                     urlEnd = remaining.indexOf(' ', urlStart);
 
-                    if (urlEnd === -1) {urlEnd = remaining.length;}
+                    if (urlEnd === -1) {
+                        urlEnd = remaining.length;
+                    }
 
                     const candidate = remaining.slice(urlStart, urlEnd);
 
@@ -345,7 +352,9 @@ export function createSearch(context: AppContext) {
                     for (let i = 0; i < tokens.length; i++) {
                         const token: string = tokens[i] ?? '';
 
-                        if (!token) {continue;}
+                        if (!token) {
+                            continue;
+                        }
 
                         // domain pattern check before expensive URL validation
                         if (searchConfig.regex.domain.test(token)) {
@@ -874,9 +883,14 @@ export function createSearch(context: AppContext) {
             const log = req.logger.tag('fn', 'search');
             const timer = log.time('search');
 
-            const onRejection = (message: string, url?: string) => (cause: unknown): void => {
-                log.error(message, url === undefined ? { error: cause } : { error: cause, url });
-            };
+            const onRejection =
+                (message: string, url?: string) =>
+                (cause: unknown): void => {
+                    log.error(
+                        message,
+                        url === undefined ? { error: cause } : { error: cause, url },
+                    );
+                };
 
             const user = this.getSearchUser(req);
             const query = parsedQuery ?? this.getSearchQuery(req);
@@ -1114,7 +1128,9 @@ export function createSearch(context: AppContext) {
                     try {
                         bangTrigger = validateActionShortcut(context, rawTrigger, bangUrl);
                     } catch (error) {
-                        if (!(error instanceof ValidationError)) {throw error;}
+                        if (!(error instanceof ValidationError)) {
+                            throw error;
+                        }
 
                         timer.stop({ outcome: 'error', trigger, error: 'invalid-shortcut' });
 

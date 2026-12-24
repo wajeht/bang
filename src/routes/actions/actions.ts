@@ -121,7 +121,8 @@ export function createActionsRouter(ctx: AppContext) {
         '/actions/:id/edit',
         ctx.middleware.authentication,
         async (req: Request, res: Response) => {
-            const action = await ctx.db('bangs')
+            const action = await ctx
+                .db('bangs')
                 .where({
                     id: Number.parseInt(String(req.params.id ?? '')),
                     user_id: ctx.utils.request.requireUser(req.user).id,
@@ -193,7 +194,10 @@ export function createActionsRouter(ctx: AppContext) {
     router.post('/api/actions', ctx.middleware.authentication, postActionHandler);
     router.post('/actions', ctx.middleware.authentication, postActionHandler);
 
-    async function postActionHandler(req: Request<ParamsDictionary, Response, ActionFormBody>, res: Response) {
+    async function postActionHandler(
+        req: Request<ParamsDictionary, Response, ActionFormBody>,
+        res: Response,
+    ) {
         const { url, name, actionType, trigger, hidden } = req.body;
         const user = ctx.utils.request.requireUser(req.user);
 
@@ -298,7 +302,10 @@ export function createActionsRouter(ctx: AppContext) {
     router.patch('/api/actions/:id', ctx.middleware.authentication, updateActionHandler);
     router.post('/actions/:id/update', ctx.middleware.authentication, updateActionHandler);
 
-    async function updateActionHandler(req: Request<ParamsDictionary, Response, ActionFormBody>, res: Response) {
+    async function updateActionHandler(
+        req: Request<ParamsDictionary, Response, ActionFormBody>,
+        res: Response,
+    ) {
         const { url, name, actionType, trigger, hidden } = req.body;
         const user = ctx.utils.request.requireUser(req.user);
         const actionId = Number(req.params.id);
@@ -431,7 +438,10 @@ export function createActionsRouter(ctx: AppContext) {
     router.post('/actions/:id/delete', ctx.middleware.authentication, deleteActionHandler);
     router.post('/actions/delete', ctx.middleware.authentication, deleteActionHandler);
 
-    async function deleteActionHandler(req: Request<ParamsDictionary, unknown, DeleteIdsBody>, res: Response) {
+    async function deleteActionHandler(
+        req: Request<ParamsDictionary, unknown, DeleteIdsBody>,
+        res: Response,
+    ) {
         const user = ctx.utils.request.requireUser(req.user);
         const actionIds = ctx.utils.request.extractIdsForDelete(req);
         const deletedCount = await ctx.models.actions.delete(actionIds, user.id);
@@ -477,7 +487,10 @@ export function createActionsRouter(ctx: AppContext) {
     router.post('/actions/:id/hide', ctx.middleware.authentication, toggleActionHideHandler);
     router.post('/api/actions/:id/hide', ctx.middleware.authentication, toggleActionHideHandler);
 
-    async function toggleActionHideHandler(req: Request<ParamsDictionary, Response, ToggleHiddenBody>, res: Response) {
+    async function toggleActionHideHandler(
+        req: Request<ParamsDictionary, Response, ToggleHiddenBody>,
+        res: Response,
+    ) {
         const user = ctx.utils.request.requireUser(req.user);
         const actionId = Number.parseInt(String(req.params.id ?? ''));
 
@@ -577,7 +590,9 @@ export function createActionsRouter(ctx: AppContext) {
 
             const item = await ctx.models.actions.read(id, user.id);
 
-            if (!item) {throw new ctx.errors.NotFoundError('Item not found');}
+            if (!item) {
+                throw new ctx.errors.NotFoundError('Item not found');
+            }
 
             ctx.utils.request.assertCanAccessHiddenItem(req, item, 'bang');
 

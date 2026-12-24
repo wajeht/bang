@@ -54,7 +54,9 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                     query.where((q: Knex.QueryBuilder) => {
                         for (const term of searchTerms) {
                             q.andWhere((subQ: Knex.QueryBuilder) => {
-                                subQ.whereRaw(String.raw`LOWER(tabs.title) LIKE ? ESCAPE '\'`, [`%${term}%`])
+                                subQ.whereRaw(String.raw`LOWER(tabs.title) LIKE ? ESCAPE '\'`, [
+                                    `%${term}%`,
+                                ])
                                     .orWhereRaw(String.raw`LOWER(tabs.trigger) LIKE ? ESCAPE '\'`, [
                                         `%${term}%`,
                                     ])
@@ -103,7 +105,9 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                 const tabIds: Array<number> = [];
 
                 for (const tab of result.data) {
-                    if (tab.id != null) {tabIds.push(tab.id);}
+                    if (tab.id != null) {
+                        tabIds.push(tab.id);
+                    }
                 }
 
                 const itemsQuery = ctx.db('tab_items').whereIn('tab_id', tabIds);
@@ -118,14 +122,18 @@ export function createTabsRepository(ctx: AppContext): Tabs {
                 const itemsByTab: Record<number, Array<TabItem>> = {};
 
                 for (const item of allItems) {
-                    if (!itemsByTab[item.tab_id]) {itemsByTab[item.tab_id] = [];}
+                    if (!itemsByTab[item.tab_id]) {
+                        itemsByTab[item.tab_id] = [];
+                    }
 
                     itemsByTab[item.tab_id]?.push(item);
                 }
 
                 // Assign items to tabs
                 for (const tab of result.data) {
-                    if (!tab.id) {continue;}
+                    if (!tab.id) {
+                        continue;
+                    }
 
                     tab.items = itemsByTab[tab.id] || [];
                 }

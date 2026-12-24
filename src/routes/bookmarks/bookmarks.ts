@@ -204,7 +204,9 @@ export function createBookmarksRouter(ctx: AppContext) {
                 })
                 .first();
 
-            if (!bookmark) {throw new ctx.errors.NotFoundError('Bookmark not found');}
+            if (!bookmark) {
+                throw new ctx.errors.NotFoundError('Bookmark not found');
+            }
 
             ctx.utils.request.assertCanAccessHiddenItem(req, bookmark, 'bookmark');
 
@@ -434,7 +436,10 @@ export function createBookmarksRouter(ctx: AppContext) {
     router.post('/bookmarks/:id/delete', ctx.middleware.authentication, deleteBookmarkHandler);
     router.post('/bookmarks/delete', ctx.middleware.authentication, deleteBookmarkHandler);
 
-    async function deleteBookmarkHandler(req: Request<ParamsDictionary, unknown, DeleteIdsBody>, res: Response) {
+    async function deleteBookmarkHandler(
+        req: Request<ParamsDictionary, unknown, DeleteIdsBody>,
+        res: Response,
+    ) {
         const user = ctx.utils.request.requireUser(req.user);
         const bookmarkIds = ctx.utils.request.extractIdsForDelete(req);
         const deletedCount = await ctx.models.bookmarks.delete(bookmarkIds, user.id);
@@ -635,7 +640,9 @@ export function createBookmarksRouter(ctx: AppContext) {
 
             const item = await ctx.models.bookmarks.read(id, user.id);
 
-            if (!item) {throw new ctx.errors.NotFoundError('Item not found');}
+            if (!item) {
+                throw new ctx.errors.NotFoundError('Item not found');
+            }
 
             ctx.utils.request.assertCanAccessHiddenItem(req, item, 'bookmark');
 

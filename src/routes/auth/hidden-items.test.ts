@@ -82,7 +82,9 @@ describe('Hidden item authorization', () => {
             })
             .expect(302);
 
-        for (const path of paths) {await agent.get(path).expect(200);}
+        for (const path of paths) {
+            await agent.get(path).expect(200);
+        }
 
         const response = await agent
             .get(`/notes/${note.id}`)
@@ -161,8 +163,9 @@ describe('Hidden item authorization', () => {
             `/api/notes/${note.id}`,
             `/api/bookmarks/${bookmark.id}`,
             `/api/actions/${action.id}`,
-        ])
-            {await agent.get(path).expect(200);}
+        ]) {
+            await agent.get(path).expect(200);
+        }
 
         const { agent: other } = await authenticateAgent(app, {
             email: 'other-hidden@example.com',
@@ -174,7 +177,8 @@ describe('Hidden item authorization', () => {
             `/notes/${note.id}/download`,
             `/api/bookmarks/${bookmark.id}`,
             `/api/actions/${action.id}`,
-        ])
-            {await other.get(path).expect(404);}
+        ]) {
+            await other.get(path).expect(404);
+        }
     });
 });

@@ -190,7 +190,10 @@ export function createNotesRouter(ctx: AppContext) {
     async function getNoteHandler(req: Request, res: Response) {
         const user = ctx.utils.request.requireUser(req.user);
 
-        let note = await ctx.models.notes.read(Number.parseInt(String(req.params.id ?? '')), user.id);
+        let note = await ctx.models.notes.read(
+            Number.parseInt(String(req.params.id ?? '')),
+            user.id,
+        );
 
         if (!note) {
             throw new ctx.errors.NotFoundError('Note not found');
@@ -481,7 +484,10 @@ export function createNotesRouter(ctx: AppContext) {
     router.post('/notes/:id/delete', ctx.middleware.authentication, deleteNoteHandler);
     router.post('/notes/delete', ctx.middleware.authentication, deleteNoteHandler);
 
-    async function deleteNoteHandler(req: Request<ParamsDictionary, unknown, DeleteIdsBody>, res: Response) {
+    async function deleteNoteHandler(
+        req: Request<ParamsDictionary, unknown, DeleteIdsBody>,
+        res: Response,
+    ) {
         const user = ctx.utils.request.requireUser(req.user);
         const noteIds = ctx.utils.request.extractIdsForDelete(req);
         const deletedCount = await ctx.models.notes.delete(noteIds, user.id);

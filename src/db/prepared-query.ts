@@ -47,7 +47,9 @@ export function prepareQuery<Row>(db: Knex, sql: string) {
                 statements.set(connection, statement);
             }
 
-            if (statement.reader) {return statement.all(...bindings);}
+            if (statement.reader) {
+                return statement.all(...bindings);
+            }
 
             statement.run(...bindings);
 

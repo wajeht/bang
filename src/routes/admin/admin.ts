@@ -48,7 +48,11 @@ export function createAdminRouter(ctx: AppContext) {
         '/admin/settings/identity',
         ctx.middleware.authentication,
         ctx.middleware.adminOnly,
-        async (req: Request<ParamsDictionary, Response, IdentitySettingsBody>, res: Response, next: NextFunction) => {
+        async (
+            req: Request<ParamsDictionary, Response, IdentitySettingsBody>,
+            res: Response,
+            next: NextFunction,
+        ) => {
             try {
                 const { app_name, app_url } = req.body;
 
@@ -88,7 +92,11 @@ export function createAdminRouter(ctx: AppContext) {
         '/admin/settings/visibility',
         ctx.middleware.authentication,
         ctx.middleware.adminOnly,
-        async (req: Request<ParamsDictionary, Response, VisibilitySettingsBody>, res: Response, next: NextFunction) => {
+        async (
+            req: Request<ParamsDictionary, Response, VisibilitySettingsBody>,
+            res: Response,
+            next: NextFunction,
+        ) => {
             try {
                 const { show_footer, show_search_page, show_about_page } = req.body;
 

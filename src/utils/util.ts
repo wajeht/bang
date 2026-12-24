@@ -20,17 +20,21 @@ interface UserDataExport {
     exported_at: string;
     version: string;
     bookmarks?: Array<Pick<Bookmark, 'title' | 'url' | 'pinned' | 'hidden' | 'created_at'>>;
-    actions?: Array<Pick<Action, 'trigger' | 'name' | 'url' | 'action_type' | 'hidden' | 'created_at'>>;
+    actions?: Array<
+        Pick<Action, 'trigger' | 'name' | 'url' | 'action_type' | 'hidden' | 'created_at'>
+    >;
     notes?: Array<Pick<Note, 'title' | 'content' | 'pinned' | 'hidden' | 'created_at'>>;
     tabs?: Array<
         Pick<Tab, 'trigger' | 'title' | 'created_at' | 'updated_at'> & {
             items: Array<Pick<TabItem, 'title' | 'url' | 'created_at' | 'updated_at'>>;
         }
     >;
-    reminders?: Array<Pick<
-        Reminder,
-        'title' | 'content' | 'due_date' | 'reminder_type' | 'frequency' | 'created_at'
-    >>;
+    reminders?: Array<
+        Pick<
+            Reminder,
+            'title' | 'content' | 'due_date' | 'reminder_type' | 'frequency' | 'created_at'
+        >
+    >;
     user_preferences?: Pick<
         User,
         | 'username'
@@ -201,7 +205,9 @@ export function createUtil(context: AppContext) {
 
         buildFtsQuery(search: string): string | null {
             // FTS tokenization drops punctuation that literal searches must preserve.
-            if (REGEX_LITERAL_SEARCH_CHARACTERS.test(search)) {return null;}
+            if (REGEX_LITERAL_SEARCH_CHARACTERS.test(search)) {
+                return null;
+            }
 
             const terms = search.match(FTS_TOKEN_REGEX);
 
@@ -289,15 +295,21 @@ export function createUtil(context: AppContext) {
         },
 
         capitalize(str: string): string {
-            if (str === '') {return '';}
+            if (str === '') {
+                return '';
+            }
 
-            if (str.length === 1) {return str.toUpperCase();}
+            if (str.length === 1) {
+                return str.toUpperCase();
+            }
 
             return str[0]?.toUpperCase() + str.slice(1);
         },
 
         truncateString(str: string | null | undefined, maxLength = 5) {
-            if (!str) {return '';}
+            if (!str) {
+                return '';
+            }
 
             if (str.length <= maxLength) {
                 return str;
@@ -484,7 +496,10 @@ export function createUtil(context: AppContext) {
         ): Promise<Bookmark | null> {
             try {
                 if (title) {
-                    return (await db('bookmarks').where({ user_id: userId, url, title }).first()) ?? null;
+                    return (
+                        (await db('bookmarks').where({ user_id: userId, url, title }).first()) ??
+                        null
+                    );
                 }
 
                 return (await db('bookmarks').where({ user_id: userId, url }).first()) ?? null;
@@ -650,7 +665,9 @@ export function createUtil(context: AppContext) {
                     : Promise.resolve([]);
 
             const fetchTabs = async () => {
-                if (!includeTabs) {return [];}
+                if (!includeTabs) {
+                    return [];
+                }
 
                 const tabs = await db('tabs')
                     .where('user_id', userId)
@@ -671,12 +688,15 @@ export function createUtil(context: AppContext) {
                     .orderBy('created_at', 'asc');
 
                 const itemsByTabId = tabItems.reduce<
-                    Record<number, Array<{
-                        title: string;
-                        url: string;
-                        created_at?: string;
-                        updated_at?: string;
-                    }>>
+                    Record<
+                        number,
+                        Array<{
+                            title: string;
+                            url: string;
+                            created_at?: string;
+                            updated_at?: string;
+                        }>
+                    >
                 >((acc, item) => {
                     (acc[item.tab_id] ??= []).push({
                         title: item.title,
@@ -736,15 +756,25 @@ export function createUtil(context: AppContext) {
                 fetchReminders(),
             ]);
 
-            if (includeBookmarks) {exportData.bookmarks = bookmarks;}
+            if (includeBookmarks) {
+                exportData.bookmarks = bookmarks;
+            }
 
-            if (includeActions) {exportData.actions = actions;}
+            if (includeActions) {
+                exportData.actions = actions;
+            }
 
-            if (includeNotes) {exportData.notes = notes;}
+            if (includeNotes) {
+                exportData.notes = notes;
+            }
 
-            if (includeTabs) {exportData.tabs = tabs;}
+            if (includeTabs) {
+                exportData.tabs = tabs;
+            }
 
-            if (includeReminders) {exportData.reminders = reminders;}
+            if (includeReminders) {
+                exportData.reminders = reminders;
+            }
 
             if (includeUserPreferences && userPrefs) {
                 userPrefs.column_preferences = this.parseColumnPreferences(

@@ -36,7 +36,10 @@ let knexConfig: Knex.Config = {
         reapIntervalMillis: 1000, // 1 second
         createRetryIntervalMillis: 200, // Retry every 200ms
         propagateCreateError: false, // Don't fail immediately on connection errors
-        afterCreate: (conn: SqliteConnection, done: (err: Error | null, conn: SqliteConnection) => void) => {
+        afterCreate: (
+            conn: SqliteConnection,
+            done: (err: Error | null, conn: SqliteConnection) => void,
+        ) => {
             try {
                 logger.info('afterCreate: configuring connection');
                 // Enable foreign key constraints

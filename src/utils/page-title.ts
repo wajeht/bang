@@ -35,8 +35,9 @@ const IPV4_EXCLUSIONS: Array<[string, number]> = [
     ['240.0.0.0', 4],
 ];
 
-for (const [address, prefix] of IPV4_EXCLUSIONS)
-    {NON_PUBLIC_ADDRESSES.addSubnet(address, prefix, 'ipv4');}
+for (const [address, prefix] of IPV4_EXCLUSIONS) {
+    NON_PUBLIC_ADDRESSES.addSubnet(address, prefix, 'ipv4');
+}
 
 // Exclude special-purpose, transition/tunnel, and documentation ranges within global unicast.
 for (const [address, prefix] of [
@@ -51,7 +52,9 @@ for (const [address, prefix] of [
 export function isPublicAddress(address: string): boolean {
     const family = isIP(address);
 
-    if (family === 4) {return !NON_PUBLIC_ADDRESSES.check(address, 'ipv4');}
+    if (family === 4) {
+        return !NON_PUBLIC_ADDRESSES.check(address, 'ipv4');
+    }
 
     // Also excludes IPv4-mapped/translated IPv6, local, multicast and unallocated ranges.
     return (
@@ -70,8 +73,9 @@ export async function fetchPublicPageTitle(rawUrl: string): Promise<string> {
         return 'Untitled';
     }
 
-    if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username || url.password)
-        {return 'Untitled';}
+    if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username || url.password) {
+        return 'Untitled';
+    }
 
     return new Promise<string>((resolve) => {
         let request: ClientRequest | undefined;
@@ -80,7 +84,9 @@ export async function fetchPublicPageTitle(rawUrl: string): Promise<string> {
         const deadline = setTimeout(() => finish(), TITLE_FETCH_TIMEOUT_MS);
 
         function finish(title = 'Untitled') {
-            if (settled) {return;}
+            if (settled) {
+                return;
+            }
 
             settled = true;
             clearTimeout(deadline);
@@ -117,7 +123,9 @@ export async function fetchPublicPageTitle(rawUrl: string): Promise<string> {
                     ? [{ address: hostname, family }]
                     : await dns.lookup(hostname, { all: true, verbatim: true });
 
-                if (settled) {return;}
+                if (settled) {
+                    return;
+                }
 
                 address = addresses[0];
 
@@ -141,8 +149,11 @@ export async function fetchPublicPageTitle(rawUrl: string): Promise<string> {
                             return;
                         }
 
-                        if (options.all) {callback(null, [address]);}
-                        else {callback(null, address.address, address.family);}
+                        if (options.all) {
+                            callback(null, [address]);
+                        } else {
+                            callback(null, address.address, address.family);
+                        }
                     },
                     headers: {
                         Accept: 'text/html',
@@ -174,7 +185,9 @@ export async function fetchPublicPageTitle(rawUrl: string): Promise<string> {
                         content += decoder.write(chunk);
                         const match = REGEX_TITLE.exec(content);
 
-                        if (match?.[1]) {finish(match[1].slice(0, 100).trim());}
+                        if (match?.[1]) {
+                            finish(match[1].slice(0, 100).trim());
+                        }
                     });
                     response.on('end', () => finish());
                 },

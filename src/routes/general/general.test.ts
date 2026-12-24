@@ -70,7 +70,9 @@ describe('General Routes', () => {
                 const writes: Array<string> = [];
 
                 function recordWrite({ sql }: { sql: string }) {
-                    if (sql.startsWith('insert into `sessions`')) {writes.push(sql);}
+                    if (sql.startsWith('insert into `sessions`')) {
+                        writes.push(sql);
+                    }
                 }
 
                 db.on('query', recordWrite);

@@ -21,9 +21,13 @@ function mockResponse(chunks: Array<Buffer>, statusCode = 200, end = true) {
         queueMicrotask(() => {
             callback(response);
 
-            for (const chunk of chunks) {response.write(chunk);}
+            for (const chunk of chunks) {
+                response.write(chunk);
+            }
 
-            if (end) {response.end();}
+            if (end) {
+                response.end();
+            }
         });
 
         return request;

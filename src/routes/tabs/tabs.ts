@@ -46,7 +46,11 @@ export function createTabsRouter(ctx: AppContext) {
         ctx.middleware.authentication,
         async (req: Request, res: Response) => {
             const user = ctx.utils.request.requireUser(req.user);
-            const tab = await ctx.models.tabs.read(Number.parseInt(String(req.params.id ?? '')), user.id);
+
+            const tab = await ctx.models.tabs.read(
+                Number.parseInt(String(req.params.id ?? '')),
+                user.id,
+            );
 
             if (!tab) {
                 throw new ctx.errors.NotFoundError('Tab group not found');
@@ -310,11 +314,17 @@ export function createTabsRouter(ctx: AppContext) {
     router.patch('/api/tabs/:id', ctx.middleware.authentication, updateTabHandler);
     router.post('/tabs/:id/update', ctx.middleware.authentication, updateTabHandler);
 
-    async function updateTabHandler(req: Request<ParamsDictionary, Response, TabFormBody>, res: Response) {
+    async function updateTabHandler(
+        req: Request<ParamsDictionary, Response, TabFormBody>,
+        res: Response,
+    ) {
         const user = ctx.utils.request.requireUser(req.user);
         const { title, trigger } = req.body;
 
-        const tab = await ctx.models.tabs.read(Number.parseInt(String(req.params.id ?? '')), user.id);
+        const tab = await ctx.models.tabs.read(
+            Number.parseInt(String(req.params.id ?? '')),
+            user.id,
+        );
 
         if (!tab) {
             throw new ctx.errors.NotFoundError('Tab group not found');
@@ -401,7 +411,10 @@ export function createTabsRouter(ctx: AppContext) {
     router.post('/tabs/:id/delete', ctx.middleware.authentication, deleteTabHandler);
     router.post('/tabs/delete', ctx.middleware.authentication, deleteTabHandler);
 
-    async function deleteTabHandler(req: Request<ParamsDictionary, unknown, DeleteIdsBody>, res: Response) {
+    async function deleteTabHandler(
+        req: Request<ParamsDictionary, unknown, DeleteIdsBody>,
+        res: Response,
+    ) {
         const user = ctx.utils.request.requireUser(req.user);
         const tabIds = ctx.utils.request.extractIdsForDelete(req);
         const deletedCount = await ctx.models.tabs.delete(tabIds, user.id);

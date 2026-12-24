@@ -1,12 +1,6 @@
 import { filterCollection, pickUpdateFields } from '../../db/collection-query.js';
 import type { Knex } from 'knex';
-import type {
-    Action,
-    ActionTypes,
-    Actions,
-    ActionsQueryParams,
-    AppContext,
-} from '../../type.js';
+import type { Action, ActionTypes, Actions, ActionsQueryParams, AppContext } from '../../type.js';
 
 export function createActionsRepository(ctx: AppContext): Actions {
     const ALLOWED_SORT_KEYS = new Set([
@@ -70,7 +64,9 @@ export function createActionsRepository(ctx: AppContext): Actions {
                 });
             }
 
-            if (search) {filterCollection(ctx, query, search, 'bangs', ['name', 'trigger', 'url']);}
+            if (search) {
+                filterCollection(ctx, query, search, 'bangs', ['name', 'trigger', 'url']);
+            }
 
             if (ALLOWED_SORT_KEYS.has(sortKey)) {
                 query.orderBy(`bangs.${sortKey}`, direction);

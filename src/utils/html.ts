@@ -51,7 +51,9 @@ export function createHtml() {
             return text.replaceAll(REGEX_HTML_CHARS, getHtmlEntity);
         }
 
-        if (text.search(REGEX_HTML_CHARS) === -1) {return text;}
+        if (text.search(REGEX_HTML_CHARS) === -1) {
+            return text;
+        }
 
         // Literal replacements avoid a JavaScript callback for common markup characters.
         return text
@@ -65,7 +67,9 @@ export function createHtml() {
     function buildSearchPattern(searchTerm: string | null | undefined) {
         const trimmedSearch = searchTerm?.trim();
 
-        if (!trimmedSearch) {return undefined;}
+        if (!trimmedSearch) {
+            return undefined;
+        }
 
         const escapedCharacter = HTML_ENTITIES.get(trimmedSearch);
 
@@ -91,13 +95,19 @@ export function createHtml() {
     }
 
     function highlight(text: string, pattern: ReturnType<typeof buildSearchPattern>): string {
-        if (!pattern) {return escapeHtml(text);}
+        if (!pattern) {
+            return escapeHtml(text);
+        }
 
         const { regex, escapeFirst } = pattern;
 
-        if (escapeFirst) {return escapeHtml(text).replace(regex, '<mark>$&</mark>');}
+        if (escapeFirst) {
+            return escapeHtml(text).replace(regex, '<mark>$&</mark>');
+        }
 
-        if (text.search(REGEX_HTML_CHARS) === -1) {return text.replace(regex, '<mark>$&</mark>');}
+        if (text.search(REGEX_HTML_CHARS) === -1) {
+            return text.replace(regex, '<mark>$&</mark>');
+        }
 
         let result = '';
         let previousEnd = 0;
@@ -136,7 +146,9 @@ export function createHtml() {
         escapeHtml,
 
         highlightSearchTerm<T>(text: T, searchTerm: string | null | undefined) {
-            if (text == null) {return text;}
+            if (text == null) {
+                return text;
+            }
 
             return highlight(String(text), buildSearchPattern(searchTerm));
         },
@@ -146,7 +158,9 @@ export function createHtml() {
             fields: Array<keyof T>,
             searchTerm: string | null | undefined,
         ): Array<T> {
-            if (!searchTerm || !items.length) {return items;}
+            if (!searchTerm || !items.length) {
+                return items;
+            }
 
             const pattern = buildSearchPattern(searchTerm);
 
@@ -158,12 +172,16 @@ export function createHtml() {
         },
 
         stripHtmlTags(text: string | null | undefined): string {
-            if (!text) {return '';}
+            if (!text) {
+                return '';
+            }
 
             const value = String(text);
             const stripped = value.includes('<') ? value.replaceAll(REGEX_HTML_TAGS, '') : value;
 
-            if (!REGEX_NEEDS_NORMALIZATION.test(stripped)) {return stripped;}
+            if (!REGEX_NEEDS_NORMALIZATION.test(stripped)) {
+                return stripped;
+            }
 
             return stripped
                 .replaceAll(REGEX_MULTI_WHITESPACE, ' ')

@@ -31,7 +31,9 @@ export function createAuth(context: AppContext) {
                     })
                     .first();
 
-                if (!app) {return null;}
+                if (!app) {
+                    return null;
+                }
 
                 return decodedApiKeyPayload;
             } catch (error) {

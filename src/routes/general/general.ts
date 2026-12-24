@@ -69,7 +69,8 @@ export function createGeneralRouter(ctx: AppContext) {
     );
 
     router.get('/', async (req: Request, res: Response<unknown, { searchQuery?: string }>) => {
-        const query: string | undefined = res.locals.searchQuery ?? ctx.utils.search.getSearchQuery(req);
+        const query: string | undefined =
+            res.locals.searchQuery ?? ctx.utils.search.getSearchQuery(req);
 
         if (!query) {
             return res.render('general/home.html', {
@@ -131,16 +132,24 @@ export function createGeneralRouter(ctx: AppContext) {
                 const left = a[sortKey];
                 const right = b[sortKey];
 
-                if (left == null || right == null) {return 0;}
+                if (left == null || right == null) {
+                    return 0;
+                }
 
-                if (left < right) {return -multiplier;}
+                if (left < right) {
+                    return -multiplier;
+                }
 
-                if (left > right) {return multiplier;}
+                if (left > right) {
+                    return multiplier;
+                }
 
                 return 0;
             });
 
-            if (!searchStr) {browseOrders.set(order, sortedBangs);}
+            if (!searchStr) {
+                browseOrders.set(order, sortedBangs);
+            }
         }
 
         const { data, ...pagination } = ctx.utils.util.paginate(sortedBangs, {
@@ -200,7 +209,9 @@ export function createGeneralRouter(ctx: AppContext) {
                 for (let i = 0; i < len; i++) {
                     const bang = bangsArray[i];
 
-                    if (!bang) {continue;}
+                    if (!bang) {
+                        continue;
+                    }
 
                     const url = bang.u.replace('{{{s}}}', '');
 

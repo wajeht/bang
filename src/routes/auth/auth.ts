@@ -31,36 +31,23 @@ export function createAuthRouter(ctx: AppContext) {
         return res.redirect(`/?toast=${encodeURIComponent('✌️ see ya!')}`);
     });
 
-    router.post('/login', ctx.middleware.cap, async (req: Request<ParamsDictionary, Response, LoginBody>, res: Response) => {
-        const { email } = req.body;
+    router.post(
+        '/login',
+        ctx.middleware.cap,
+        async (req: Request<ParamsDictionary, Response, LoginBody>, res: Response) => {
+            const { email } = req.body;
 
-        if (!email) {
-            throw new ctx.errors.ValidationError({ email: 'Email is required' });
-        }
+            if (!email) {
+                throw new ctx.errors.ValidationError({ email: 'Email is required' });
+            }
 
-        if (!ctx.utils.validation.isValidEmail(email)) {
-            throw new ctx.errors.ValidationError({
-                email: 'Please enter a valid email address',
-            });
-        }
+            if (!ctx.utils.validation.isValidEmail(email)) {
+                throw new ctx.errors.ValidationError({
+                    email: 'Please enter a valid email address',
+                });
+            }
 
-        let user = await ctx.db('users').where({ email }).first();
-
-        if (user) {
-            user.is_admin = Boolean(user.is_admin);
-            user.autocomplete_search_on_homepage = Boolean(user.autocomplete_search_on_homepage);
-        }
-
-        if (!user) {
-            const username = email.split('@')[0];
-            [user] = await ctx
-                .db('users')
-                .insert({
-                    username,
-                    email,
-                    is_admin: ctx.config.app.adminEmail === email,
-                })
-                .returning('*');
+            let user = await ctx.db('users').where({ email }).first();
 
             if (user) {
                 user.is_admin = Boolean(user.is_admin);
@@ -68,39 +55,58 @@ export function createAuthRouter(ctx: AppContext) {
                     user.autocomplete_search_on_homepage,
                 );
             }
-        }
 
-        const token = ctx.utils.auth.generateMagicLink({ email });
+            if (!user) {
+                const username = email.split('@')[0];
+                [user] = await ctx
+                    .db('users')
+                    .insert({
+                        username,
+                        email,
+                        is_admin: ctx.config.app.adminEmail === email,
+                    })
+                    .returning('*');
 
-        void Promise.resolve().then(async () => {
-            try {
-                await ctx.utils.mail.sendMagicLinkEmail({ email, token, req });
-            } catch (error) {
-                ctx.logger.error('Failed to send magic link email', { error, email });
-            }
-        });
-
-        req.flash(
-            'success',
-            `📧 Magic link sent to ${email}! Check your email and click the link to log in.`,
-        );
-        const referer = req.headers.referer;
-
-        if (referer) {
-            try {
-                const refererUrl = new URL(referer);
-                const appUrl = new URL(ctx.config.app.appUrl);
-
-                if (refererUrl.host === appUrl.host) {
-                    return res.redirect(refererUrl.pathname + refererUrl.search);
+                if (user) {
+                    user.is_admin = Boolean(user.is_admin);
+                    user.autocomplete_search_on_homepage = Boolean(
+                        user.autocomplete_search_on_homepage,
+                    );
                 }
-            } catch {
-                // Referer parsing is best-effort; fall through to the default redirect.
             }
-        }
 
-        return res.redirect('/');
-    });
+            const token = ctx.utils.auth.generateMagicLink({ email });
+
+            void Promise.resolve().then(async () => {
+                try {
+                    await ctx.utils.mail.sendMagicLinkEmail({ email, token, req });
+                } catch (error) {
+                    ctx.logger.error('Failed to send magic link email', { error, email });
+                }
+            });
+
+            req.flash(
+                'success',
+                `📧 Magic link sent to ${email}! Check your email and click the link to log in.`,
+            );
+            const referer = req.headers.referer;
+
+            if (referer) {
+                try {
+                    const refererUrl = new URL(referer);
+                    const appUrl = new URL(ctx.config.app.appUrl);
+
+                    if (refererUrl.host === appUrl.host) {
+                        return res.redirect(refererUrl.pathname + refererUrl.search);
+                    }
+                } catch {
+                    // Referer parsing is best-effort; fall through to the default redirect.
+                }
+            }
+
+            return res.redirect('/');
+        },
+    );
 
     router.get('/auth/magic/:token', async (req: Request, res: Response) => {
         const token = String(req.params.token ?? '');
@@ -166,7 +172,10 @@ export function createAuthRouter(ctx: AppContext) {
     router.post(
         '/verify-hidden-password',
         ctx.middleware.authentication,
-        async (req: Request<ParamsDictionary, Response, VerifyHiddenPasswordBody>, res: Response) => {
+        async (
+            req: Request<ParamsDictionary, Response, VerifyHiddenPasswordBody>,
+            res: Response,
+        ) => {
             const { password, resource_type, resource_id, original_query } = req.body;
             const user = ctx.utils.request.requireUser(req.session.user);
             const redirect_url = req.body.redirect_url || req.headers.referer || '/';

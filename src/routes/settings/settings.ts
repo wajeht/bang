@@ -544,7 +544,9 @@ export function createSettingsRouter(ctx: AppContext) {
                 // Validate default_reminder_time (HH:MM format)
                 if (column_preferences.reminders.default_reminder_time) {
                     if (
-                        !REGEX_TIME_FORMAT.test(String(column_preferences.reminders.default_reminder_time))
+                        !REGEX_TIME_FORMAT.test(
+                            String(column_preferences.reminders.default_reminder_time),
+                        )
                     ) {
                         throw new ctx.errors.ValidationError({
                             reminders:
@@ -1103,15 +1105,14 @@ export function createSettingsRouter(ctx: AppContext) {
                     // Import reminders
                     if (importData.reminders && importData.reminders.length > 0) {
                         const reminders = importData.reminders.map((reminder) => ({
-                                user_id: userId,
-                                title: reminder.title,
-                                content: reminder.content || null,
-                                reminder_type: reminder.reminder_type,
-                                frequency: reminder.frequency || null,
-                                due_date: reminder.due_date || null,
-                                created_at: ctx.db.fn.now(),
-                            }),
-                        );
+                            user_id: userId,
+                            title: reminder.title,
+                            content: reminder.content || null,
+                            reminder_type: reminder.reminder_type,
+                            frequency: reminder.frequency || null,
+                            due_date: reminder.due_date || null,
+                            created_at: ctx.db.fn.now(),
+                        }));
 
                         await trx('reminders').insert(reminders);
                     }
@@ -1170,18 +1171,20 @@ export function createSettingsRouter(ctx: AppContext) {
                         }
 
                         if (Object.keys(updateData).length > 0) {
-                            await trx('users').where('id', userId).update({
-                                ...updateData,
-                                // SQLite stores column_preferences as a JSON string; knex does not
-                                // serialize objects on update, so bind it as a raw parameter.
-                                ...(updateData.column_preferences !== undefined
-                                    ? {
-                                          column_preferences: ctx.db.raw('?', [
-                                              JSON.stringify(updateData.column_preferences),
-                                          ]),
-                                      }
-                                    : null),
-                            });
+                            await trx('users')
+                                .where('id', userId)
+                                .update({
+                                    ...updateData,
+                                    // SQLite stores column_preferences as a JSON string; knex does not
+                                    // serialize objects on update, so bind it as a raw parameter.
+                                    ...(updateData.column_preferences !== undefined
+                                        ? {
+                                              column_preferences: ctx.db.raw('?', [
+                                                  JSON.stringify(updateData.column_preferences),
+                                              ]),
+                                          }
+                                        : null),
+                                });
 
                             if (req.session?.user) {
                                 if (updateData.username) {

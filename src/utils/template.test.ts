@@ -17,8 +17,11 @@ function renderTemplate(
 ): Promise<string> {
     return new Promise((resolve, reject) => {
         templateUtils.engine(filePath, opts, (err, html) => {
-            if (err) {reject(err);}
-            else {resolve(html!);}
+            if (err) {
+                reject(err);
+            } else {
+                resolve(html!);
+            }
         });
     });
 }

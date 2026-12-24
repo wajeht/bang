@@ -489,13 +489,18 @@ export async function down(knex: Knex): Promise<void> {
         await createUpdateTrigger(knex, BANGS_FTS, '');
     }
 
-    if (version < '20260627010000')
-        {await knex.raw('DROP INDEX IF EXISTS notes_visible_user_pinned_created_idx');}
+    if (version < '20260627010000') {
+        await knex.raw('DROP INDEX IF EXISTS notes_visible_user_pinned_created_idx');
+    }
 
-    if (version < '20251227171114') {await knex.schema.dropTableIfExists('settings');}
+    if (version < '20251227171114') {
+        await knex.schema.dropTableIfExists('settings');
+    }
 
     if (version) {
-        if (version < '20260102062034') {await knex.raw('ALTER TABLE users DROP COLUMN theme');}
+        if (version < '20260102062034') {
+            await knex.raw('ALTER TABLE users DROP COLUMN theme');
+        }
 
         return;
     }

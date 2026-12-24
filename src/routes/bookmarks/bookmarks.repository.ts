@@ -36,7 +36,9 @@ export function createBookmarksRepository(ctx: AppContext): Bookmarks {
                 });
             }
 
-            if (search) {filterCollection(ctx, query, search, 'bookmarks', ['title', 'url']);}
+            if (search) {
+                filterCollection(ctx, query, search, 'bookmarks', ['title', 'url']);
+            }
 
             // Always sort by pinned first (pinned bookmarks at top), then by the requested sort
             query.orderBy('pinned', 'desc');

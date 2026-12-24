@@ -11,7 +11,7 @@ jobs:
         uses: wajeht/workflows/.forgejo/workflows/node.yml@62250772aee39dfcd69134b190e52f2dc2eb812a
         with:
             scripts: >-
-                ci:prepare lint:plugins lint:check db:prepare:dev test:coverage
+                ci:prepare lint:plugins lint:check format:check db:prepare:dev test:coverage
                 test:browser:install db:prepare:dev test:browser:headless
 
     image:

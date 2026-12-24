@@ -22,7 +22,9 @@ export async function createApp() {
         }
     }
 
-    if (ctx.config.app.env === 'production') {app.enable('view cache');}
+    if (ctx.config.app.env === 'production') {
+        app.enable('view cache');
+    }
 
     if (ctx.config.app.env === 'development') {
         try {
@@ -90,7 +92,9 @@ export async function createServer() {
     server.on('listening', () => {
         const addr = server.address();
 
-        if (!addr) {throw new Error('Server has no listening address');}
+        if (!addr) {
+            throw new Error('Server has no listening address');
+        }
 
         const pipe = ctx.libs.z.string().safeParse(addr);
 

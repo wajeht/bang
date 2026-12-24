@@ -37,7 +37,9 @@ export class SqliteSessionStore extends ConnectSessionKnexStore {
                 }
             }
         } catch (error) {
-            if (!callback) {throw error;}
+            if (!callback) {
+                throw error;
+            }
 
             callback(error);
 
@@ -56,7 +58,9 @@ export class SqliteSessionStore extends ConnectSessionKnexStore {
                 await this.extend(new Date(session.cookie.expires).toISOString(), sid);
             }
         } catch (error) {
-            if (!callback) {throw error;}
+            if (!callback) {
+                throw error;
+            }
 
             callback(error instanceof Error ? error : new Error(String(error)));
 

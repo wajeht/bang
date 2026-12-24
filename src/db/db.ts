@@ -128,9 +128,16 @@ export function createDatabase(ctx: { config: Config; logger: Logger; libs: Libs
                 .catch([]);
 
             const walRow: Record<string, string | number> = rowsSchema.parse(walResult)[0] ?? {};
-            const cacheRow: Record<string, string | number> = rowsSchema.parse(cacheResult)[0] ?? {};
-            const timeoutRow: Record<string, string | number> = rowsSchema.parse(timeoutResult)[0] ?? {};
-            const threadsRow: Record<string, string | number> = rowsSchema.parse(threadsResult)[0] ?? {};
+
+            const cacheRow: Record<string, string | number> =
+                rowsSchema.parse(cacheResult)[0] ?? {};
+
+            const timeoutRow: Record<string, string | number> =
+                rowsSchema.parse(timeoutResult)[0] ?? {};
+
+            const threadsRow: Record<string, string | number> =
+                rowsSchema.parse(threadsResult)[0] ?? {};
+
             const mmapRow: Record<string, string | number> = rowsSchema.parse(mmapResult)[0] ?? {};
             const syncRow: Record<string, string | number> = rowsSchema.parse(syncResult)[0] ?? {};
 

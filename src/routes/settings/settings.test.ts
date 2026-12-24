@@ -771,13 +771,9 @@ describe('Settings Routes', () => {
 
             expect(exportData.bookmarks).toHaveLength(2);
 
-            const publicBookmark = exportData.bookmarks.find(
-                (b) => b.title === 'Public Bookmark',
-            );
+            const publicBookmark = exportData.bookmarks.find((b) => b.title === 'Public Bookmark');
 
-            const hiddenBookmark = exportData.bookmarks.find(
-                (b) => b.title === 'Hidden Bookmark',
-            );
+            const hiddenBookmark = exportData.bookmarks.find((b) => b.title === 'Hidden Bookmark');
 
             expect(publicBookmark?.hidden).toBe(0);
             expect(hiddenBookmark?.hidden).toBe(1);

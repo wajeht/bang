@@ -60,7 +60,9 @@ describe('Admin Routes', () => {
                     'data-username="audit &quot; data-audit=&quot;injected"',
                 );
 
-                if (search === 'audit') {expect(response.text).toContain('<mark>audit</mark>');}
+                if (search === 'audit') {
+                    expect(response.text).toContain('<mark>audit</mark>');
+                }
             },
         );
     });

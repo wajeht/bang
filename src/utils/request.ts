@@ -31,7 +31,9 @@ export function createRequest(context: AppContext) {
     return {
         queryString,
         requireUser(user: User | null | undefined): User {
-            if (!user) {throw new context.errors.UnauthorizedError();}
+            if (!user) {
+                throw new context.errors.UnauthorizedError();
+            }
 
             return user;
         },
@@ -48,7 +50,8 @@ export function createRequest(context: AppContext) {
                 queryString.parse(query.direction ?? '').toLowerCase() === 'asc' ? 'asc' : 'desc';
 
             return {
-                perPage: Number.parseInt(queryString.parse(query.per_page ?? ''), 10) || defaultPerPage,
+                perPage:
+                    Number.parseInt(queryString.parse(query.per_page ?? ''), 10) || defaultPerPage,
                 page: Number.parseInt(queryString.parse(query.page ?? ''), 10) || 1,
                 search: queryString.parse(query.search ?? '').toLowerCase(),
                 sortKey: queryString.parse(query.sort_key ?? '') || 'created_at',
@@ -148,13 +151,19 @@ export function createRequest(context: AppContext) {
         },
 
         canAccessHiddenItem(req: Request, item: HiddenItem, resourceType: HiddenItemType): boolean {
-            if (!req.user || item.user_id !== req.user.id) {return false;}
+            if (!req.user || item.user_id !== req.user.id) {
+                return false;
+            }
 
-            if (!item.hidden) {return true;}
+            if (!item.hidden) {
+                return true;
+            }
 
             // Authentication middleware verifies this credential before protected handlers run.
             // Response negotiation and a session alone never grant API-key authority.
-            if (this.extractApiKey(req)) {return true;}
+            if (this.extractApiKey(req)) {
+                return true;
+            }
 
             const now = Date.now();
             const verifiedAt = req.session?.hiddenItemsVerifiedAt;
@@ -164,8 +173,9 @@ export function createRequest(context: AppContext) {
                 verifiedAt != null &&
                 now >= verifiedAt &&
                 now - verifiedAt < 30 * 60 * 1000
-            )
-                {return true;}
+            ) {
+                return true;
+            }
 
             const expiresAt = req.session?.verifiedHiddenItems?.[`${resourceType}_${item.id}`];
 

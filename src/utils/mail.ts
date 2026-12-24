@@ -22,7 +22,10 @@ export function createMail(context: AppContext) {
     });
 
     return {
-        async sendEmailWithFallback(mailOptions: SendMailOptions, emailType: string): Promise<void> {
+        async sendEmailWithFallback(
+            mailOptions: SendMailOptions,
+            emailType: string,
+        ): Promise<void> {
             if (
                 DEV_ENVIRONMENTS.has(context.config.app.env) &&
                 (await this.isMailpitRunning()) === false
@@ -71,7 +74,9 @@ export function createMail(context: AppContext) {
 
             // If it's HTML, decode HTML entities for console display
             if (mailOptions.html && !mailOptions.text) {
-                content = context.utils.html.decodeHtmlEntities(displayString.parse(mailOptions.html));
+                content = context.utils.html.decodeHtmlEntities(
+                    displayString.parse(mailOptions.html),
+                );
             }
 
             const contentLines = content.split('\n');
@@ -318,7 +323,9 @@ ${branding.appUrl}`,
             }>;
             date: string;
         }): Promise<void> {
-            if (reminders.length === 0) {return;}
+            if (reminders.length === 0) {
+                return;
+            }
 
             const branding = await context.models.settings.getBranding();
             const formatDate = context.libs.dayjs(date).format('dddd, MMMM D, YYYY');
@@ -438,32 +445,29 @@ ${formatReminderListHTML}
                             }>;
                         }
                     >
-                >(
-                    (acc, reminder: Reminder & Pick<User, 'email' | 'username' | 'timezone'>) => {
-                        const userId = reminder.user_id;
+                >((acc, reminder: Reminder & Pick<User, 'email' | 'username' | 'timezone'>) => {
+                    const userId = reminder.user_id;
 
-                        if (!acc[userId]) {
-                            acc[userId] = {
-                                email: reminder.email,
-                                username: reminder.username,
-                                timezone: reminder.timezone || 'UTC',
-                                reminders: [],
-                            };
-                        }
+                    if (!acc[userId]) {
+                        acc[userId] = {
+                            email: reminder.email,
+                            username: reminder.username,
+                            timezone: reminder.timezone || 'UTC',
+                            reminders: [],
+                        };
+                    }
 
-                        acc[userId].reminders.push({
-                            id: reminder.id,
-                            title: reminder.title,
-                            url: reminder.content, // Map content to url for email compatibility
-                            reminder_type: reminder.reminder_type,
-                            frequency: reminder.frequency,
-                            due_date: reminder.due_date,
-                        });
+                    acc[userId].reminders.push({
+                        id: reminder.id,
+                        title: reminder.title,
+                        url: reminder.content, // Map content to url for email compatibility
+                        reminder_type: reminder.reminder_type,
+                        frequency: reminder.frequency,
+                        due_date: reminder.due_date,
+                    });
 
-                        return acc;
-                    },
-                    {},
-                );
+                    return acc;
+                }, {});
 
                 // Send digest emails to each user
                 for (const userData of Object.values(remindersByUser)) {

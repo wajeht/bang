@@ -74,9 +74,7 @@ export function createErrorMiddleware(ctx: AppContext) {
         }
 
         const httpError =
-            error instanceof HttpError
-                ? error
-                : new ctx.errors.HttpError(500, error.message, req);
+            error instanceof HttpError ? error : new ctx.errors.HttpError(500, error.message, req);
 
         const statusCode = httpError.statusCode || 500;
 
@@ -91,12 +89,10 @@ export function createErrorMiddleware(ctx: AppContext) {
                 details = httpError instanceof ValidationError ? httpError.errors : message;
             }
 
-            res
-                .status(statusCode)
-                .json({
-                    message: statusCode === 422 ? 'Validation errors' : message,
-                    details,
-                });
+            res.status(statusCode).json({
+                message: statusCode === 422 ? 'Validation errors' : message,
+                details,
+            });
 
             return;
         }
@@ -637,7 +633,9 @@ export function createStaticAssetsMiddleware(ctx: AppContext) {
     });
 
     return (req: Request, res: Response, next: NextFunction) => {
-        if (req.path === '/') {return next();}
+        if (req.path === '/') {
+            return next();
+        }
 
         serve(req, res, next);
     };

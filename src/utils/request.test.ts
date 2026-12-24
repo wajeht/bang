@@ -95,7 +95,9 @@ describe.concurrent('extractIdsForDelete', () => {
         } catch (error) {
             expect(error).toBeInstanceOf(ValidationError);
 
-            if (!(error instanceof ValidationError)) {throw error;}
+            if (!(error instanceof ValidationError)) {
+                throw error;
+            }
 
             expect(error.errors.id).toBe('IDs array is required');
         }
@@ -113,7 +115,9 @@ describe.concurrent('extractIdsForDelete', () => {
         } catch (error) {
             expect(error).toBeInstanceOf(ValidationError);
 
-            if (!(error instanceof ValidationError)) {throw error;}
+            if (!(error instanceof ValidationError)) {
+                throw error;
+            }
 
             expect(error.errors.id).toBe('No valid IDs provided');
         }
@@ -131,7 +135,9 @@ describe.concurrent('extractIdsForDelete', () => {
         } catch (error) {
             expect(error).toBeInstanceOf(ValidationError);
 
-            if (!(error instanceof ValidationError)) {throw error;}
+            if (!(error instanceof ValidationError)) {
+                throw error;
+            }
 
             expect(error.errors.id).toBe('No valid IDs provided');
         }
@@ -179,7 +185,9 @@ describe.concurrent('extractIdsForDelete', () => {
         } catch (error) {
             expect(error).toBeInstanceOf(ValidationError);
 
-            if (!(error instanceof ValidationError)) {throw error;}
+            if (!(error instanceof ValidationError)) {
+                throw error;
+            }
 
             expect(error.errors.id).toBe('No valid IDs provided');
         }

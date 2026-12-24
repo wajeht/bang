@@ -33,7 +33,9 @@ export function createNotesRepository(ctx: AppContext): Notes {
                 query.whereRaw('(hidden = 0 OR hidden IS NULL)');
             }
 
-            if (search) {filterCollection(ctx, query, search, 'notes', ['title', 'content']);}
+            if (search) {
+                filterCollection(ctx, query, search, 'notes', ['title', 'content']);
+            }
 
             // Always sort by pinned first (pinned notes at top), then by the requested sort
             query.orderBy('pinned', 'desc');

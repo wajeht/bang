@@ -21,7 +21,9 @@ it('reads the current session and extends only a live row', async () => {
     });
     const session = await store.get(sid);
 
-    if (!session) {throw new Error('Expected a persisted session');}
+    if (!session) {
+        throw new Error('Expected a persisted session');
+    }
 
     session.cookie.expires = new Date(Date.now() + 120_000);
     await store.touch(sid, session);

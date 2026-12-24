@@ -201,7 +201,9 @@ export function createRemindersRouter(ctx: AppContext) {
                 const updates: Array<{ id: number; due_date: string }> = [];
 
                 for (const reminder of recurringReminders) {
-                    if (!reminder.id || !reminder.frequency) {continue;}
+                    if (!reminder.id || !reminder.frequency) {
+                        continue;
+                    }
 
                     const timing = ctx.utils.search.parseReminderTiming(
                         reminder.frequency.toLowerCase(),
@@ -526,7 +528,10 @@ export function createRemindersRouter(ctx: AppContext) {
     router.post('/reminders/:id/delete', ctx.middleware.authentication, deleteReminderHandler);
     router.post('/reminders/delete', ctx.middleware.authentication, deleteReminderHandler);
 
-    async function deleteReminderHandler(req: Request<ParamsDictionary, unknown, DeleteIdsBody>, res: Response) {
+    async function deleteReminderHandler(
+        req: Request<ParamsDictionary, unknown, DeleteIdsBody>,
+        res: Response,
+    ) {
         const user = ctx.utils.request.requireUser(req.user);
         const reminderIds = ctx.utils.request.extractIdsForDelete(req);
         const deletedCount = await ctx.models.reminders.delete(reminderIds, user.id);
