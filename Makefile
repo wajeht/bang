@@ -99,7 +99,7 @@ format:
 	@$(EXEC) npm run format
 
 typecheck:
-	@$(EXEC) npx tsc --noEmit
+	@$(EXEC) npx tsgo --noEmit
 
 check:
 	@$(MAKE) lint

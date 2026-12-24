@@ -132,6 +132,8 @@ test('loads catalog screenshot previews on hover and keyboard focus', async ({ p
     await expect(firstImage).toBeVisible();
     await expect.poll(() => requests.length).toBe(1);
 
+    // Focusing scrolls the page. Move the mouse away so rows passing under it don't load previews.
+    await page.mouse.move(0, 0);
     await previews.nth(12).getByRole('link').focus();
     const focusedImage = previews.nth(12).locator('.preview-img');
     await expect(focusedImage).toBeVisible();
