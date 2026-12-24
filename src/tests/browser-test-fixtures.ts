@@ -8,21 +8,21 @@ const db = createDb();
 let cachedContext: AppContext | null = null;
 const getContext = async () => cachedContext ?? (cachedContext = await createContext());
 
-export const test = base.extend({
-    page: async ({ page }, use) => {
-        await use(page);
-        await cleanupUserData(db);
+export const test = base.extend<{ email: string }>({
+    // Workers share one database, so each worker owns one user.
+    email: async ({}, use, { workerIndex }) => {
+        const email = `worker-${workerIndex}@example.com`;
+        // An interrupted run can leave data behind.
+        await cleanupUserData(db, email);
+        await use(email);
+        await cleanupUserData(db, email);
     },
 });
 
 export { expect };
 
-export async function ensureTestUserExists(email = 'test@example.com') {
-    return createUser(db, email);
-}
-
-export async function authenticateUser(page: Page, email = 'test@example.com') {
-    const user = await ensureTestUserExists(email);
+export async function authenticateUser(page: Page, email: string) {
+    const user = await createUser(db, email);
     const ctx = await getContext();
     const token = ctx.utils.auth.generateMagicLink({ email });
 
@@ -32,7 +32,7 @@ export async function authenticateUser(page: Page, email = 'test@example.com') {
     return user;
 }
 
-export async function loginUser(page: Page, email = 'test@example.com') {
+export async function loginUser(page: Page, email: string) {
     await authenticateUser(page, email);
     await expect(page).toHaveURL('/actions');
 }
@@ -43,7 +43,7 @@ export async function openLoginDialog(page: Page) {
     await expect(page.getByText('🚀 Send')).toBeVisible();
 }
 
-export async function submitEmailForMagicLink(page: Page, email = 'test@example.com') {
+export async function submitEmailForMagicLink(page: Page, email: string) {
     await openLoginDialog(page);
     await page.getByLabel('📧 Email Address').fill(email);
     await page.getByRole('button', { name: '🚀 Send' }).click();

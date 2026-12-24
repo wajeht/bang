@@ -1,8 +1,8 @@
 import { test, expect, loginUser } from '../../tests/browser-test-fixtures.js';
 
 test.describe('Actions', () => {
-    test.beforeEach(async ({ page }) => {
-        await loginUser(page, 'actions-test@example.com');
+    test.beforeEach(async ({ page, email }) => {
+        await loginUser(page, email);
     });
 
     test('can create a new action', async ({ page }) => {

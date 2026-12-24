@@ -3,8 +3,8 @@ import { test, expect, loginUser } from '../../tests/browser-test-fixtures.js';
 const noop = (): void => {};
 
 test.describe('Notes', () => {
-    test.beforeEach(async ({ page }) => {
-        await loginUser(page, 'notes-test@example.com');
+    test.beforeEach(async ({ page, email }) => {
+        await loginUser(page, email);
     });
 
     test('can create a new note', async ({ page }) => {

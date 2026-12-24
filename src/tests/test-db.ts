@@ -169,30 +169,17 @@ export async function cleanupTables(db: Knex) {
     });
 }
 
-export async function cleanupUserData(db: Knex, emailPattern: string = '%@example.com') {
-    await db.transaction(async (trx) => {
-        const testUsers = await trx('users').where('email', 'like', emailPattern).select('id');
+// No transaction: loading a full-text table reads first, and SQLite cannot wait to turn a read into a write.
+export async function cleanupUserData(db: Knex, email: string) {
+    const user = await db('users').where({ email }).first('id');
+    if (!user) return;
 
-        const userIds = testUsers.map((u) => u.id);
-        if (userIds.length === 0) return;
+    for (const table of ['bangs', 'bookmarks', 'notes', 'reminders']) {
+        await db(table).where({ user_id: user.id }).del();
+    }
 
-        const tables = ['bangs', 'bookmarks', 'notes', 'reminders'];
-        await Promise.all(
-            tables.map((table) =>
-                trx(table)
-                    .whereIn('user_id', userIds)
-                    .del()
-                    .catch(() => {}),
-            ),
-        );
-
-        await trx('sessions')
-            .where('sess', 'like', '%test@example.com%')
-            .del()
-            .catch(() => {});
-
-        await trx('users').whereIn('id', userIds).del();
-    });
+    await db('sessions').where('sess', 'like', `%"${email}"%`).del();
+    await db('users').where({ id: user.id }).del();
 }
 
 export function createUserFixture(

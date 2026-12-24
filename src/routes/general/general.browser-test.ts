@@ -28,8 +28,9 @@ test('keeps the search field within narrow viewports', async ({ page }) => {
 
 test('resolves address-bar navigation and a personal override of a built-in bang', async ({
     page,
+    email,
 }) => {
-    await loginUser(page, 'address-bar@example.com');
+    await loginUser(page, email);
     await page.goto('/?q=%40notes');
     await expect(page).toHaveURL(/\/notes$/);
     const notesUrl = page.url();
@@ -48,8 +49,8 @@ test('resolves address-bar navigation and a personal override of a built-in bang
     await expect(page.getByRole('searchbox', { name: 'Search notes' })).toHaveValue('café & tea');
 });
 
-test('finds a deep note match after shortening the autocomplete query', async ({ page }) => {
-    await loginUser(page, 'autocomplete-preview@example.com');
+test('finds a deep note match after shortening the autocomplete query', async ({ page, email }) => {
+    await loginUser(page, email);
     await page.goto('/settings/account');
     await page.getByRole('checkbox', { name: 'Autocomplete Search on Homepage' }).check();
     await page
@@ -110,8 +111,8 @@ test('finds a deep note match after shortening the autocomplete query', async ({
     await expect(matches.first()).toHaveClass('selected');
 });
 
-test('loads catalog screenshot previews on hover and keyboard focus', async ({ page }) => {
-    await loginUser(page, 'catalog-previews@example.com');
+test('loads catalog screenshot previews on hover and keyboard focus', async ({ page, email }) => {
+    await loginUser(page, email);
     const requests: Array<string> = [];
     await page.route('https://screenshot.jaw.dev/**', async (route) => {
         requests.push(route.request().url());
@@ -152,15 +153,15 @@ test('can open login dialog', async ({ page }) => {
     await expect(page.getByRole('button', { name: '🚀 Send' })).toBeVisible();
 });
 
-test('can submit email for magic link', async ({ page }) => {
+test('can submit email for magic link', async ({ page, email }) => {
     await page.goto('/');
-    await submitEmailForMagicLink(page, 'general-test@example.com');
+    await submitEmailForMagicLink(page, email);
 
-    await expect(page.locator('body')).toContainText('Magic link sent to general-test@example.com');
+    await expect(page.locator('body')).toContainText(`Magic link sent to ${email}`);
 });
 
-test('can authenticate with magic link', async ({ page }) => {
-    await authenticateUser(page, 'general-test@example.com');
+test('can authenticate with magic link', async ({ page, email }) => {
+    await authenticateUser(page, email);
 
     await expect(page).toHaveURL('/actions');
 });
@@ -175,8 +176,8 @@ test('handles invalid magic link', async ({ page }) => {
     await expect(page.locator('body')).toContainText('expired or is invalid');
 });
 
-test('can logout user', async ({ page }) => {
-    await loginUser(page, 'general-test@example.com');
+test('can logout user', async ({ page, email }) => {
+    await loginUser(page, email);
     await expectUserLoggedIn(page);
 
     await logoutUser(page);
@@ -185,8 +186,8 @@ test('can logout user', async ({ page }) => {
     await expect(page.locator('body')).toContainText('see ya!');
 });
 
-test('redirects authenticated users to actions page', async ({ page }) => {
-    await loginUser(page, 'general-test@example.com');
+test('redirects authenticated users to actions page', async ({ page, email }) => {
+    await loginUser(page, email);
 
     await page.goto('/');
     await expect(page).toHaveTitle(/Search/);
@@ -196,8 +197,8 @@ test('redirects authenticated users to actions page', async ({ page }) => {
     await expect(page.getByRole('link', { name: '🔑 Login' })).not.toBeVisible();
 });
 
-test('can navigate through user menu', async ({ page }) => {
-    await loginUser(page, 'general-test@example.com');
+test('can navigate through user menu', async ({ page, email }) => {
+    await loginUser(page, email);
     await page.goto('/');
 
     await page.locator('summary').click();
