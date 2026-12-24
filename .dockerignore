@@ -19,8 +19,8 @@ LICENSE
 
 # Development files
 Makefile
-docker-compose*.yml
-Dockerfile.dev
+compose*.yaml
+Dockerfile
 
 # Test files
 **/*.test.ts

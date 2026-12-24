@@ -1,5 +1,5 @@
 # Docker compose shorthand
-DC := docker compose -f docker-compose.dev.yml
+DC := docker compose
 EXEC := $(DC) exec bang
 DCDB ?= npx tsx $(HOME)/Dev/dcdb/src/index.ts
 SQLITE3 ?= sqlite3
@@ -49,7 +49,7 @@ help:
 	@echo "Deployment:"
 	@echo "  push        Test + lint + format + commit + push"
 	@echo "  deploy      Deploy to production"
-	@echo "  clean       Remove all containers and volumes"
+	@echo "  clean       Remove this project's containers, images and volumes"
 
 # === Development ===
 
@@ -163,9 +163,6 @@ push:
 
 clean:
 	@$(DC) down --rmi all --volumes --remove-orphans
-	@docker system prune -a -f
-	@docker volume prune -f
-	@docker network prune -f
 
 # === Misc ===
 

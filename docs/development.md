@@ -61,25 +61,25 @@ $ cp .env.example .env
 Run development server
 
 ```bash
-$ docker compose -f docker-compose.dev.yml up
+$ docker compose up
 
 ```
 
 Run test
 
 ```bash
-$ docker compose -f docker-compose.dev.yml exec bang npm run test
+$ docker compose exec bang npm run test
 
 ```
 
 Format code
 
 ```bash
-$ docker compose -f docker-compose.dev.yml exec bang npm run format
+$ docker compose exec bang npm run format
 ```
 
 Lint code
 
 ```bash
-$ docker compose -f docker-compose.dev.yml exec bang npm run lint
+$ docker compose exec bang npm run lint
 ```
