@@ -1,5 +1,10 @@
-import type { Action, Note, Tab, TabItem, Reminder, User } from '../type.js';
 import type {
+    Action,
+    Note,
+    Tab,
+    TabItem,
+    Reminder,
+    User,
     Bookmark,
     AppContext,
     BookmarkToExport,
