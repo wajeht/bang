@@ -9,46 +9,18 @@ jobs:
     refresh:
         name: Update bangs
         if: forgejo.ref == 'refs/heads/main'
-        runs-on: walker
-        timeout-minutes: 25
-        container:
+        uses: wajeht/workflows/.forgejo/workflows/update-pr.yml@420e1c1a8dbab9ec63bfdadc79f3c398957fcb85
+        with:
             image: node:26.15.1-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
-        steps:
-            - name: Check out the exact commit
-              run: |
-                  test ! -S /var/run/docker.sock
-                  git init -q
-                  git remote add origin "$FORGEJO_SERVER_URL/$FORGEJO_REPOSITORY.git"
-                  git -c credential.helper='!f() { echo username=x-access-token; echo "password=$FORGEJO_TOKEN"; }; f' \
-                    fetch --depth=1 origin "$FORGEJO_SHA"
-                  git checkout --detach FETCH_HEAD
-            - run: npm install --global "$(node -p 'require("./package.json").packageManager')" --ignore-scripts --no-audit --no-fund
-            - run: npm ci
-            - run: npm rebuild bcrypt esbuild --ignore-scripts=false
-            - run: node --run build:bang
-            - run: node --run format
-            - name: Open a Forgejo pull request and enable auto-merge
-              env:
-                  # The built-in FORGEJO_TOKEN does not trigger CI on the pull request or the merge.
-                  BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-              run: |
-                  set -eu
-                  test "$FORGEJO_REF" = refs/heads/main
-                  git add -- src/db/bang.ts
-                  if git diff --cached --quiet; then exit 0; fi
-                  : "${BOT_TOKEN:?Add a BOT_TOKEN secret with repository write access}"
-                  git -c user.name=forgejo-actions -c user.email=forgejo-actions@noreply.git.jaw.dev commit -m 'chore: refresh bang data'
-                  # An outstanding update stays open for review. Never overwrite a branch.
-                  git -c credential.helper='!f() { echo username=x-access-token; echo "password=$BOT_TOKEN"; }; f' \
-                    push origin HEAD:refs/heads/bot/update-bangs
-                  pulls="${FORGEJO_SERVER_URL%/}/api/v1/repos/$FORGEJO_REPOSITORY/pulls"
-                  api() {
-                    printf 'header = "Authorization: Bearer %s"\n' "$BOT_TOKEN" | \
-                      curl -fsS --config - -H 'Content-Type: application/json' "$@"
-                  }
-                  pr="$(api -d '{"head":"bot/update-bangs","base":"main","title":"chore: refresh bang data"}' "$pulls")"
-                  number="$(printf '%s' "$pr" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).number')"
-                  # Forgejo rejects the merge request while it is still checking for conflicts, so retry.
-                  api --retry 10 --retry-delay 3 --retry-all-errors \
-                    -d "{\"Do\":\"squash\",\"merge_when_checks_succeed\":true,\"delete_branch_after_merge\":true,\"head_commit_id\":\"$(git rev-parse HEAD)\"}" \
-                    "$pulls/$number/merge" >/dev/null
+            run: |
+                npm install --global "$(node -p 'require("./package.json").packageManager')" --ignore-scripts --no-audit --no-fund
+                npm ci
+                npm rebuild bcrypt esbuild --ignore-scripts=false
+                node --run build:bang
+                node --run format
+            paths: src/db/bang.ts
+            branch: bot/update-bangs
+            title: 'chore: refresh bang data'
+            publish: true
+        secrets:
+            BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
