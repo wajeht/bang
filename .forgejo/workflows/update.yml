@@ -27,17 +27,28 @@ jobs:
             - run: npm rebuild bcrypt esbuild --ignore-scripts=false
             - run: node --run build:bang
             - run: node --run format
-            - name: Open a Forgejo pull request
+            - name: Open a Forgejo pull request and enable auto-merge
+              env:
+                  # The built-in FORGEJO_TOKEN does not trigger CI on the pull request or the merge.
+                  BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
               run: |
                   set -eu
                   test "$FORGEJO_REF" = refs/heads/main
                   git add -- src/db/bang.ts
                   if git diff --cached --quiet; then exit 0; fi
+                  : "${BOT_TOKEN:?Add a BOT_TOKEN secret with repository write access}"
                   git -c user.name=forgejo-actions -c user.email=forgejo-actions@noreply.git.jaw.dev commit -m 'chore: refresh bang data'
                   # An outstanding update stays open for review. Never overwrite a branch.
-                  git -c credential.helper='!f() { echo username=x-access-token; echo "password=$FORGEJO_TOKEN"; }; f' \
+                  git -c credential.helper='!f() { echo username=x-access-token; echo "password=$BOT_TOKEN"; }; f' \
                     push origin HEAD:refs/heads/bot/update-bangs
-                  printf 'header = "Authorization: Bearer %s"\n' "$FORGEJO_TOKEN" | \
-                    curl -fsS --config - -H 'Content-Type: application/json' \
-                      -d '{"head":"bot/update-bangs","base":"main","title":"chore: refresh bang data"}' \
-                      "${FORGEJO_SERVER_URL%/}/api/v1/repos/$FORGEJO_REPOSITORY/pulls" >/dev/null
+                  pulls="${FORGEJO_SERVER_URL%/}/api/v1/repos/$FORGEJO_REPOSITORY/pulls"
+                  api() {
+                    printf 'header = "Authorization: Bearer %s"\n' "$BOT_TOKEN" | \
+                      curl -fsS --config - -H 'Content-Type: application/json' "$@"
+                  }
+                  pr="$(api -d '{"head":"bot/update-bangs","base":"main","title":"chore: refresh bang data"}' "$pulls")"
+                  number="$(printf '%s' "$pr" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).number')"
+                  # Forgejo rejects the merge request while it is still checking for conflicts, so retry.
+                  api --retry 10 --retry-delay 3 --retry-all-errors \
+                    -d "{\"Do\":\"squash\",\"merge_when_checks_succeed\":true,\"delete_branch_after_merge\":true,\"head_commit_id\":\"$(git rev-parse HEAD)\"}" \
+                    "$pulls/$number/merge" >/dev/null
