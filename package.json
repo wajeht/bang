@@ -98,7 +98,7 @@
         "@vitest/coverage-v8": "5.1.0",
         "@wajeht/express-templates-reload": "3.0.0",
         "clean-css": "5.3.3",
-        "html-minifier-terser": "7.2.0",
+        "html-minifier-terser": "8.0.0",
         "node-mocks-http": "1.18.1",
         "supertest": "7.3.2",
         "tsx": "4.23.18",
