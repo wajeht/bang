@@ -105,7 +105,7 @@
         "vite-plus": "1.7.0"
     },
     "overrides": {
-        "glob": "15.0.9",
+        "glob": "15.0.20",
         "postcss": "8.5.35",
         "rimraf": "6.1.7",
         "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
