@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, Plus, Trash2 } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import type { readResponse } from '@/api.ts';
 import ActionMenu from '@/components/ActionMenu.vue';
+import UsageDialog from '@/components/UsageDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import QueryState from '@/components/QueryState.vue';
 import { Button } from '@/components/ui/button';
@@ -146,7 +147,7 @@ watch(
 </script>
 <template>
     <PageHeader :title="title" :count="query.data.value?.total">
-        {{ text }}
+        {{ text }} <UsageDialog />
         <template #actions>
             <Button v-if="chosen.length" variant="outline" :disabled="busy" @click="remove(chosen)"
                 ><Trash2 />Delete {{ chosen.length }}</Button

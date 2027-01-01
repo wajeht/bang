@@ -11,6 +11,7 @@ FROM dependencies AS build
 COPY tsconfig*.json vite.config.ts ./
 COPY src ./src
 COPY public ./public
+COPY docs/usage.md ./docs/usage.md
 RUN bun run build
 
 FROM bun AS runtime

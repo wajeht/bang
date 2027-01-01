@@ -6,3 +6,4 @@
 !vite.config.ts
 !src/
 !public/
+!docs/usage.md

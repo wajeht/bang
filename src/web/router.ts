@@ -23,6 +23,10 @@ export const router = createRouter({
                 { path: '', component: () => import('./pages/home/Home.vue') },
                 { path: 'login', component: () => import('./pages/login/Login.vue') },
                 { path: 'command', component: () => import('./pages/command/Command.vue') },
+                { path: 'about', component: () => import('./pages/info/About.vue') },
+                { path: 'api-docs', component: () => import('./pages/info/ApiDocs.vue') },
+                { path: 'privacy-policy', component: () => import('./pages/info/Privacy.vue') },
+                { path: 'terms-of-service', component: () => import('./pages/info/Terms.vue') },
                 { path: 'bangs', component: () => import('./pages/bangs/Bangs.vue') },
                 {
                     path: 'admin',
