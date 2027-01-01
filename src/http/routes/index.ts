@@ -5,6 +5,7 @@ import { createAccountRoutes } from './account/index.ts';
 import { createActionsRoutes } from './actions/index.ts';
 import { createApiKeysRoutes } from './api-keys/index.ts';
 import { createAuthRoutes } from './auth/index.ts';
+import { createBangsRoutes } from './bangs/index.ts';
 import { createBookmarksRoutes } from './bookmarks/index.ts';
 import { createCommandRoutes } from './command/index.ts';
 import { createDataRoutes } from './data/index.ts';
@@ -32,6 +33,7 @@ export function createApi(context: AppContext) {
         .use((c, next) => (c.req.header('Authorization') ? next() : checkOrigin(c, next)))
         .route('/health', createHealthRoutes(context))
         .route('/site', createSiteRoutes(context))
+        .route('/bangs', createBangsRoutes(context))
         .route('/auth', createAuthRoutes(context))
         .route('/command', createCommandRoutes(context))
         .use(requireUser(context.auth, context.secureCookies))

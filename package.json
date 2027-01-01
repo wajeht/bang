@@ -13,6 +13,7 @@
         "build:server": "bun build src/http/index.ts --target=bun --outfile dist/server/server.js && cp -R src/http/db/migrations dist/server/",
         "start": "NODE_ENV=production bun dist/server/server.js",
         "db:generate": "drizzle-kit generate",
+        "update:bangs": "bun src/http/catalog/update.ts",
         "typecheck": "tsc --noEmit && vue-tsc --noEmit -p src/web/tsconfig.json",
         "lint": "vp lint",
         "format": "vp fmt",
