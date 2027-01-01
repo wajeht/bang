@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Moon, Search, Sun } from '@lucide/vue';
+import { Moon, Sun } from '@lucide/vue';
 import { useEventListener } from '@vueuse/core';
 import { useRoute, useRouter } from 'vue-router';
 import AppLogo from '@/components/AppLogo.vue';
@@ -56,13 +56,7 @@ useEventListener('keydown', (event) => {
                     >
                 </nav>
                 <div class="ml-auto flex items-center gap-1">
-                    <template v-if="account">
-                        <Button as-child variant="ghost" size="icon"
-                            ><RouterLink to="/search" aria-label="Search everything"
-                                ><Search /></RouterLink
-                        ></Button>
-                        <UserMenu :account="account" />
-                    </template>
+                    <UserMenu v-if="account" :account="account" />
                     <template v-else>
                         <Button
                             variant="ghost"
