@@ -30,3 +30,5 @@ export function createNotesService({ repository }: { repository: NotesRepository
         }),
     };
 }
+
+export type NotesService = ReturnType<typeof createNotesService>;

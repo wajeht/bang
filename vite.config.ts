@@ -28,7 +28,7 @@ export default defineConfig(({ mode }) => {
                     '**/*.sqlite*',
                 ],
             },
-            proxy: { '/healthz': target, '^/api(/|$)': target },
+            proxy: { '/healthz': target, '^/api(/|$)': target, '^/\\?': target },
         },
         build: { outDir: '../../dist/client', emptyOutDir: true },
         lint: {

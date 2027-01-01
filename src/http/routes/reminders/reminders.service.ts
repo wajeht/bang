@@ -10,6 +10,7 @@ import { rejectInvalid, rejectMissing } from '../../errors.ts';
 import { escapeHtml } from '../../html.ts';
 import type { Logger } from '../../logger.ts';
 import type { Mailer } from '../../mailer.ts';
+import type { PageTitles } from '../../page-titles.ts';
 import type { SiteService } from '../site/site.service.ts';
 import type { User } from '../users/users.repository.ts';
 import type { Reminder, RemindersRepository } from './reminders.repository.ts';
@@ -29,10 +30,11 @@ interface Options {
     readonly repository: RemindersRepository;
     readonly site: SiteService;
     readonly mailer: Mailer;
+    readonly titles: PageTitles;
     readonly logger: Logger;
 }
 
-export function createRemindersService({ repository, site, mailer, logger }: Options) {
+export function createRemindersService({ repository, site, mailer, titles, logger }: Options) {
     async function sendDigest(user: User, reminders: readonly Reminder[], now: number) {
         const { name, url } = site.get();
         const date = new Intl.DateTimeFormat('en-US', {
@@ -74,13 +76,22 @@ ${items.join('\n')}
         });
     }
 
+    const create = (user: User, { schedule, ...value }: ReminderInput) =>
+        repository.create({ ...value, ...plan(user, schedule), userId: user.id });
+
     return {
         list: (userId: number, query: ListQuery<(typeof reminderSorts)[number]>) =>
             repository.list(userId, query),
         get: (userId: number, id: number) =>
             repository.get(userId, id) ?? rejectMissing('reminder'),
-        create: (user: User, { schedule, ...value }: ReminderInput) =>
-            repository.create({ ...value, ...plan(user, schedule), userId: user.id }),
+        create,
+        /** For a page without a title, which then takes the one of the page. */
+        add(user: User, value: ReminderInput) {
+            const { id, content } = create(user, value);
+            void titles.find(content).then((title) => {
+                if (title) repository.update(user.id, id, { title });
+            });
+        },
         update: (user: User, id: number, { schedule, ...change }: ReminderChange) =>
             repository.update(user.id, id, {
                 ...change,

@@ -110,4 +110,12 @@ export function createPageTitles({ proxy, resolve = resolveHost, request = fetch
     };
 }
 
+/** Stands in for a title until the page answers. */
+export function shortUrl(url: string) {
+    return url
+        .replace(/^https?:\/\/(www\.)?/i, '')
+        .replace(/\/$/, '')
+        .slice(0, 255);
+}
+
 export type PageTitles = ReturnType<typeof createPageTitles>;
