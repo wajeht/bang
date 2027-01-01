@@ -7,7 +7,7 @@ import type { Mail } from '../../http/mailer.ts';
 export const adminEmail = 'admin@example.com';
 
 /** Opens the database in memory and keeps every email instead of sending it. */
-export function createTestContext() {
+export function createTestContext({ limitRequests = true } = {}) {
     const logger = { info: vi.fn(), error: vi.fn() };
     const mails: Mail[] = [];
     const mailer = {
@@ -29,6 +29,7 @@ export function createTestContext() {
         titles,
         previews,
         logger,
+        limitRequests,
     });
     return { context, logger, mails, mailer, alerts, captcha, titles, previews };
 }

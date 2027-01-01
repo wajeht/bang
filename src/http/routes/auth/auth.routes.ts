@@ -22,8 +22,8 @@ export function createAuthRoutes({ auth, secureCookies }: AppContext) {
     return new Hono<UserEnv>()
         .get('/me', (c) => {
             const login = auth.findLogin(readToken(c));
-            if (!login) return c.json({ user: null, unlocked: false });
-            return c.json({ user: toAccount(login.user), unlocked: login.unlocked });
+            const user = login ? toAccount(login.user) : null;
+            return c.json({ user, unlocked: !!login?.unlocked });
         })
         .post('/login', jsonBody(loginRequest), async (c) => {
             const { email, next, captcha } = c.req.valid('json');
