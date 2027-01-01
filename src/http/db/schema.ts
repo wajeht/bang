@@ -8,6 +8,7 @@ import {
     unique,
     type AnySQLiteColumn,
 } from 'drizzle-orm/sqlite-core';
+import { actionTypes } from '../../contracts/actions.ts';
 import {
     defaultPreferences,
     frequencies,
@@ -104,8 +105,6 @@ export const apiKeys = sqliteTable(
     },
     (t) => [index('api_keys_user').on(t.userId)],
 );
-
-export const actionTypes = ['search', 'redirect'] as const;
 
 /** Someone's own search shortcuts. */
 export const actions = sqliteTable(

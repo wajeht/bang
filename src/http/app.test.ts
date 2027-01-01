@@ -20,7 +20,8 @@ test('a closed database makes the server unhealthy', async () => {
 });
 
 test('unknown API paths answer with JSON', async () => {
-    const response = await setupApp().app.request('/api/nope');
+    const client = await setupApp().signIn();
+    const response = await client.request('nope');
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: 'Not found' });
 });

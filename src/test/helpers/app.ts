@@ -1,6 +1,7 @@
 import { onTestFinished, vi } from 'bun:test';
 import { createApp } from '../../http/app.ts';
 import { createContext } from '../../http/context.ts';
+import { users } from '../../http/db/schema.ts';
 import type { Mail } from '../../http/mailer.ts';
 
 export const adminEmail = 'admin@example.com';
@@ -62,7 +63,7 @@ function createClient(app: ReturnType<typeof createApp>) {
         post: (path: string, body?: unknown) => send(path, 'POST', body),
         patch: (path: string, body: unknown) => send(path, 'PATCH', body),
         put: (path: string, body: unknown) => send(path, 'PUT', body),
-        remove: (path: string) => send(path, 'DELETE'),
+        remove: (path: string, body?: unknown) => send(path, 'DELETE', body),
         async status(path: string, method?: string, body?: unknown) {
             return (await request(path, method, body)).status;
         },
@@ -92,7 +93,17 @@ export function setupApp() {
         const { user } = await client.get('auth/me');
         return { ...client, user };
     }
+    /** Sets a password for hidden items and enters it. */
+    async function unlock(client: TestClient) {
+        const hiddenPasswordHash = await Bun.password.hash('secret', {
+            algorithm: 'bcrypt',
+            cost: 4,
+        });
+        context.db.update(users).set({ hiddenPasswordHash }).run();
+        await client.post('auth/unlock', { password: 'secret' });
+    }
     return {
+        unlock,
         app,
         context,
         mails,

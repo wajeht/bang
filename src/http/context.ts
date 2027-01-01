@@ -2,9 +2,12 @@ import type { Captcha } from './captcha.ts';
 import { openDatabase } from './db/index.ts';
 import { createLogger, type Logger } from './logger.ts';
 import type { Mailer } from './mailer.ts';
+import { createActionsRepository, createActionsService } from './routes/actions/index.ts';
 import { createAuthRepository, createAuthService } from './routes/auth/index.ts';
 import { createHealthRepository, createHealthService } from './routes/health/index.ts';
 import { createSiteRepository, createSiteService } from './routes/site/index.ts';
+import { createTabsRepository, createTabsService } from './routes/tabs/index.ts';
+import { createTriggers } from './routes/triggers.ts';
 import { createUsersRepository } from './routes/users/index.ts';
 
 interface ContextOptions {
@@ -26,6 +29,7 @@ export function createContext({
 }: ContextOptions) {
     const db = openDatabase(databaseFile);
     const users = createUsersRepository(db);
+    const triggers = createTriggers(db);
     const site = createSiteService({ repository: createSiteRepository(db), captcha, appUrl });
     return {
         db,
@@ -42,6 +46,8 @@ export function createContext({
             appUrl,
             adminEmail,
         }),
+        actions: createActionsService({ repository: createActionsRepository(db), triggers }),
+        tabs: createTabsService({ repository: createTabsRepository(db), triggers }),
         close: () => db.$client.close(),
     };
 }

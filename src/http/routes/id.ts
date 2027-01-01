@@ -13,3 +13,9 @@ export function idParam() {
         if (!result.success) rejectInvalid('Invalid ID.');
     });
 }
+
+export function itemParam() {
+    return zValidator('param', z.object({ id, itemId: id }), (result) => {
+        if (!result.success) rejectInvalid('Invalid ID.');
+    });
+}
