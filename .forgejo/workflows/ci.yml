@@ -8,9 +8,9 @@ on:
 jobs:
     ci:
         name: CI
-        uses: wajeht/workflows/.forgejo/workflows/app.yml@6707a1764f9e1bc974957a5736df46b60ca9fdc5
+        uses: wajeht/workflows/.forgejo/workflows/app.yml@fc6d83c1f80d00cc5cb4f19aa5b269405e42801f
         with:
-            runner-ref: 6707a1764f9e1bc974957a5736df46b60ca9fdc5
+            runner-ref: fc6d83c1f80d00cc5cb4f19aa5b269405e42801f
         secrets:
             REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
             HOME_OPS_TOKEN: ${{ secrets.HOME_OPS_TOKEN }}
