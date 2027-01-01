@@ -11,6 +11,10 @@ export const systemTriggers = [
     '!remind',
 ] as const;
 
+export function isSystemTrigger(trigger: string) {
+    return systemTriggers.some((reserved) => reserved === trigger);
+}
+
 export const commandRequest = z.strictObject({ q: z.string().trim().min(1).max(100_000) });
 
 export const noticeCookie = 'notice';

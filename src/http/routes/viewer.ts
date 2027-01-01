@@ -18,7 +18,7 @@ export function requireUnlocked(hidden: boolean, { unlocked }: Viewer) {
 }
 
 /** Without a password nobody could ever see the item again. */
-export function requireHiddenPassword(hidden: boolean | undefined, { user }: Viewer) {
+export function requireHiddenPassword(hidden: boolean | undefined, { user }: Pick<Viewer, 'user'>) {
     if (hidden && !user.hiddenPasswordHash) {
         rejectInvalid('Set a password for hidden items in the settings first.');
     }

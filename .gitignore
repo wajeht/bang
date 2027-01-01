@@ -8,7 +8,7 @@ test-results/
 !.env.example
 .DS_Store
 *.log
-data/
+/data/
 *.sqlite
 *.sqlite-*
 *.sqlite3

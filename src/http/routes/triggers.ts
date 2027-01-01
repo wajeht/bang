@@ -1,5 +1,5 @@
 import { and, eq, ne } from 'drizzle-orm';
-import { systemTriggers } from '../../contracts/command.ts';
+import { isSystemTrigger } from '../../contracts/command.ts';
 import type { Database } from '../db/index.ts';
 import { actions, tabs } from '../db/schema.ts';
 import { rejectConflict } from '../errors.ts';
@@ -25,7 +25,7 @@ export function createTriggers(db: Database) {
             except: { actionId?: number; tabId?: number } = {},
         ) {
             if (!trigger) return;
-            if (systemTriggers.some((reserved) => reserved === trigger)) {
+            if (isSystemTrigger(trigger)) {
                 rejectConflict(`${trigger} is a command of its own.`);
             }
             const { actionId = 0, tabId = 0 } = except;
