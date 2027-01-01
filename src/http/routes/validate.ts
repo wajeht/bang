@@ -11,7 +11,7 @@ interface Result {
 function checkInput({ success, error }: Result) {
     if (success) return;
     const issue = error?.issues[0];
-    const field = issue?.path.join('.');
+    const field = issue?.path[0]?.toString();
     const message = field ? `Check the ${field}.` : 'Invalid request.';
     rejectInvalid(issue?.code === 'custom' ? issue.message : message);
 }
