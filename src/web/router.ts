@@ -39,6 +39,29 @@ export const router = createRouter({
                             path: 'reminders',
                             component: () => import('./pages/reminders/Reminders.vue'),
                         },
+                        {
+                            path: 'settings',
+                            redirect: '/settings/account',
+                            component: () => import('./pages/settings/Settings.vue'),
+                            children: [
+                                {
+                                    path: 'account',
+                                    component: () => import('./pages/settings/Account.vue'),
+                                },
+                                {
+                                    path: 'preferences',
+                                    component: () => import('./pages/settings/Preferences.vue'),
+                                },
+                                {
+                                    path: 'data',
+                                    component: () => import('./pages/settings/Data.vue'),
+                                },
+                                {
+                                    path: 'danger-zone',
+                                    component: () => import('./pages/settings/DangerZone.vue'),
+                                },
+                            ],
+                        },
                         { path: 'notes', component: () => import('./pages/notes/Notes.vue') },
                         {
                             path: 'notes/new',
