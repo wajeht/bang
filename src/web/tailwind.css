@@ -151,7 +151,7 @@
     }
 }
 @utility frame {
-    @apply mx-auto w-full max-w-7xl px-4 sm:px-6;
+    @apply w-full px-4;
 }
 
 /* For pages that are mostly text, where the elements get their style from the page. */

@@ -68,7 +68,7 @@ async function preparePreviews() {
             >
         </Empty>
         <div v-else class="rounded-lg border">
-            <Table>
+            <Table class="2xl:table-fixed">
                 <TableHeader>
                     <TableRow>
                         <ListHeading label="Bang" sort="trigger" :list="list" />

@@ -30,7 +30,11 @@ function place(row: T) {
                 :key="row.id"
                 class="flex items-center gap-3 py-1.5 pr-1.5 pl-4"
             >
-                <div class="grid min-w-0 flex-1 grid-cols-1 gap-0.5"><slot :row="row" /></div>
+                <div
+                    class="grid min-w-0 flex-1 grid-cols-1 gap-0.5 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none lg:items-center lg:gap-6"
+                >
+                    <slot :row="row" />
+                </div>
                 <span class="text-muted-foreground text-xs whitespace-nowrap max-sm:hidden">{{
                     dateTime(row.createdAt)
                 }}</span>
