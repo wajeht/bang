@@ -14,6 +14,7 @@ import {
     frequencies,
     searchProviders,
     themes,
+    timezones,
     type Preferences,
 } from '../../contracts/preferences.ts';
 
@@ -49,7 +50,7 @@ export const users = sqliteTable(
             .default('duckduckgo'),
         /** Suggests the person's own things in the search box. */
         autocomplete: flag('autocomplete'),
-        timezone: text('timezone').notNull().default('UTC'),
+        timezone: text('timezone', { enum: timezones }).notNull().default('UTC'),
         theme: text('theme', { enum: themes }).notNull().default('system'),
         /** Protects hidden actions, bookmarks and notes. */
         hiddenPasswordHash: text('hidden_password_hash'),

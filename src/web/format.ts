@@ -23,6 +23,15 @@ export function timeText(time: number, timeZone: string) {
     return new Intl.DateTimeFormat(undefined, { timeStyle: 'short', timeZone }).format(time);
 }
 
+/** A city and what its time is called, such as Chicago – Central Time. */
+export function timezoneText(timeZone: string) {
+    if (timeZone === 'UTC') return 'UTC';
+    const name = new Intl.DateTimeFormat('en', { timeZone, timeZoneName: 'longGeneric' })
+        .formatToParts()
+        .find((part) => part.type === 'timeZoneName')?.value;
+    return `${timeZone.split('/')[1]?.replace('_', ' ')} – ${name}`;
+}
+
 /** What date fields hold, such as 2026-12-31. */
 export function dateInput(time: number, timeZone: string) {
     return new Intl.DateTimeFormat('en-CA', {
