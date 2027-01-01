@@ -28,6 +28,7 @@
         "@hono/zod-validator": "0.9.4",
         "drizzle-orm": "0.45.4",
         "hono": "5.0.7",
+        "nodemailer": "11.4.1",
         "zod": "4.6.7"
     },
     "devDependencies": {
@@ -35,6 +36,7 @@
         "@tailwindcss/vite": "4.3.5",
         "@tanstack/vue-query": "5.109.0",
         "@types/bun": "1.5.0",
+        "@types/nodemailer": "8.0.2",
         "@vitejs/plugin-vue": "6.1.2",
         "drizzle-kit": "0.31.11",
         "tailwindcss": "4.3.5",

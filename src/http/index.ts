@@ -1,7 +1,9 @@
 import { join } from 'path';
+import { createCaptcha } from './captcha.ts';
 import { devApiPort, serverConfig } from './config.ts';
 import { createContext } from './context.ts';
 import { createLogger } from './logger.ts';
+import { createMailer } from './mailer.ts';
 import { createHttpServer } from './server.ts';
 
 process.umask(0o077);
@@ -16,7 +18,27 @@ if (!parsed.success) {
 const config = parsed.data;
 const production = Bun.env.NODE_ENV === 'production';
 const server = createHttpServer({
-    context: createContext({ databaseFile: config.DATABASE_FILE, logger }),
+    context: createContext({
+        databaseFile: config.DATABASE_FILE,
+        appUrl: config.APP_URL,
+        adminEmail: config.APP_ADMIN_EMAIL,
+        mailer: createMailer({
+            host: config.EMAIL_HOST,
+            port: config.EMAIL_PORT,
+            secure: config.EMAIL_SECURE,
+            user: config.EMAIL_USER,
+            password: config.EMAIL_PASSWORD,
+            from: config.EMAIL_FROM,
+            proxy: config.SMTP_PROXY,
+            logger,
+        }),
+        captcha: createCaptcha({
+            url: config.CAP_API_URL,
+            siteKey: config.CAP_SITE_KEY,
+            secret: config.CAP_SECRET,
+        }),
+        logger,
+    }),
     logger,
     hostname: config.HOST,
     port: production ? 80 : devApiPort,
