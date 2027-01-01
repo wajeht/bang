@@ -193,7 +193,8 @@ watch(
             :remove="(row: T) => remove([row])"
         />
         <div v-else class="rounded-lg border">
-            <Table>
+            <!-- Wide screens give every column the same room. -->
+            <Table class="2xl:table-fixed">
                 <TableHeader>
                     <TableRow>
                         <TableHead class="w-10 pl-3"

@@ -40,7 +40,7 @@ async function submit() {
 }
 </script>
 <template>
-    <form class="mx-auto w-full max-w-3xl" @submit.prevent="submit">
+    <form @submit.prevent="submit">
         <PageHeader :title="note ? 'Edit note' : 'New note'" :back="back" />
         <div class="grid gap-5">
             <FormField v-slot="{ id }" label="Title">
@@ -64,12 +64,14 @@ async function submit() {
                     <Markdown :text="values.content" />
                 </TabsContent>
             </Tabs>
-            <SwitchField
-                v-model="values.pinned"
-                label="Pinned"
-                hint="Stays at the top of the list."
-            />
-            <HiddenField v-model="values.hidden" />
+            <div class="grid max-w-lg gap-5">
+                <SwitchField
+                    v-model="values.pinned"
+                    label="Pinned"
+                    hint="Stays at the top of the list."
+                />
+                <HiddenField v-model="values.hidden" />
+            </div>
             <div class="flex justify-end gap-2">
                 <Button as-child variant="outline"
                     ><RouterLink :to="back.to">Cancel</RouterLink></Button

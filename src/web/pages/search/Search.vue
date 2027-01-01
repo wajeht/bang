@@ -32,7 +32,7 @@ const total = computed(() =>
 );
 </script>
 <template>
-    <div class="mx-auto w-full max-w-3xl">
+    <div>
         <PageHeader title="Search everything" :count="total">
             <template #actions>
                 <ListSearch
