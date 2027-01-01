@@ -11,14 +11,9 @@ import { createApi } from './routes/index.ts';
 const contentSecurityPolicy = {
     defaultSrc: ["'self'"],
     // The captcha runs WebAssembly and evaluates its checks in a frame with the nonce.
-    scriptSrc: ["'self'", NONCE, "'unsafe-eval'", 'blob:', 'https://umami.jaw.dev'],
+    scriptSrc: ["'self'", NONCE, "'unsafe-eval'", 'blob:'],
     workerSrc: ["'self'", 'blob:'],
-    connectSrc: [
-        "'self'",
-        'https://umami.jaw.dev',
-        'https://cap.jaw.dev',
-        'https://cdn.jsdelivr.net',
-    ],
+    connectSrc: ["'self'", 'https://cap.jaw.dev', 'https://cdn.jsdelivr.net'],
     styleSrc: ["'self'", "'unsafe-inline'"],
     // Notes can show pictures from anywhere.
     imgSrc: ["'self'", 'data:', 'https:'],
