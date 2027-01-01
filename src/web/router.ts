@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { askLogin } from './composables/useLoginDialog.ts';
 import AppLayout from './layouts/AppLayout.vue';
 import { loginQuery, queryClient, siteQuery } from './queries.ts';
 
@@ -21,7 +22,7 @@ export const router = createRouter({
             component: AppLayout,
             children: [
                 { path: '', component: () => import('./pages/home/Home.vue') },
-                { path: 'login', component: () => import('./pages/login/Login.vue') },
+                { path: 'login', component: () => import('./pages/login/Confirm.vue') },
                 { path: 'command', component: () => import('./pages/command/Command.vue') },
                 { path: 'about', component: () => import('./pages/info/About.vue') },
                 { path: 'api-docs', component: () => import('./pages/info/ApiDocs.vue') },
@@ -112,6 +113,6 @@ router.beforeEach(async (to) => {
         queryClient.ensureQueryData(loginQuery),
         queryClient.ensureQueryData(siteQuery),
     ]);
-    if (to.meta.needsLogin && !user) return { path: '/login', query: { next: to.fullPath } };
+    if (to.meta.needsLogin && !user) return askLogin(to.fullPath);
     if (to.meta.needsAdmin && !user?.isAdmin) return '/';
 });

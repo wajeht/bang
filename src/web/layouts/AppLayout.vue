@@ -6,7 +6,9 @@ import AppLogo from '@/components/AppLogo.vue';
 import ScrollToTop from '@/components/ScrollToTop.vue';
 import { Button } from '@/components/ui/button';
 import { useLogin, useSite } from '@/composables/useLogin.ts';
+import { useLoginDialog } from '@/composables/useLoginDialog.ts';
 import { useTheme } from '@/composables/useTheme.ts';
+import LoginDialog from '@/pages/login/LoginDialog.vue';
 import { sections } from './links.ts';
 import UserMenu from './UserMenu.vue';
 
@@ -14,6 +16,7 @@ const route = useRoute();
 const router = useRouter();
 const site = useSite();
 const { account } = useLogin();
+const { open: loginOpen } = useLoginDialog();
 const { isDark, toggle } = useTheme();
 const isActive = (to: string) => route.path === to || route.path.startsWith(to + '/');
 
@@ -68,7 +71,8 @@ useEventListener('keydown', (event) => {
                             @click="toggle"
                             ><Sun v-if="isDark" /><Moon v-else
                         /></Button>
-                        <Button as-child><RouterLink to="/login">Log in</RouterLink></Button>
+                        <Button @click="loginOpen = true">Log in</Button>
+                        <LoginDialog />
                     </template>
                 </div>
             </div>

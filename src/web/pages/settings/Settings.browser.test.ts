@@ -106,6 +106,6 @@ test('an account can be deleted', async ({ page }) => {
     await page.getByLabel('Everything, to import it again').click();
     await page.getByLabel('Type DELETE ACCOUNT to confirm').fill('DELETE ACCOUNT');
     await page.getByRole('button', { name: 'Delete my account' }).click();
-    await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
     expect((await page.request.get('/api/notes')).status()).toBe(401);
 });

@@ -8,6 +8,7 @@ import ConfirmDialog from './components/ConfirmDialog.vue';
 import { Button } from './components/ui/button';
 import { Toaster } from './components/ui/sonner';
 import { confirmKey, createConfirm } from './composables/useConfirm.ts';
+import { askLogin } from './composables/useLoginDialog.ts';
 import { useTheme } from './composables/useTheme.ts';
 import { loginQuery } from './queries.ts';
 
@@ -28,7 +29,7 @@ watchEffect(() => {
 // The login ended while the app was open.
 watch(login, (now) => {
     if (now && !now.user && route.meta.needsLogin) {
-        void router.replace({ path: '/login', query: { next: route.fullPath } });
+        void router.replace(askLogin(route.fullPath));
     }
 });
 
