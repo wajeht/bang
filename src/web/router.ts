@@ -35,6 +35,16 @@ export const router = createRouter({
                             path: 'bookmarks',
                             component: () => import('./pages/bookmarks/Bookmarks.vue'),
                         },
+                        {
+                            path: 'reminders',
+                            component: () => import('./pages/reminders/Reminders.vue'),
+                        },
+                        { path: 'tabs', component: () => import('./pages/tabs/Tabs.vue') },
+                        {
+                            path: 'tabs/:id(\\d+)/launch',
+                            props: true,
+                            component: () => import('./pages/tabs/Launch.vue'),
+                        },
                     ],
                 },
                 { path: ':path(.*)*', component: () => import('./pages/NotFound.vue') },

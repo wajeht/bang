@@ -9,12 +9,14 @@ import { Input } from '@/components/ui/input';
 import { useSave } from '@/composables/useSave.ts';
 import type { Bookmark } from '@/types.ts';
 
-const props = defineProps<{ bookmark?: Bookmark }>();
+/** Without a bookmark it creates one, which may start with a title and an address. */
+const props = defineProps<{ bookmark?: Bookmark; title?: string; url?: string }>();
+const emit = defineEmits<{ saved: [] }>();
 const open = defineModel<boolean>('open', { required: true });
 const { save, busy } = useSave();
 const values = reactive({
-    url: props.bookmark?.url ?? '',
-    title: props.bookmark?.title ?? '',
+    url: props.bookmark?.url ?? props.url ?? '',
+    title: props.bookmark?.title ?? props.title ?? '',
     pinned: props.bookmark?.pinned ?? false,
     hidden: props.bookmark?.hidden ?? false,
 });
@@ -34,7 +36,9 @@ async function submit() {
               () => api.bookmarks.$post({ json: { ...values, title: values.title || undefined } }),
               'Bookmark created',
           );
-    if (saved) open.value = false;
+    if (!saved) return;
+    emit('saved');
+    open.value = false;
 }
 </script>
 <template>
@@ -62,5 +66,6 @@ async function submit() {
         </FormField>
         <SwitchField v-model="values.pinned" label="Pinned" hint="Stays at the top of the list." />
         <HiddenField v-model="values.hidden" />
+        <slot />
     </FormDialog>
 </template>
