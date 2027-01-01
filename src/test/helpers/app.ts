@@ -16,15 +16,19 @@ export function createTestContext() {
         }),
     };
     const captcha = { endpoint: null, isValid: vi.fn(async () => true) };
+    const titles = { find: vi.fn(async (): Promise<string | undefined> => undefined) };
+    const previews = { prepare: vi.fn(async () => {}), prepareAll: vi.fn(async () => {}) };
     const context = createContext({
         databaseFile: ':memory:',
         appUrl: 'http://localhost',
         adminEmail,
         mailer,
         captcha,
+        titles,
+        previews,
         logger,
     });
-    return { context, logger, mails, mailer, captcha };
+    return { context, logger, mails, mailer, captcha, titles, previews };
 }
 
 /** A browser that keeps its cookies. */

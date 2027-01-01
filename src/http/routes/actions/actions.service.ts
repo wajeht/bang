@@ -1,6 +1,7 @@
 import type { ActionChange, ActionInput, actionSorts } from '../../../contracts/actions.ts';
 import type { ListQuery } from '../../../contracts/list.ts';
 import { rejectInvalid, rejectMissing } from '../../errors.ts';
+import type { Previews } from '../../previews.ts';
 import type { Triggers } from '../triggers.ts';
 import { requireHiddenPassword, requireUnlocked, requireVisible, type Viewer } from '../viewer.ts';
 import type { ActionsRepository } from './actions.repository.ts';
@@ -13,9 +14,11 @@ function requireHideable({ hidden, type }: { hidden?: boolean; type: string }) {
 export function createActionsService({
     repository,
     triggers,
+    previews,
 }: {
     repository: ActionsRepository;
     triggers: Triggers;
+    previews: Previews;
 }) {
     function get(viewer: Viewer, id: number) {
         const action = repository.get(viewer.user.id, id) ?? rejectMissing('action');
@@ -32,6 +35,7 @@ export function createActionsService({
             requireHideable(value);
             requireHiddenPassword(value.hidden, viewer);
             triggers.requireFree(viewer.user.id, value.trigger);
+            if (value.type === 'redirect') void previews.prepare(value.url);
             return repository.create({ ...value, userId: viewer.user.id });
         },
         update(viewer: Viewer, id: number, change: ActionChange) {

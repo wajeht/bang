@@ -2,9 +2,13 @@ import type { Captcha } from './captcha.ts';
 import { openDatabase } from './db/index.ts';
 import { createLogger, type Logger } from './logger.ts';
 import type { Mailer } from './mailer.ts';
+import type { PageTitles } from './page-titles.ts';
+import type { Previews } from './previews.ts';
 import { createActionsRepository, createActionsService } from './routes/actions/index.ts';
 import { createAuthRepository, createAuthService } from './routes/auth/index.ts';
+import { createBookmarksRepository, createBookmarksService } from './routes/bookmarks/index.ts';
 import { createHealthRepository, createHealthService } from './routes/health/index.ts';
+import { createPreviewsRepository, createPreviewsService } from './routes/previews/index.ts';
 import { createSiteRepository, createSiteService } from './routes/site/index.ts';
 import { createTabsRepository, createTabsService } from './routes/tabs/index.ts';
 import { createTriggers } from './routes/triggers.ts';
@@ -15,6 +19,8 @@ interface ContextOptions {
     readonly appUrl: string;
     readonly mailer: Mailer;
     readonly captcha: Captcha;
+    readonly titles: PageTitles;
+    readonly previews: Previews;
     readonly adminEmail?: string;
     readonly logger?: Logger;
 }
@@ -24,6 +30,8 @@ export function createContext({
     appUrl,
     mailer,
     captcha,
+    titles,
+    previews,
     adminEmail = '',
     logger = createLogger(),
 }: ContextOptions) {
@@ -46,8 +54,18 @@ export function createContext({
             appUrl,
             adminEmail,
         }),
-        actions: createActionsService({ repository: createActionsRepository(db), triggers }),
-        tabs: createTabsService({ repository: createTabsRepository(db), triggers }),
+        actions: createActionsService({
+            repository: createActionsRepository(db),
+            triggers,
+            previews,
+        }),
+        bookmarks: createBookmarksService({
+            repository: createBookmarksRepository(db),
+            titles,
+            previews,
+        }),
+        previews: createPreviewsService({ repository: createPreviewsRepository(db), previews }),
+        tabs: createTabsService({ repository: createTabsRepository(db), triggers, previews }),
         close: () => db.$client.close(),
     };
 }

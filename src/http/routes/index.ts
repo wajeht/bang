@@ -3,8 +3,10 @@ import { csrf } from 'hono/csrf';
 import type { AppContext } from '../context.ts';
 import { createActionsRoutes } from './actions/index.ts';
 import { createAuthRoutes } from './auth/index.ts';
+import { createBookmarksRoutes } from './bookmarks/index.ts';
 import { createHealthRoutes } from './health/index.ts';
 import { apiErrorHandler, requestLogger, requireUser } from './middleware.ts';
+import { createPreviewsRoutes } from './previews/index.ts';
 import { createSiteRoutes } from './site/index.ts';
 import { createTabsRoutes } from './tabs/index.ts';
 
@@ -19,5 +21,7 @@ export function createApi(context: AppContext) {
         .route('/auth', createAuthRoutes(context))
         .use(requireUser(context.auth, context.secureCookies))
         .route('/actions', createActionsRoutes(context))
+        .route('/bookmarks', createBookmarksRoutes(context))
+        .route('/previews', createPreviewsRoutes(context))
         .route('/tabs', createTabsRoutes(context));
 }
