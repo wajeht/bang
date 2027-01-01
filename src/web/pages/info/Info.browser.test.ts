@@ -22,6 +22,7 @@ test('lists explain themselves, and the documented API exists', async ({ page })
     await expect(page.getByRole('dialog').getByText('!find cats')).toBeVisible();
 
     await page.goto('/api-docs');
+    await expect(page.locator('dt').first()).toBeVisible();
     const endpoints = await page.locator('dt').allInnerTexts();
     expect(endpoints.length).toBeGreaterThan(30);
     for (const endpoint of endpoints) {
