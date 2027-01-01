@@ -12,3 +12,8 @@ test('the later list wins and broken entries are left out', () => {
     expect(bangs.get('a')?.s).toBe('Better');
     expect(bangFile(bangs)).toContain('    ["b"]: {"t":"b","s":"A",');
 });
+
+test('DuckDuckGo’s own searches get their domain', () => {
+    const bangs = mergeBangs([[{ t: 'pdf', s: 'PDFs', d: '', u: '/?q={{{s}}}+filetype:pdf' }]]);
+    expect(bangs.get('pdf')?.d).toBe('duckduckgo.com');
+});

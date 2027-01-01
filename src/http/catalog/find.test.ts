@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { bangs } from './bangs.ts';
 import { bangUrl, findBang } from './find.ts';
 
 test('finds built-in triggers and their aliases', () => {
@@ -17,4 +18,12 @@ test('puts the search into the address', () => {
     expect(bangUrl({ u: '/search?q={{{s}}}+site:x.test', d: 'kagi.com' }, 'cats')).toBe(
         'https://kagi.com/search?q=cats+site:x.test',
     );
+});
+
+test('every built-in bang leads somewhere', () => {
+    for (const bang of Object.values(bangs)) {
+        for (const search of ['', 'cats']) {
+            expect(new URL(bangUrl(bang, search)).protocol).toMatch(/^https?:$/);
+        }
+    }
 });

@@ -4,7 +4,7 @@ import type { Bang } from './bang.ts';
 const required = z.looseObject({
     t: z.string().trim().min(1),
     s: z.string(),
-    d: z.string().min(1),
+    d: z.string(),
     u: z.string().min(1),
 });
 
@@ -17,7 +17,8 @@ export function mergeBangs(sources: readonly (readonly unknown[])[]) {
     const bangs = new Map<string, Bang>();
     for (const bang of sources.flat().filter(isBang)) {
         const t = bang.t.trim();
-        bangs.set(t, { ...bang, t });
+        // DuckDuckGo leaves out its own domain.
+        bangs.set(t, { ...bang, t, d: bang.d || 'duckduckgo.com' });
     }
     return bangs;
 }
