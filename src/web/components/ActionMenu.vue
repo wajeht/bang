@@ -10,6 +10,8 @@ defineProps<{ label: string }>();
         <DropdownMenuTrigger as-child>
             <Button variant="ghost" size="icon" :aria-label="label"><EllipsisVertical /></Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" class="min-w-40"><slot /></DropdownMenuContent>
+        <DropdownMenuContent align="end" class="w-auto min-w-40 *:whitespace-nowrap"
+            ><slot
+        /></DropdownMenuContent>
     </DropdownMenu>
 </template>

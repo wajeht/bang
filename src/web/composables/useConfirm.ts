@@ -3,6 +3,8 @@ import { inject, readonly, shallowRef, type InjectionKey } from 'vue';
 interface Question {
     title: string;
     message: string;
+    /** What it is about, when there is more than one thing. */
+    items?: string[];
     action: string;
 }
 
