@@ -39,8 +39,12 @@ export function createApi(context: AppContext) {
         .onError(apiErrorHandler(context.logger, context.alerts))
         .use((c, next) => (c.req.header('Authorization') ? next() : checkOrigin(c, next)))
         .route('/health', createHealthRoutes(context))
-        .use(rateLimit(requestLimit))
-        .on('POST', ['/auth/login', '/auth/login/confirm', '/auth/unlock'], rateLimit(loginLimit))
+        .use(rateLimit(context.limitRequests ? requestLimit : Infinity))
+        .on(
+            'POST',
+            ['/auth/login', '/auth/login/confirm', '/auth/unlock'],
+            rateLimit(context.limitRequests ? loginLimit : Infinity),
+        )
         .route('/site', createSiteRoutes(context))
         .route('/bangs', createBangsRoutes(context))
         .route('/auth', createAuthRoutes(context))

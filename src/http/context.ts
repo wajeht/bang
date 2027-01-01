@@ -32,6 +32,8 @@ interface ContextOptions {
     readonly previews: Previews;
     readonly adminEmail?: string;
     readonly logger?: Logger;
+    /** Browser tests log in more often than people do. */
+    readonly limitRequests?: boolean;
 }
 
 export function createContext({
@@ -44,6 +46,7 @@ export function createContext({
     previews,
     adminEmail = '',
     logger = createLogger(),
+    limitRequests = true,
 }: ContextOptions) {
     const db = openDatabase(databaseFile);
     const people = createUsersRepository(db);
@@ -72,6 +75,7 @@ export function createContext({
     return {
         db,
         logger,
+        limitRequests,
         alerts,
         secureCookies: appUrl.startsWith('https:'),
         health: createHealthService({ repository: createHealthRepository(db), logger }),

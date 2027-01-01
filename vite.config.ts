@@ -11,7 +11,12 @@ export default defineConfig(({ mode }) => {
 
     return {
         root: 'src/web',
-        plugins: [vue(), tailwindcss()],
+        plugins: [
+            vue({
+                template: { compilerOptions: { isCustomElement: (tag) => tag === 'cap-widget' } },
+            }),
+            tailwindcss(),
+        ],
         publicDir: '../../public',
         resolve: { alias: { '@': resolve('src/web') } },
         server: {
@@ -39,7 +44,13 @@ export default defineConfig(({ mode }) => {
                 'typescript/no-non-null-assertion': 'error',
                 'import/first': 'error',
             },
-            ignorePatterns: ['dist/**', 'src/http/catalog/bangs.ts', 'src/http/db/migrations/**'],
+            // The components in `ui` come from shadcn-vue as they are.
+            ignorePatterns: [
+                'dist/**',
+                'src/http/catalog/bangs.ts',
+                'src/http/db/migrations/**',
+                'src/web/components/ui/**',
+            ],
         },
         fmt: {
             tabWidth: 4,

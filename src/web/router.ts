@@ -1,7 +1,38 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import AppLayout from './layouts/AppLayout.vue';
+import { loginQuery, queryClient, siteQuery } from './queries.ts';
+
+declare module 'vue-router' {
+    interface RouteMeta {
+        needsLogin?: boolean;
+        needsAdmin?: boolean;
+    }
+}
 
 export const router = createRouter({
     history: createWebHistory(),
-    scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
-    routes: [{ path: '/', component: () => import('./pages/home/Home.vue') }],
+    scrollBehavior: (to, from, saved) => {
+        if (saved) return saved;
+        return to.path === from.path ? false : { top: 0 };
+    },
+    routes: [
+        {
+            path: '/',
+            component: AppLayout,
+            children: [
+                { path: '', component: () => import('./pages/home/Home.vue') },
+                { path: 'login', component: () => import('./pages/login/Login.vue') },
+                { path: ':path(.*)*', component: () => import('./pages/NotFound.vue') },
+            ],
+        },
+    ],
+});
+
+router.beforeEach(async (to) => {
+    const [{ user }] = await Promise.all([
+        queryClient.ensureQueryData(loginQuery),
+        queryClient.ensureQueryData(siteQuery),
+    ]);
+    if (to.meta.needsLogin && !user) return { path: '/login', query: { next: to.fullPath } };
+    if (to.meta.needsAdmin && !user?.isAdmin) return '/';
 });
