@@ -22,7 +22,7 @@ const site = useSite();
         <h2>What we use it for</h2>
         <p>
             To run the service, to email you login links and reminders, and to find out why
-            something failed. We count visits with our own copy of Umami, without cookies.
+            something failed.
         </p>
         <h2>Who else sees it</h2>
         <p>
