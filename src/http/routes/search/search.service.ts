@@ -25,13 +25,14 @@ interface Row {
     readonly trigger?: string;
 }
 
-function destination(kind: Suggestion['kind'], { id, detail, trigger = '' }: Row) {
+function destination(kind: Suggestion['kind'], { id, title, detail, trigger = '' }: Row) {
     // The search box counts how often an action is used.
     if (kind === 'action') return '/?q=' + encodeURIComponent(trigger);
     if (kind === 'bookmark') return detail;
     if (kind === 'note') return `/notes/${id}`;
     if (kind === 'tab') return `/tabs/${id}/launch`;
-    return `/reminders?id=${id}`;
+    // Searching for its title brings it up wherever it is in the list.
+    return `/reminders?q=${encodeURIComponent(title.slice(0, 200))}&id=${id}`;
 }
 
 function toSuggestions(kind: Suggestion['kind'], rows: readonly Row[]): Suggestion[] {

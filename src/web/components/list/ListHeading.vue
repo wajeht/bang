@@ -2,13 +2,13 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from '@lucide/vue';
 import { computed } from 'vue';
 import { TableHead } from '@/components/ui/table';
-import type { List } from '@/composables/useList.ts';
+import type { ListAddress } from '@/composables/useList.ts';
 
 const props = defineProps<{
     label: string;
     /** What the server sorts by. Without it the column can’t be sorted. */
     sort?: string;
-    list: List;
+    list: ListAddress;
 }>();
 const isSorted = computed(() => !!props.sort && props.list.sort.value === props.sort);
 const isAscending = computed(() => props.list.direction.value === 'asc');
