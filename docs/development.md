@@ -1,85 +1,19 @@
-## 💻 Development
+# Development guide
 
-### Prerequisites
+## Run locally
 
-- Node.js `>=26.0.0`
-- npm `>=11.0.0`
+Open [localhost](http://localhost) after starting the app.
 
-Clone the repository
+- **Docker** — `make up` to start, `make check` to test, `make down` to stop.
+- **[Bun](../.bun-version)** — `bun install --frozen-lockfile` then `bun run dev`.
+  Linux only lets root use port 80, so use Docker there.
 
-```bash
-$ git clone https://github.com/wajeht/bang.git
-```
+## Check your changes
 
-Copy `.env.example` to `.env` and update all the necessary environment variables.
+| Command                | What it does                                                  |
+| ---------------------- | ------------------------------------------------------------- |
+| `bun run check`        | Check types, lint, formatting and unit and integration tests. |
+| `bun run test:browser` | Build the app and run Playwright against it.                  |
 
-```bash
-$ cp .env.example .env
-```
-
-Install dependencies
-
-```bash
-$ npm install
-```
-
-This project's `.npmrc` sets `ignore-scripts=true` for supply-chain safety, which means
-native dependencies such as `bcrypt` won't be built automatically. Rebuild them
-explicitly:
-
-```bash
-$ npm run rebuild:native
-```
-
-`better-sqlite3` v13 ships N-API binaries in its package and should not be force-rebuilt.
-
-Skipping this step will cause tests and the dev server to hang at module load.
-
-Run development server
-
-```bash
-$ npm run dev
-```
-
-Run `npm run` to list the test, build and formatting commands. The lint configuration is in `vite.config.ts`. [Vendored rule provenance](../tools/oxlint/anti-slop/UPSTREAM.md)
-
-Renovate skips the Vite+ stack because its dependencies follow the versions
-bundled in each Vite+ release. Use the target release's migrator to upgrade.
-
-```bash
-$ npm exec --yes --package=vite-plus@latest -- vp migrate --no-agent --no-editor --no-hooks --no-interactive
-```
-
-## 🐳 Docker
-
-Copy `.env.example` to `.env` and update all the necessary environment variables.
-
-```bash
-$ cp .env.example .env
-```
-
-Run development server
-
-```bash
-$ docker compose up
-
-```
-
-Run test
-
-```bash
-$ docker compose exec bang npm run test
-
-```
-
-Format code
-
-```bash
-$ docker compose exec bang npm run format
-```
-
-Lint code
-
-```bash
-$ docker compose exec bang npm run lint
-```
+Before the first browser run, install Chromium with
+`bun run playwright install --only-shell chromium`.

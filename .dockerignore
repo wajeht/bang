@@ -1,45 +1,8 @@
-# Dependencies
-node_modules
-
-# Build output
-dist
-
-# Git
-.git
-.gitignore
-
-# IDE
-.vscode
-.idea
-.claude
-
-# Documentation
-docs
-LICENSE
-
-# Development files
-Makefile
-compose*.yaml
-Dockerfile
-
-# Test files
-**/*.test.ts
-**/*.spec.ts
-**/*.browser-test.ts
-vitest.config.*
-playwright.config.*
-playwright-report
-
-# Linting/formatting configs (using oxc now)
-.oxlintrc.json
-.oxfmtrc.json
-
-# Environment files
-.env
-.env.*
-!.env.example
-
-# Other
-.nvmrc
-.forgejo
-.env*
+*
+!package.json
+!bun.lock
+!bunfig.toml
+!tsconfig*.json
+!vite.config.ts
+!src/
+!public/
