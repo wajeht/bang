@@ -1,4 +1,4 @@
-import { and, count, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull, lt } from 'drizzle-orm';
 import { createPage, type ListQuery } from '../../../contracts/list.ts';
 import type { userSorts } from '../../../contracts/users.ts';
 import type { Database } from '../../db/index.ts';
@@ -33,6 +33,13 @@ export function createUsersRepository(db: Database) {
         findByEmail: (email: string) => db.select().from(users).where(eq(users.email, email)).get(),
         findByUsername: (username: string) =>
             db.select().from(users).where(eq(users.username, username)).get(),
+        unverifiedSince: (createdBefore: number) =>
+            db
+                .select()
+                .from(users)
+                .where(and(isNull(users.verifiedAt), lt(users.createdAt, createdBefore)))
+                .orderBy(asc(users.id))
+                .all(),
         create: (value: NewUser) => db.insert(users).values(value).returning().get(),
         update: (id: number, value: Partial<NewUser>) =>
             db.update(users).set(value).where(eq(users.id, id)).returning().get(),

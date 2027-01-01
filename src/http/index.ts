@@ -1,4 +1,5 @@
 import { join } from 'path';
+import { createAlerts } from './alerts.ts';
 import { createCaptcha } from './captcha.ts';
 import { devApiPort, serverConfig } from './config.ts';
 import { createContext } from './context.ts';
@@ -32,6 +33,12 @@ const server = createHttpServer({
             password: config.EMAIL_PASSWORD,
             from: config.EMAIL_FROM,
             proxy: config.SMTP_PROXY,
+            logger,
+        }),
+        alerts: createAlerts({
+            url: config.NTFY_URL,
+            topic: config.NTFY_TOPIC,
+            token: config.NTFY_TOKEN,
             logger,
         }),
         captcha: createCaptcha({

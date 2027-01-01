@@ -1,3 +1,4 @@
+import type { Alerts } from './alerts.ts';
 import type { Captcha } from './captcha.ts';
 import { openDatabase } from './db/index.ts';
 import { createLogger, type Logger } from './logger.ts';
@@ -25,6 +26,7 @@ interface ContextOptions {
     readonly databaseFile: string;
     readonly appUrl: string;
     readonly mailer: Mailer;
+    readonly alerts: Alerts;
     readonly captcha: Captcha;
     readonly titles: PageTitles;
     readonly previews: Previews;
@@ -36,6 +38,7 @@ export function createContext({
     databaseFile,
     appUrl,
     mailer,
+    alerts,
     captcha,
     titles,
     previews,
@@ -69,6 +72,7 @@ export function createContext({
     return {
         db,
         logger,
+        alerts,
         secureCookies: appUrl.startsWith('https:'),
         health: createHealthService({ repository: createHealthRepository(db), logger }),
         site,
@@ -78,6 +82,7 @@ export function createContext({
             site,
             mailer,
             captcha,
+            logger,
             appUrl,
             adminEmail,
         }),

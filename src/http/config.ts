@@ -21,4 +21,8 @@ export const serverConfig = z.object({
     CAP_API_URL: z.url().default('https://cap.jaw.dev'),
     CAP_SITE_KEY: optional,
     CAP_SECRET: optional,
+    /** Without an address nobody is told about errors. */
+    NTFY_URL: z.literal('').or(z.url()).default(''),
+    NTFY_TOPIC: required.default('bang'),
+    NTFY_TOKEN: optional,
 });

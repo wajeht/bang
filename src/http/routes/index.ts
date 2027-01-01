@@ -16,8 +16,11 @@ import {
     requestLogger,
     requireAdmin,
     requireUser,
+    type UserEnv,
 } from './middleware.ts';
+import { createMetricsRoutes } from './metrics.ts';
 import { createNotesRoutes } from './notes/index.ts';
+import { rateLimit } from './rate-limit.ts';
 import { createPreviewsRoutes } from './previews/index.ts';
 import { createRemindersRoutes } from './reminders/index.ts';
 import { createSearchRoutes } from './search/index.ts';
@@ -25,13 +28,19 @@ import { createSiteRoutes } from './site/index.ts';
 import { createTabsRoutes } from './tabs/index.ts';
 import { createUsersRoutes } from './users/index.ts';
 
+/** Suggestions while typing make far more requests than reading does. */
+const requestLimit = 3000;
+const loginLimit = 30;
+
 export function createApi(context: AppContext) {
     const checkOrigin = csrf();
-    return new Hono()
+    return new Hono<UserEnv>()
         .use(requestLogger(context.logger))
-        .onError(apiErrorHandler(context.logger))
+        .onError(apiErrorHandler(context.logger, context.alerts))
         .use((c, next) => (c.req.header('Authorization') ? next() : checkOrigin(c, next)))
         .route('/health', createHealthRoutes(context))
+        .use(rateLimit(requestLimit))
+        .on('POST', ['/auth/login', '/auth/login/confirm', '/auth/unlock'], rateLimit(loginLimit))
         .route('/site', createSiteRoutes(context))
         .route('/bangs', createBangsRoutes(context))
         .route('/auth', createAuthRoutes(context))
@@ -47,6 +56,8 @@ export function createApi(context: AppContext) {
         .use('/account/*', rejectApiKeys)
         .use('/api-keys/*', rejectApiKeys)
         .use('/users/*', rejectApiKeys, requireAdmin)
+        .use('/metrics', requireAdmin)
+        .route('/metrics', createMetricsRoutes())
         .route('/account', createAccountRoutes(context))
         .route('/account', createDataRoutes(context))
         .route('/api-keys', createApiKeysRoutes(context))

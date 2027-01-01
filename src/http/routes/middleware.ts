@@ -2,7 +2,9 @@ import type { Context, ErrorHandler, MiddlewareHandler } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import { matchedRoutes, routePath } from 'hono/route';
+import type { Alerts } from '../alerts.ts';
 import type { Logger } from '../logger.ts';
+import { clientAddress } from './address.ts';
 import type { AuthService } from './auth/auth.service.ts';
 import { cookiePrefix, loginCookie } from './auth/cookies.ts';
 import type { User } from './users/users.repository.ts';
@@ -41,8 +43,8 @@ export function requestLogger(logger: Logger): MiddlewareHandler {
     };
 }
 
-export function apiErrorHandler(logger: Logger): ErrorHandler {
-    return (error, c) => {
+export function apiErrorHandler(logger: Logger, alerts: Alerts): ErrorHandler<UserEnv> {
+    return async (error, c) => {
         if (error instanceof HTTPException && error.status < 500) {
             return c.json({ error: error.message }, error.status);
         }
@@ -50,6 +52,18 @@ export function apiErrorHandler(logger: Logger): ErrorHandler {
             method: c.req.method,
             route: routePath(c),
             type: error.name,
+        });
+        void alerts.send({
+            method: c.req.method,
+            path: c.req.path,
+            error,
+            user: c.get('user')?.email,
+            ip: clientAddress(c),
+            userAgent: c.req.header('User-Agent'),
+            referer: c.req.header('Referer'),
+            host: c.req.header('Host'),
+            query: c.req.query(),
+            body: await c.req.json().catch(() => undefined),
         });
         return c.json({ error: 'Something went wrong. Please try again.' }, 500);
     };

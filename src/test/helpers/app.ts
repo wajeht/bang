@@ -15,6 +15,7 @@ export function createTestContext() {
             mails.push(mail);
         }),
     };
+    const alerts = { send: vi.fn(async () => {}) };
     const captcha = { endpoint: null, isValid: vi.fn(async () => true) };
     const titles = { find: vi.fn(async (): Promise<string | undefined> => undefined) };
     const previews = { prepare: vi.fn(async () => {}), prepareAll: vi.fn(async () => {}) };
@@ -23,12 +24,13 @@ export function createTestContext() {
         appUrl: 'http://localhost',
         adminEmail,
         mailer,
+        alerts,
         captcha,
         titles,
         previews,
         logger,
     });
-    return { context, logger, mails, mailer, captcha, titles, previews };
+    return { context, logger, mails, mailer, alerts, captcha, titles, previews };
 }
 
 /** A browser that keeps its cookies. */
