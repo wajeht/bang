@@ -7,6 +7,7 @@ on:
 
 jobs:
     check:
+        name: Test
         uses: wajeht/workflows/.forgejo/workflows/bun.yml@3d10273832d5f72f256a9da8b29ed815dd72c580
         with:
             scripts: check
