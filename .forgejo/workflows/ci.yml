@@ -8,29 +8,18 @@ on:
 jobs:
     check:
         name: Test
-        uses: wajeht/workflows/.forgejo/workflows/node.yml@62250772aee39dfcd69134b190e52f2dc2eb812a
+        uses: wajeht/workflows/.forgejo/workflows/bun.yml@3d10273832d5f72f256a9da8b29ed815dd72c580
         with:
-            scripts: >-
-                ci:prepare lint:plugins lint:check format:check db:prepare:dev test:coverage
-                test:browser:install db:prepare:dev test:browser:headless
+            scripts: check
 
+    browser:
+        uses: wajeht/workflows/.forgejo/workflows/bun.yml@3d10273832d5f72f256a9da8b29ed815dd72c580
+        with:
+            scripts: test:browser:install test:browser
+
+    # Publishing and deploying come back once the rebuild can replace the live app.
     image:
-        needs: check
+        needs: [check, browser]
         uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/image.yml@0983ecea29a9365e2d425fc65b08fbe9936fb04c # v0.0.32
         with:
-            publish: ${{ forgejo.event_name == 'push' && forgejo.ref == 'refs/heads/main' }}
-        secrets:
-            REGISTRY_TOKEN: ${{ forgejo.event_name == 'push' && forgejo.ref == 'refs/heads/main' && secrets.REGISTRY_TOKEN || '' }}
-
-    deploy:
-        needs: image
-        if: forgejo.event.ref == 'refs/heads/main'
-        uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/deploy.yml@0983ecea29a9365e2d425fc65b08fbe9936fb04c # v0.0.32
-        with:
-            scripts-ref: 0983ecea29a9365e2d425fc65b08fbe9936fb04c # v0.0.32
-            app-path: apps/bang
-            service-name: bang
-        secrets:
-            HOME_OPS_TOKEN: ${{ secrets.HOME_OPS_TOKEN }}
-            REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
-            DOCKER_CD_API_SECRET: ${{ secrets.DOCKER_CD_API_SECRET }}
+            publish: false

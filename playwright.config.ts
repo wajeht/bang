@@ -1,63 +1,11 @@
-import { config } from './src/config.js';
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig } from '@playwright/test';
 
-/**
- * See https://playwright.dev/docs/test-configuration.
- */
+const baseURL = 'http://127.0.0.1:4173';
+
 export default defineConfig({
-    testDir: './src/routes',
-    testMatch: '**/*.browser-test.ts',
-    /* Global setup file to run database migrations */
-    globalSetup: './src/tests/browser-test-setup.ts',
-    /* Global teardown file to cleanup resources */
-    globalTeardown: './src/tests/browser-test-teardown.ts',
-    /* Run tests in files in parallel */
-    fullyParallel: true,
-    /* Fail the build on CI if you accidentally left test.only in the source code. */
-    forbidOnly: !!process.env.CI,
-    /* Parallel workers - each worker uses its own user */
-    workers: process.env.CI ? 2 : 1,
-    /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-    reporter: process.env.CI ? 'list' : 'html',
-    /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
-    use: {
-        /* Base URL to use in actions like `await page.goto('/')`. */
-        baseURL: `http://127.0.0.1:${config.app.port}`,
-
-        /* Keep the trace when a test fails. See https://playwright.dev/docs/trace-viewer */
-        trace: 'retain-on-failure',
-    },
-
-    /* Configure projects for major browsers */
-    projects: [
-        {
-            name: 'chromium',
-            use: {
-                ...devices['Desktop Chrome'],
-                // Use system Chromium in Docker/Alpine environment
-                ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH && {
-                    launchOptions: {
-                        executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
-                        args: [
-                            '--no-sandbox',
-                            '--disable-setuid-sandbox',
-                            '--disable-dev-shm-usage',
-                            '--disable-accelerated-2d-canvas',
-                            '--no-first-run',
-                            '--no-zygote',
-                            '--disable-gpu',
-                        ],
-                    },
-                }),
-            },
-        },
-    ],
-
-    /* Run your local dev server before starting the tests */
-    webServer: {
-        command: process.env.CI ? 'node --run dev:only' : 'node --run dev',
-        url: `http://127.0.0.1:${config.app.port}`,
-        reuseExistingServer: !process.env.CI,
-        timeout: process.env.CI ? 120_000 : 60_000,
-    },
+    testDir: './src/web',
+    testMatch: '**/*.browser.test.ts',
+    use: { baseURL },
+    workers: 1,
+    webServer: { command: 'bun src/test/server.ts', url: baseURL + '/healthz' },
 });

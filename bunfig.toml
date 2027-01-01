@@ -1,0 +1,9 @@
+[install]
+exact = true
+
+[run]
+bun = true
+shell = "bun"
+
+[test]
+pathIgnorePatterns = ["**/*.browser.test.ts"]
