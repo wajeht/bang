@@ -4,15 +4,15 @@ import type { Section } from '../../contracts/preferences.ts';
 import { useLogin } from './useLogin.ts';
 
 /** What a list shows. All of it is part of the address, so going back works. */
-export function useList<Sort extends string>(
-    section: Section,
+export function useListAddress<Sort extends string>(
     /** What it can be sorted by, starting with the usual one. */
     sorts: readonly [Sort, ...Sort[]],
-    usualDirection: 'asc' | 'desc' = 'desc',
+    usualDirection: 'asc' | 'desc',
+    usualPerPage: () => number,
 ) {
     const route = useRoute();
     const router = useRouter();
-    const { account, unlocked } = useLogin();
+    const { unlocked } = useLogin();
     const read = (name: string) => {
         const value = route.query[name];
         return typeof value === 'string' && value ? value : undefined;
@@ -20,9 +20,7 @@ export function useList<Sort extends string>(
 
     const q = computed(() => read('q') ?? '');
     const page = computed(() => Math.max(1, Math.trunc(Number(read('page'))) || 1));
-    const perPage = computed(
-        () => Number(read('perPage')) || (account.value?.preferences[section].perPage ?? 10),
-    );
+    const perPage = computed(() => Number(read('perPage')) || usualPerPage());
     const sort = computed(() => sorts.find((name) => name === read('sort')) ?? sorts[0]);
     const direction = computed(() => {
         const value = read('direction');
@@ -31,7 +29,6 @@ export function useList<Sort extends string>(
     const hidden = computed(() => read('hidden') === 'true' && unlocked.value);
 
     return {
-        section,
         q,
         page,
         perPage,
@@ -57,4 +54,16 @@ export function useList<Sort extends string>(
     };
 }
 
-export type List = Omit<ReturnType<typeof useList<string>>, 'query'>;
+/** A list whose columns and length people choose themselves. */
+export function useList<Sort extends string>(
+    section: Section,
+    sorts: readonly [Sort, ...Sort[]],
+    usualDirection: 'asc' | 'desc' = 'desc',
+) {
+    const { account } = useLogin();
+    const usualPerPage = () => account.value?.preferences[section].perPage ?? 10;
+    return { section, ...useListAddress(sorts, usualDirection, usualPerPage) };
+}
+
+export type ListAddress = Omit<ReturnType<typeof useListAddress<string>>, 'query'>;
+export type List = ListAddress & { section: Section };

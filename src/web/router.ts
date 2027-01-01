@@ -23,6 +23,17 @@ export const router = createRouter({
                 { path: '', component: () => import('./pages/home/Home.vue') },
                 { path: 'login', component: () => import('./pages/login/Login.vue') },
                 { path: 'command', component: () => import('./pages/command/Command.vue') },
+                { path: 'bangs', component: () => import('./pages/bangs/Bangs.vue') },
+                {
+                    path: 'admin',
+                    meta: { needsLogin: true, needsAdmin: true },
+                    redirect: '/admin/users',
+                    component: () => import('./pages/admin/Admin.vue'),
+                    children: [
+                        { path: 'users', component: () => import('./pages/admin/Users.vue') },
+                        { path: 'site', component: () => import('./pages/admin/SiteForm.vue') },
+                    ],
+                },
                 {
                     path: '',
                     meta: { needsLogin: true },
@@ -39,6 +50,7 @@ export const router = createRouter({
                             path: 'reminders',
                             component: () => import('./pages/reminders/Reminders.vue'),
                         },
+                        { path: 'search', component: () => import('./pages/search/Search.vue') },
                         {
                             path: 'settings',
                             redirect: '/settings/account',
