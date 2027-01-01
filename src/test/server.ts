@@ -1,3 +1,4 @@
+import { join } from 'path';
 import { Hono } from 'hono';
 import { createApp } from '../http/app.ts';
 import { createTestContext } from './helpers/app.ts';
@@ -9,5 +10,5 @@ const app = new Hono()
         const mail = mails.findLast(({ to }) => to === c.req.query('email'));
         return c.text(/\/login#(\S+)/.exec(mail?.text ?? '')?.[1] ?? '');
     })
-    .route('/', createApp(context, './dist/client'));
+    .route('/', createApp(context, join(import.meta.dirname, '../../dist/client')));
 Bun.serve({ hostname: '127.0.0.1', port: 4173, fetch: app.fetch });
