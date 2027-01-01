@@ -10,7 +10,9 @@ const tabs = [
 ];
 </script>
 <template>
-    <PageHeader title="Settings" />
-    <SectionTabs label="Settings" :tabs="tabs" />
-    <RouterView />
+    <div class="mx-auto w-full max-w-3xl">
+        <PageHeader title="Settings" />
+        <SectionTabs label="Settings" :tabs="tabs" />
+        <RouterView />
+    </div>
 </template>

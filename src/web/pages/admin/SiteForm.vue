@@ -28,7 +28,7 @@ async function submit() {
 }
 </script>
 <template>
-    <form @submit.prevent="submit">
+    <form class="mx-auto w-full max-w-3xl" @submit.prevent="submit">
         <SettingsSection title="Identity" text="What this site is called, also in its emails.">
             <FormField v-slot="{ id }" label="Name">
                 <Input :id="id" v-model="values.name" required maxlength="50" />
