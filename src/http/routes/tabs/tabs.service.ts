@@ -1,15 +1,18 @@
 import type { ListQuery } from '../../../contracts/list.ts';
 import type { TabInput, TabItemInput, tabSorts } from '../../../contracts/tabs.ts';
 import { rejectMissing } from '../../errors.ts';
+import type { Previews } from '../../previews.ts';
 import type { Triggers } from '../triggers.ts';
 import type { TabsRepository } from './tabs.repository.ts';
 
 export function createTabsService({
     repository,
     triggers,
+    previews,
 }: {
     repository: TabsRepository;
     triggers: Triggers;
+    previews: Previews;
 }) {
     const get = (userId: number, id: number) =>
         repository.get(userId, id) ?? rejectMissing('tab group');
@@ -29,8 +32,11 @@ export function createTabsService({
         remove: (userId: number, ids: number[]) => ({
             deleted: repository.remove(userId, ids) || rejectMissing('tab group'),
         }),
-        addItem: (userId: number, id: number, value: TabItemInput) =>
-            repository.addItem(get(userId, id).id, value),
+        addItem(userId: number, id: number, value: TabItemInput) {
+            const item = repository.addItem(get(userId, id).id, value);
+            void previews.prepare(value.url);
+            return item;
+        },
         updateItem: (userId: number, id: number, itemId: number, change: Partial<TabItemInput>) =>
             repository.updateItem(get(userId, id).id, itemId, change) ?? rejectMissing('tab'),
         removeItem: (userId: number, id: number, itemId: number) =>

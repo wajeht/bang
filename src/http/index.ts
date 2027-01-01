@@ -4,6 +4,8 @@ import { devApiPort, serverConfig } from './config.ts';
 import { createContext } from './context.ts';
 import { createLogger } from './logger.ts';
 import { createMailer } from './mailer.ts';
+import { createPageTitles } from './page-titles.ts';
+import { createPreviews } from './previews.ts';
 import { createHttpServer } from './server.ts';
 
 process.umask(0o077);
@@ -37,6 +39,8 @@ const server = createHttpServer({
             siteKey: config.CAP_SITE_KEY,
             secret: config.CAP_SECRET,
         }),
+        titles: createPageTitles({ proxy: config.PAGE_TITLE_PROXY_URL }),
+        previews: createPreviews(),
         logger,
     }),
     logger,

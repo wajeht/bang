@@ -17,6 +17,7 @@ export const serverConfig = z.object({
     EMAIL_PASSWORD: z.string().default(''),
     EMAIL_FROM: required.default('bang@localhost'),
     SMTP_PROXY: optional,
+    PAGE_TITLE_PROXY_URL: optional,
     CAP_API_URL: z.url().default('https://cap.jaw.dev'),
     CAP_SITE_KEY: optional,
     CAP_SECRET: optional,
