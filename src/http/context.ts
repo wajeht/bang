@@ -10,6 +10,7 @@ import { createApiKeysRepository, createApiKeysService } from './routes/api-keys
 import { createAuthRepository, createAuthService } from './routes/auth/index.ts';
 import { createBookmarksRepository, createBookmarksService } from './routes/bookmarks/index.ts';
 import { createCommandService } from './routes/command/index.ts';
+import { createDataRepository, createDataService } from './routes/data/index.ts';
 import { createHealthRepository, createHealthService } from './routes/health/index.ts';
 import { createNotesRepository, createNotesService } from './routes/notes/index.ts';
 import { createPreviewsRepository, createPreviewsService } from './routes/previews/index.ts';
@@ -84,6 +85,7 @@ export function createContext({
         apiKeys: createApiKeysService({ repository: createApiKeysRepository(db) }),
         bookmarks,
         command: createCommandService({ triggers, actions, bookmarks, notes, reminders, tabs }),
+        data: createDataService({ repository: createDataRepository(db), bookmarks, site, mailer }),
         notes,
         previews: createPreviewsService({ repository: createPreviewsRepository(db), previews }),
         reminders,

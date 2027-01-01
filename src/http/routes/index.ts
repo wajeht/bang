@@ -7,6 +7,7 @@ import { createApiKeysRoutes } from './api-keys/index.ts';
 import { createAuthRoutes } from './auth/index.ts';
 import { createBookmarksRoutes } from './bookmarks/index.ts';
 import { createCommandRoutes } from './command/index.ts';
+import { createDataRoutes } from './data/index.ts';
 import { createHealthRoutes } from './health/index.ts';
 import { apiErrorHandler, rejectApiKeys, requestLogger, requireUser } from './middleware.ts';
 import { createNotesRoutes } from './notes/index.ts';
@@ -35,5 +36,6 @@ export function createApi(context: AppContext) {
         .use('/account/*', rejectApiKeys)
         .use('/api-keys/*', rejectApiKeys)
         .route('/account', createAccountRoutes(context))
+        .route('/account', createDataRoutes(context))
         .route('/api-keys', createApiKeysRoutes(context));
 }
