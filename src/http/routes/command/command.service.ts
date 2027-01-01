@@ -25,8 +25,8 @@ const pages: Record<string, string> = {
     '@a': '/actions',
     '@action': '/actions',
     '@actions': '/actions',
-    '@am': '/admin',
-    '@admin': '/admin',
+    '@am': '/settings/users',
+    '@admin': '/settings/users',
     '@api': '/api-docs',
     '@b': '/bangs',
     '@bang': '/bangs',
@@ -49,9 +49,9 @@ const pages: Record<string, string> = {
     '@t': '/tabs',
     '@tab': '/tabs',
     '@tabs': '/tabs',
-    '@u': '/admin/users',
-    '@user': '/admin/users',
-    '@users': '/admin/users',
+    '@u': '/settings/users',
+    '@user': '/settings/users',
+    '@users': '/settings/users',
 };
 const lists = new Set([
     '/actions',
@@ -60,7 +60,7 @@ const lists = new Set([
     '/notes',
     '/reminders',
     '/tabs',
-    '/admin/users',
+    '/settings/users',
 ]);
 
 /** Where to go next. Nowhere means back to where the person came from. */

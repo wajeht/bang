@@ -7,10 +7,8 @@ import SwitchField from '@/components/SwitchField.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useSite } from '@/composables/useLogin.ts';
-import { usePageTitle } from '@/composables/usePageTitle.ts';
 import { useSave } from '@/composables/useSave.ts';
 
-usePageTitle('Site');
 const site = useSite();
 const { save, busy } = useSave();
 const values = reactive({
@@ -28,7 +26,7 @@ async function submit() {
 }
 </script>
 <template>
-    <form class="mx-auto w-full max-w-3xl" @submit.prevent="submit">
+    <form @submit.prevent="submit">
         <SettingsSection title="Identity" text="What this site is called, also in its emails.">
             <FormField v-slot="{ id }" label="Name">
                 <Input :id="id" v-model="values.name" required maxlength="50" />

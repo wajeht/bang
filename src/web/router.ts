@@ -30,16 +30,6 @@ export const router = createRouter({
                 { path: 'terms-of-service', component: () => import('./pages/info/Terms.vue') },
                 { path: 'bangs', component: () => import('./pages/bangs/Bangs.vue') },
                 {
-                    path: 'admin',
-                    meta: { needsLogin: true, needsAdmin: true },
-                    redirect: '/admin/users',
-                    component: () => import('./pages/admin/Admin.vue'),
-                    children: [
-                        { path: 'users', component: () => import('./pages/admin/Users.vue') },
-                        { path: 'site', component: () => import('./pages/admin/SiteForm.vue') },
-                    ],
-                },
-                {
                     path: '',
                     meta: { needsLogin: true },
                     children: [
@@ -76,6 +66,16 @@ export const router = createRouter({
                                 {
                                     path: 'danger-zone',
                                     component: () => import('./pages/settings/DangerZone.vue'),
+                                },
+                                {
+                                    path: 'users',
+                                    meta: { needsAdmin: true },
+                                    component: () => import('./pages/settings/Users.vue'),
+                                },
+                                {
+                                    path: 'site',
+                                    meta: { needsAdmin: true },
+                                    component: () => import('./pages/settings/Site.vue'),
                                 },
                             ],
                         },

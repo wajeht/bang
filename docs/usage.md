@@ -34,8 +34,7 @@ From then on, everything below also works in your address bar.
 | `@s`, `@settings`                | Settings                |
 | `@d`, `@data`                    | Exporting and importing |
 | `@api`                           | API docs                |
-| `@am`, `@admin`                  | Admin pages             |
-| `@u`, `@users`                   | Users, for admins       |
+| `@u`, `@users`, `@am`, `@admin`  | Users, for admins       |
 | `@bgh`                           | Bang on GitHub          |
 
 Words after the name of a list look through that list.

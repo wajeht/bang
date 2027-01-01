@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BookOpen, CircleUser, Crown, Info, List, LogOut, Moon, Settings, Sun } from '@lucide/vue';
+import { BookOpen, CircleUser, Info, List, LogOut, Moon, Settings, Sun } from '@lucide/vue';
 import { computed } from 'vue';
 import { isNavigationFailure, NavigationFailureType, useRouter } from 'vue-router';
 import { toast } from 'vue-sonner';
@@ -17,12 +17,11 @@ import { useTheme } from '@/composables/useTheme.ts';
 import { forgetLogin } from '@/queries.ts';
 import type { Account } from '@/types.ts';
 
-const props = defineProps<{ account: Account }>();
+defineProps<{ account: Account }>();
 const router = useRouter();
 const site = useSite();
 const { isDark, toggle } = useTheme();
 const links = computed(() => [
-    ...(props.account.isAdmin ? [{ to: '/admin', label: 'Admin', icon: Crown }] : []),
     { to: '/settings', label: 'Settings', icon: Settings },
     { to: '/bangs', label: 'Built-in bangs', icon: List },
     { to: '/api-docs', label: 'API docs', icon: BookOpen },

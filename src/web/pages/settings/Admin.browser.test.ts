@@ -5,10 +5,11 @@ test('admins delete users and change the site', async ({ page, browser }) => {
     const other = await browser.newPage();
     await signIn(other, 'leaver');
     await signIn(page, 'admin');
-    await page.goto('/admin');
-    await expect(page).toHaveURL('/admin/users');
+    await page.goto('/settings');
+    await page.getByRole('link', { name: 'Users' }).click();
+    await expect(page).toHaveURL('/settings/users');
     await expect(page.getByRole('button', { name: 'Actions for admin' })).toHaveCount(0);
-    await page.goto('/admin/users?q=leaver');
+    await page.goto('/settings/users?q=leaver');
     await page.getByRole('button', { name: 'Actions for leaver' }).click();
     await page.getByRole('menuitem', { name: 'Delete' }).click();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
@@ -26,6 +27,9 @@ test('admins delete users and change the site', async ({ page, browser }) => {
     await expect(page.getByRole('contentinfo')).toBeVisible();
 
     await signIn(other, 'curious');
-    await other.goto('/admin/site');
+    await other.goto('/settings');
+    await expect(other.getByRole('link', { name: 'Danger zone' })).toBeVisible();
+    await expect(other.getByRole('link', { name: 'Users' })).toHaveCount(0);
+    await other.goto('/settings/site');
     await expect(other).toHaveURL('/');
 });

@@ -1,8 +1,26 @@
 <script setup lang="ts">
+import { nextTick, useTemplateRef, watch } from 'vue';
+import { useRoute } from 'vue-router';
+
 defineProps<{ label: string; tabs: readonly { to: string; label: string }[] }>();
+const route = useRoute();
+const nav = useTemplateRef('nav');
+// Phones may not have room for every tab.
+watch(
+    () => route.path,
+    async () => {
+        await nextTick();
+        nav.value?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+    },
+    { immediate: true },
+);
 </script>
 <template>
-    <nav :aria-label="label" class="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b">
+    <nav
+        ref="nav"
+        :aria-label="label"
+        class="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b"
+    >
         <RouterLink
             v-for="tab in tabs"
             :key="tab.to"

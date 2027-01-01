@@ -19,6 +19,10 @@ export function dateTimeText(time: number, timeZone: string) {
     return dateTimeFormat(timeZone).format(time);
 }
 
+export function dateText(time: number, timeZone: string) {
+    return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone }).format(time);
+}
+
 export function timeText(time: number, timeZone: string) {
     return new Intl.DateTimeFormat(undefined, { timeStyle: 'short', timeZone }).format(time);
 }
