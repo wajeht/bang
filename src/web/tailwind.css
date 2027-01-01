@@ -2,6 +2,8 @@
 @import 'tw-animate-css';
 @import '@fontsource-variable/inter';
 
+@plugin '@tailwindcss/typography';
+
 @custom-variant dark (&:is(.dark *));
 
 /* Component states, copied from shadcn-vue/tailwind.css. */
@@ -155,4 +157,25 @@
 /* Sonner sets its own font. */
 [data-sonner-toaster] {
     font-family: inherit !important;
+}
+
+/* Code stays black and white, so only its weight and shade tell things apart. */
+.hljs-comment,
+.hljs-quote,
+.hljs-meta {
+    @apply text-muted-foreground italic;
+}
+.hljs-keyword,
+.hljs-built_in,
+.hljs-section,
+.hljs-selector-tag,
+.hljs-title,
+.hljs-tag .hljs-name {
+    @apply font-semibold;
+}
+.hljs-string,
+.hljs-number,
+.hljs-literal,
+.hljs-attr {
+    @apply opacity-75;
 }

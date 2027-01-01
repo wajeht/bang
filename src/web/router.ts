@@ -39,6 +39,21 @@ export const router = createRouter({
                             path: 'reminders',
                             component: () => import('./pages/reminders/Reminders.vue'),
                         },
+                        { path: 'notes', component: () => import('./pages/notes/Notes.vue') },
+                        {
+                            path: 'notes/new',
+                            component: () => import('./pages/notes/NoteForm.vue'),
+                        },
+                        {
+                            path: 'notes/:id(\\d+)',
+                            props: true,
+                            component: () => import('./pages/notes/Note.vue'),
+                        },
+                        {
+                            path: 'notes/:id(\\d+)/edit',
+                            props: true,
+                            component: () => import('./pages/notes/NoteEdit.vue'),
+                        },
                         { path: 'tabs', component: () => import('./pages/tabs/Tabs.vue') },
                         {
                             path: 'tabs/:id(\\d+)/launch',
