@@ -30,7 +30,7 @@ export function createConfirm() {
     };
 }
 
-/** Asks before something is deleted for good. */
+/** Asks before something is lost for good. */
 export function useConfirm() {
     const confirm = inject(confirmKey);
     if (!confirm) throw new Error('Missing confirm provider');

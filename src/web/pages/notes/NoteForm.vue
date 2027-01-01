@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { useSave } from '@/composables/useSave.ts';
+import { useUnsaved } from '@/composables/useUnsaved.ts';
 import type { Note } from '@/types.ts';
 
 /** Without a note it creates one. */
@@ -24,23 +25,30 @@ const values = reactive({
     pinned: props.note?.pinned ?? false,
     hidden: props.note?.hidden ?? false,
 });
+/** What the server has, to tell whether something changed. */
+let stored = { ...values };
+useUnsaved(() => JSON.stringify(values) !== JSON.stringify(stored));
+
 const back = props.note
     ? { label: props.note.title, to: `/notes/${props.note.id}` }
     : { label: 'Notes', to: '/notes' };
 
 async function submit() {
     const { note } = props;
+    const sent = { ...values };
     const saved = note
         ? await save(
-              () => api.notes[':id'].$patch({ param: { id: String(note.id) }, json: values }),
+              () => api.notes[':id'].$patch({ param: { id: String(note.id) }, json: sent }),
               'Note updated',
           )
-        : await save(() => api.notes.$post({ json: values }), 'Note created');
-    if (saved) await router.replace(`/notes/${saved.id}`);
+        : await save(() => api.notes.$post({ json: sent }), 'Note created');
+    if (!saved) return;
+    stored = sent;
+    await router.replace(`/notes/${saved.id}`);
 }
 </script>
 <template>
-    <form @submit.prevent="submit">
+    <form class="mx-auto w-full max-w-3xl" @submit.prevent="submit">
         <PageHeader :title="note ? 'Edit note' : 'New note'" :back="back" />
         <div class="grid gap-5">
             <FormField v-slot="{ id }" label="Title">

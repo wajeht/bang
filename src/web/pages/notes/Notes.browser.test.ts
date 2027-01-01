@@ -58,6 +58,54 @@ test('notes are written, read, changed and taken along', async ({ page, context 
     await expect(page.getByText('No notes yet')).toBeVisible();
 });
 
+test('unsaved changes to a note are not lost by accident', async ({ page, context }) => {
+    await signIn(page, 'writer');
+    const note = await page.request.post('/api/notes', { data: { title: 'Plan', content: 'Old' } });
+    const address = `/notes/${(await note.json()).id}`;
+    const text = page.getByRole('textbox', { name: 'Text' });
+    const question = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+    await page.goto(address);
+    await page.getByRole('link', { name: 'Edit' }).click();
+    await page.getByRole('link', { name: 'Cancel' }).click();
+    await expect(page).toHaveURL(address);
+
+    await page.getByRole('link', { name: 'Edit' }).click();
+    await text.fill('New');
+    await page.getByRole('link', { name: 'Bookmarks' }).click();
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await page.goBack();
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(text).toHaveValue('New');
+    await expect(page).toHaveURL(address + '/edit');
+
+    await page.getByRole('button', { name: 'Menu of writer' }).click();
+    await page.getByRole('menuitem', { name: 'Log out' }).click();
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    expect((await page.request.get('/api/notes')).status()).toBe(200);
+
+    const asked = page.waitForEvent('dialog');
+    await page.evaluate(() => setTimeout(() => location.reload()));
+    await (await asked).dismiss();
+    await expect(text).toHaveValue('New');
+
+    // The login ended in the meantime.
+    const cookies = await context.cookies();
+    await context.clearCookies();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(text).toHaveValue('New');
+    await context.addCookies(cookies);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page).toHaveURL(address);
+    await expect(page.getByText('New', { exact: true })).toBeVisible();
+
+    await page.getByRole('link', { name: 'Edit' }).click();
+    await text.fill('Newer');
+    await page.getByRole('link', { name: 'Bookmarks' }).click();
+    await question.getByRole('button', { name: 'Leave' }).click();
+    await expect(page).toHaveURL('/bookmarks');
+});
+
 test('notes show as a table or as cards', async ({ page }) => {
     await signIn(page, 'note-cards');
     await page.request.post('/api/notes', { data: { title: 'Plan', content: '**Buy** milk' } });

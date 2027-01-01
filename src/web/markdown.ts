@@ -1,6 +1,6 @@
 import createSanitizer from 'dompurify';
 import highlighter from 'highlight.js/lib/common';
-import { Marked } from 'marked';
+import { Marked, Renderer } from 'marked';
 
 const sanitizer = createSanitizer(window);
 sanitizer.addHook('afterSanitizeAttributes', (node) => {
@@ -26,6 +26,11 @@ const markdown = new Marked({
     breaks: true,
     renderer: {
         html: ({ text }) => keepText(text),
+        // Wide tables scroll by themselves instead of stretching the page.
+        table(token) {
+            const table = Renderer.prototype.table.call(this, token);
+            return `<div class="my-7 overflow-x-auto *:my-0">${table}</div>\n`;
+        },
         code({ text, lang }) {
             const language = lang?.split(/\s/)[0];
             if (!language || !highlighter.getLanguage(language)) return false;
