@@ -7,5 +7,5 @@ export default defineConfig({
     testMatch: '**/*.browser.test.ts',
     use: { baseURL },
     workers: 1,
-    webServer: { command: 'bun src/test/server.ts', url: baseURL + '/healthz' },
+    webServer: { command: 'dist/test-server', url: baseURL + '/healthz' },
 });

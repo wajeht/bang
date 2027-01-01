@@ -9,6 +9,12 @@ import { createPageTitles } from './page-titles.ts';
 import { createPreviews } from './previews.ts';
 import { createHttpServer } from './server.ts';
 
+// The image has nothing else in it that could ask whether the server works.
+if (process.argv[2] === 'healthcheck') {
+    const response = await fetch('http://127.0.0.1/healthz').catch(() => undefined);
+    process.exit(response?.ok ? 0 : 1);
+}
+
 process.umask(0o077);
 const logger = createLogger();
 const parsed = serverConfig.safeParse(Bun.env);
@@ -53,7 +59,7 @@ const server = createHttpServer({
     logger,
     hostname: config.HOST,
     port: production ? 80 : devApiPort,
-    clientDirectory: production ? join(import.meta.dirname, '../client') : undefined,
+    clientDirectory: production ? join(import.meta.dirname, '../../dist/client') : undefined,
 });
 server.start();
 
