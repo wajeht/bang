@@ -10,8 +10,9 @@
         "dev:server": "bun --watch src/http/index.ts",
         "dev:client": "vp dev",
         "build": "bun run build:server && vp build",
-        "build:server": "bun build src/http/index.ts --target=bun --outfile dist/server/server.js",
+        "build:server": "bun build src/http/index.ts --target=bun --outfile dist/server/server.js && cp -R src/http/db/migrations dist/server/",
         "start": "NODE_ENV=production bun dist/server/server.js",
+        "db:generate": "drizzle-kit generate",
         "typecheck": "tsc --noEmit && vue-tsc --noEmit -p src/web/tsconfig.json",
         "lint": "vp lint",
         "format": "vp fmt",
@@ -25,6 +26,7 @@
     "dependencies": {
         "@hono/bun": "1.0.3",
         "@hono/zod-validator": "0.9.4",
+        "drizzle-orm": "0.45.4",
         "hono": "5.0.7",
         "zod": "4.6.7"
     },
@@ -34,6 +36,7 @@
         "@tanstack/vue-query": "5.109.0",
         "@types/bun": "1.5.0",
         "@vitejs/plugin-vue": "6.1.2",
+        "drizzle-kit": "0.31.11",
         "tailwindcss": "4.3.5",
         "typescript": "6.0.3",
         "vite-plus": "1.12.0",
