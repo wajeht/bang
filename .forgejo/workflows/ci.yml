@@ -17,9 +17,11 @@ jobs:
         with:
             scripts: test:browser:install test:browser
 
-    # Publishing and deploying come back once the rebuild can replace the live app.
+    # Deploying comes back once the rebuild has replaced the live app.
     image:
         needs: [check, browser]
         uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/image.yml@0983ecea29a9365e2d425fc65b08fbe9936fb04c # v0.0.32
         with:
-            publish: false
+            publish: ${{ forgejo.event_name == 'push' && forgejo.ref == 'refs/heads/main' }}
+        secrets:
+            REGISTRY_TOKEN: ${{ forgejo.event_name == 'push' && forgejo.ref == 'refs/heads/main' && secrets.REGISTRY_TOKEN || '' }}
