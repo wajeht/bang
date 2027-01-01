@@ -16,7 +16,7 @@ if (!parsed.success) {
 const config = parsed.data;
 const production = Bun.env.NODE_ENV === 'production';
 const server = createHttpServer({
-    context: createContext({ logger }),
+    context: createContext({ databaseFile: config.DATABASE_FILE, logger }),
     logger,
     hostname: config.HOST,
     port: production ? 80 : devApiPort,

@@ -7,6 +7,8 @@ Start with the [development guide](./development.md).
 - Keep each feature and its tests together.
 - Pass dependencies into factory functions. Wire them in the
   [server context](../src/http/context.ts).
+- Share request and response types through [contracts](../src/contracts).
+- After changing the [schema](../src/http/db/schema.ts), run `bun run db:generate --name=what_changed`.
 
 ## Pull requests
 

@@ -39,13 +39,18 @@ export default defineConfig(({ mode }) => {
                 'typescript/no-non-null-assertion': 'error',
                 'import/first': 'error',
             },
-            ignorePatterns: ['dist/**', 'src/http/catalog/bangs.ts'],
+            ignorePatterns: ['dist/**', 'src/http/catalog/bangs.ts', 'src/http/db/migrations/**'],
         },
         fmt: {
             tabWidth: 4,
             singleQuote: true,
             printWidth: 100,
-            ignorePatterns: ['dist/**', 'src/http/catalog/bangs.ts', 'bun.lock'],
+            ignorePatterns: [
+                'dist/**',
+                'src/http/catalog/bangs.ts',
+                'src/http/db/migrations/**',
+                'bun.lock',
+            ],
         },
     };
 });

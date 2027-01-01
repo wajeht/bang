@@ -14,9 +14,11 @@ COPY public ./public
 RUN bun run build
 
 FROM bun AS runtime
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=80
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=80 DATABASE_FILE=/data/db.sqlite
+RUN mkdir /data && chown bun:bun /data
 COPY --from=build /app/dist/client ./dist/client
 COPY --from=build /app/dist/server/server.js ./dist/server/server.js
+COPY --from=build /app/dist/server/migrations ./dist/server/migrations
 USER bun
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
