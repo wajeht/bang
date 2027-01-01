@@ -16,7 +16,12 @@ export function createSearchRepository(db: Database) {
     return {
         actions: (userId: number, q: string) =>
             db
-                .select({ id: actions.id, title: actions.name, detail: actions.url })
+                .select({
+                    id: actions.id,
+                    title: actions.name,
+                    detail: actions.url,
+                    trigger: actions.trigger,
+                })
                 .from(actions)
                 .where(
                     and(
@@ -31,7 +36,12 @@ export function createSearchRepository(db: Database) {
         /** What someone may be about to type. */
         triggers: (userId: number, start: string) =>
             db
-                .select({ id: actions.id, title: actions.trigger, detail: actions.name })
+                .select({
+                    id: actions.id,
+                    title: actions.trigger,
+                    detail: actions.name,
+                    trigger: actions.trigger,
+                })
                 .from(actions)
                 .where(
                     and(
@@ -83,7 +93,12 @@ export function createSearchRepository(db: Database) {
                 .all(),
         tabs: (userId: number, q: string) =>
             db
-                .select({ id: tabs.id, title: tabs.title, detail: tabs.trigger })
+                .select({
+                    id: tabs.id,
+                    title: tabs.title,
+                    detail: tabs.trigger,
+                    trigger: tabs.trigger,
+                })
                 .from(tabs)
                 .where(and(eq(tabs.userId, userId), matches(q, [tabs.title, tabs.trigger])))
                 .orderBy(...closest(tabs.title, q))

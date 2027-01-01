@@ -22,10 +22,26 @@ interface Row {
     readonly title: string;
     readonly detail: string;
     readonly pinned?: boolean;
+    readonly trigger?: string;
+}
+
+function destination(kind: Suggestion['kind'], { id, detail, trigger = '' }: Row) {
+    // The search box counts how often an action is used.
+    if (kind === 'action') return '/?q=' + encodeURIComponent(trigger);
+    if (kind === 'bookmark') return detail;
+    if (kind === 'note') return `/notes/${id}`;
+    if (kind === 'tab') return `/tabs/${id}/launch`;
+    return `/reminders?id=${id}`;
 }
 
 function toSuggestions(kind: Suggestion['kind'], rows: readonly Row[]): Suggestion[] {
-    return rows.map((row) => ({ kind, pinned: false, ...row }));
+    return rows.map((row) => ({
+        kind,
+        pinned: false,
+        trigger: null,
+        ...row,
+        to: destination(kind, row),
+    }));
 }
 
 export function createSearchService({
