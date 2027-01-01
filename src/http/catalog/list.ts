@@ -18,14 +18,15 @@ function toRow({ t, ts, s, d, u, c, sc, r }: Bang) {
 
 const entries = Object.values(bangs).map((bang) => {
     const row = toRow(bang);
-    const { trigger, aliases, name, domain } = row;
-    return { row, text: [trigger, ...aliases, name, domain].join('\n').toLowerCase() };
+    const { trigger, aliases, name, url, category, subcategory } = row;
+    const texts = [trigger, ...aliases, name, row.domain, url, category, subcategory];
+    return { row, text: texts.join('\n').toLowerCase() };
 });
 
 /** The front pages of everything in the catalog. */
 export const bangPages = Array.from(new Set(entries.map(({ row }) => `https://${row.domain}`)));
 
-/** Every word has to appear in a trigger, the name or the domain. */
+/** Every word has to appear somewhere, except for the popularity. */
 export function listBangs({
     q,
     sort,
