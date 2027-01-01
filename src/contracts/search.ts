@@ -9,4 +9,7 @@ export interface Suggestion {
     readonly title: string;
     readonly detail: string;
     readonly pinned: boolean;
+    /** What to type to open it. */
+    readonly trigger: string | null;
+    readonly to: string;
 }

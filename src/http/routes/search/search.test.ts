@@ -52,5 +52,11 @@ test('suggestions show the closest matches first', async () => {
         'reminder: Feed the cat',
     ]);
     expect(await suggest('!p')).toEqual(['action: !pics']);
+    expect(await client.get('search/suggestions?q=my')).toMatchObject([
+        { kind: 'bookmark', to: 'https://cats.test', trigger: null },
+    ]);
+    expect(await client.get('search/suggestions?q=pic')).toMatchObject([
+        { kind: 'action', to: '/?q=!pics', trigger: '!pics' },
+    ]);
     expect(await suggest('%')).toEqual([]);
 });

@@ -22,6 +22,7 @@ export const router = createRouter({
             children: [
                 { path: '', component: () => import('./pages/home/Home.vue') },
                 { path: 'login', component: () => import('./pages/login/Login.vue') },
+                { path: 'command', component: () => import('./pages/command/Command.vue') },
                 { path: ':path(.*)*', component: () => import('./pages/NotFound.vue') },
             ],
         },
