@@ -7,6 +7,7 @@ import 'vue-sonner/style.css';
 import ConfirmDialog from './components/ConfirmDialog.vue';
 import { Button } from './components/ui/button';
 import { Toaster } from './components/ui/sonner';
+import { TooltipProvider } from './components/ui/tooltip';
 import { confirmKey, createConfirm } from './composables/useConfirm.ts';
 import { askLogin } from './composables/useLoginDialog.ts';
 import { useTheme } from './composables/useTheme.ts';
@@ -55,7 +56,7 @@ async function retry() {
         <p class="text-muted-foreground">Check your connection, then try again.</p>
         <Button class="mx-auto" @click="retry">Try again</Button>
     </main>
-    <RouterView />
+    <TooltipProvider :delay-duration="300"><RouterView /></TooltipProvider>
     <ConfirmDialog />
     <Toaster position="top-center" :theme="isDark ? 'dark' : 'light'" />
 </template>

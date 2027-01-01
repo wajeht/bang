@@ -4,9 +4,8 @@ import { keepPreviousData, useQuery } from '@tanstack/vue-query';
 import { ref } from 'vue';
 import { api, readResponse } from '@/api.ts';
 import ListPage from '@/components/list/ListPage.vue';
-import MarkedText from '@/components/MarkedText.vue';
+import RowMarks from '@/components/RowMarks.vue';
 import TabPicker from '@/components/TabPicker.vue';
-import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import UrlLink from '@/components/UrlLink.vue';
 import { useDates } from '@/composables/useDates.ts';
@@ -21,9 +20,7 @@ import BookmarkDialog from './BookmarkDialog.vue';
 const labels = {
     title: 'Title',
     url: 'Address',
-    pinned: 'Pinned',
     createdAt: 'Created',
-    hidden: 'Hidden',
 };
 
 const { account } = useLogin();
@@ -56,6 +53,8 @@ function change({ id }: Bookmark, json: { pinned?: boolean; hidden?: boolean }, 
         :list="list"
         :query="query"
         :labels="labels"
+        :widths="{ title: 'w-1/2', url: 'w-1/2' }"
+        :brief="['url']"
         :name-of="(bookmark) => bookmark.title"
         :remove-rows="(ids) => api.bookmarks.$delete({ json: { ids } })"
         has-hidden
@@ -63,21 +62,19 @@ function change({ id }: Bookmark, json: { pinned?: boolean; hidden?: boolean }, 
         can-create
         @create="edit()"
     >
-        <template #actions>
-            <Button as-child variant="outline" size="icon"
-                ><a href="/api/bookmarks/export" aria-label="Export for browsers"><Download /></a
-            ></Button>
+        <template #more>
+            <DropdownMenuItem as-child
+                ><a href="/api/bookmarks/export"
+                    ><Download />Export for browsers</a
+                ></DropdownMenuItem
+            >
         </template>
         <template #empty>Type <code>!bm https://example.com</code> in the search box, or</template>
         <template #cell-title="{ row, q }"
-            ><Pin v-if="row.pinned" class="mr-1.5 inline size-3.5" aria-label="Pinned" /><MarkedText
-                :text="row.title"
-                :q="q"
+            ><RowMarks :row="row" /><UrlLink :url="row.url" :text="row.title" :q="q" plain
         /></template>
         <template #cell-url="{ row, q }"><UrlLink :url="row.url" :q="q" /></template>
-        <template #cell-pinned="{ row }">{{ row.pinned ? 'Yes' : 'No' }}</template>
         <template #cell-createdAt="{ row }">{{ dateTime(row.createdAt) }}</template>
-        <template #cell-hidden="{ row }">{{ row.hidden ? 'Yes' : 'No' }}</template>
         <template #menu="{ row }">
             <DropdownMenuItem
                 @select="

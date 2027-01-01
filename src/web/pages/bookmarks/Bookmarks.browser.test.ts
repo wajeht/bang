@@ -64,7 +64,8 @@ test('hidden bookmarks show up after entering the password', async ({ page }) =>
     await page.getByRole('button', { name: 'Show hidden items' }).click();
     await page.getByLabel('Password for hidden items').fill('secret');
     await page.getByRole('button', { name: 'Unlock' }).click();
-    await expect(page.getByRole('row', { name: /Secret/ })).toBeVisible();
+    const row = page.getByRole('row', { name: /Secret/ });
+    await expect(row.getByRole('img', { name: 'Hidden' })).toBeVisible();
     await page.getByRole('button', { name: 'Actions for Secret' }).click();
     await page.getByRole('menuitem', { name: 'Stop hiding' }).click();
     await page.getByRole('button', { name: 'Leave out hidden items' }).click();
@@ -91,4 +92,43 @@ test('a bookmark becomes an action and part of a tab group', async ({ page }) =>
     await expect(page.getByText('Added to the tab group')).toBeVisible();
     const { rows } = await (await page.request.get('/api/tabs')).json();
     expect(rows).toMatchObject([{ items: [{ title: 'Docs', url: 'https://docs.test' }] }]);
+});
+
+test('titles open the page, and icons say what they do', async ({ page }) => {
+    await signIn(page, 'titles');
+    const data = { title: 'Docs', url: 'https://docs.test', pinned: true };
+    await page.request.post('/api/bookmarks', { data });
+    await page.goto('/bookmarks');
+    const row = page.getByRole('row', { name: /Docs/ });
+    await expect(row.getByRole('link', { name: 'Docs', exact: true })).toHaveAttribute(
+        'href',
+        'https://docs.test',
+    );
+    await expect(row.getByRole('img', { name: 'Pinned' })).toBeVisible();
+    await page.getByRole('button', { name: 'Customize the list' }).hover();
+    await expect(page.getByRole('tooltip')).toHaveText('Customize the list');
+    await page.getByRole('button', { name: 'More' }).click();
+    const download = page.waitForEvent('download');
+    await page.getByRole('menuitem', { name: 'Export for browsers' }).click();
+    expect((await download).suggestedFilename()).toContain('.html');
+});
+
+test('phones show two lines for each bookmark', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, 'phone');
+    for (const title of ['Alpha', 'Beta']) {
+        await page.request.post('/api/bookmarks', { data: { title, url: 'https://a.test' } });
+    }
+    await page.goto('/bookmarks');
+    const rows = page.getByRole('main').getByRole('listitem');
+    await expect(rows.first()).toContainText('Beta');
+    await expect(rows.first()).toContainText('https://a.test');
+    await expect(page.getByRole('table')).toHaveCount(0);
+    await page.getByLabel('Sort by').selectOption('Title');
+    await page.getByRole('button', { name: 'Sort ascending' }).click();
+    await expect(rows.first()).toContainText('Alpha');
+    await page.getByRole('checkbox', { name: 'Select Alpha' }).click();
+    await page.getByRole('button', { name: 'Delete 1' }).click();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(rows).toHaveCount(1);
 });

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Pin } from '@lucide/vue';
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -8,6 +7,7 @@ import ListSearch from '@/components/list/ListSearch.vue';
 import MarkedText from '@/components/MarkedText.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import QueryState from '@/components/QueryState.vue';
+import RowMarks from '@/components/RowMarks.vue';
 import TextOrLink from '@/components/TextOrLink.vue';
 import { Badge } from '@/components/ui/badge';
 import UrlLink from '@/components/UrlLink.vue';
@@ -57,12 +57,15 @@ const total = computed(() =>
                     :name-of="(row) => row.title"
                 >
                     <span class="truncate font-medium"
-                        ><Pin
-                            v-if="row.pinned"
-                            class="mr-1.5 inline size-3.5"
-                            aria-label="Pinned" /><MarkedText :text="row.title" :q="q"
+                        ><RowMarks :row="row" /><UrlLink
+                            :url="row.url"
+                            :text="row.title"
+                            :q="q"
+                            plain
                     /></span>
-                    <UrlLink :url="row.url" :q="q" />
+                    <span class="text-muted-foreground truncate"
+                        ><UrlLink :url="row.url" :q="q"
+                    /></span>
                 </SearchGroup>
                 <SearchGroup
                     v-slot="{ row }"
@@ -75,12 +78,19 @@ const total = computed(() =>
                         ><Badge variant="secondary" class="font-mono"
                             ><MarkedText :text="row.trigger" :q="q" /></Badge
                         ><span class="truncate font-medium"
-                            ><MarkedText :text="row.name" :q="q" /></span
+                            ><UrlLink
+                                v-if="row.type === 'redirect'"
+                                :url="row.url"
+                                :text="row.name"
+                                :q="q"
+                                plain /><MarkedText v-else :text="row.name" :q="q" /></span
                         ><span class="text-muted-foreground whitespace-nowrap">{{
                             countText(row.usageCount, 'use')
                         }}</span></span
                     >
-                    <UrlLink :url="row.url" :q="q" />
+                    <span class="text-muted-foreground truncate"
+                        ><UrlLink :url="row.url" :q="q"
+                    /></span>
                 </SearchGroup>
                 <SearchGroup
                     v-slot="{ row }"
@@ -90,10 +100,7 @@ const total = computed(() =>
                     :name-of="(row) => row.title"
                 >
                     <span class="truncate font-medium"
-                        ><Pin
-                            v-if="row.pinned"
-                            class="mr-1.5 inline size-3.5"
-                            aria-label="Pinned" /><RouterLink
+                        ><RowMarks :row="row" /><RouterLink
                             :to="`/notes/${row.id}`"
                             class="underline-offset-4 hover:underline"
                             ><MarkedText :text="row.title" :q="q" /></RouterLink

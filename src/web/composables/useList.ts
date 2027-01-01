@@ -61,7 +61,7 @@ export function useList<Sort extends string>(
     usualDirection: 'asc' | 'desc' = 'desc',
 ) {
     const { account } = useLogin();
-    const usualPerPage = () => account.value?.preferences[section].perPage ?? 10;
+    const usualPerPage = () => account.value?.preferences[section].perPage ?? 25;
     return { section, ...useListAddress(sorts, usualDirection, usualPerPage) };
 }
 

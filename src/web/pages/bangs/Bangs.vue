@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';
+import { useMediaQuery } from '@vueuse/core';
 import { Images } from '@lucide/vue';
 import { toast } from 'vue-sonner';
 import { api, readResponse } from '@/api.ts';
+import IconButton from '@/components/IconButton.vue';
 import ListFooter from '@/components/list/ListFooter.vue';
 import ListHeading from '@/components/list/ListHeading.vue';
+import ListSort from '@/components/list/ListSort.vue';
 import ListSearch from '@/components/list/ListSearch.vue';
 import MarkedText from '@/components/MarkedText.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import QueryState from '@/components/QueryState.vue';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import {
     Table,
@@ -27,9 +29,20 @@ import { useSave } from '@/composables/useSave.ts';
 import { countText, numberText } from '@/format.ts';
 import { bangSorts } from '../../../contracts/bangs.ts';
 
+const labels = {
+    trigger: 'Bang',
+    name: 'Name',
+    domain: 'Page',
+    category: 'Category',
+    subcategory: 'Subcategory',
+    popularity: 'Popularity',
+};
+
 const { account } = useLogin();
 const { save, busy } = useSave();
-const list = useListAddress(bangSorts, 'asc', () => 100);
+const list = useListAddress(bangSorts, 'desc', () => 100);
+const isWide = useMediaQuery('(min-width: 768px)');
+const names = Object.entries(labels);
 const query = useQuery({
     queryKey: ['bangs', list.query],
     queryFn: () => readResponse(api.bangs.$get({ query: list.query.value })),
@@ -50,15 +63,13 @@ async function preparePreviews() {
                 label="Search built-in bangs"
                 @search="list.show({ q: $event })"
             />
-            <Button
+            <IconButton
                 v-if="account?.isAdmin"
-                variant="outline"
-                size="icon"
-                aria-label="Prepare all previews"
+                label="Prepare all previews"
                 :disabled="busy"
                 @click="preparePreviews"
                 ><Images
-            /></Button>
+            /></IconButton>
         </template>
     </PageHeader>
     <QueryState v-slot="{ data }" :query="query">
@@ -67,14 +78,14 @@ async function preparePreviews() {
                 ><EmptyTitle>Nothing found for “{{ list.q.value }}”</EmptyTitle></EmptyHeader
             >
         </Empty>
-        <div v-else class="rounded-lg border">
-            <Table class="2xl:table-fixed">
+        <div v-else-if="isWide" class="rounded-lg border">
+            <Table>
                 <TableHeader>
-                    <TableRow>
-                        <ListHeading label="Bang" sort="trigger" :list="list" />
-                        <ListHeading label="Name" sort="name" :list="list" />
-                        <ListHeading label="Page" sort="domain" :list="list" />
-                        <TableHead>Address</TableHead>
+                    <TableRow class="hover:bg-transparent">
+                        <ListHeading label="Bang" sort="trigger" :list="list" class="w-1/5" />
+                        <ListHeading label="Name" sort="name" :list="list" class="w-1/5" />
+                        <ListHeading label="Page" sort="domain" :list="list" class="w-1/5" />
+                        <TableHead class="text-muted-foreground w-2/5">Address</TableHead>
                         <ListHeading label="Category" sort="category" :list="list" />
                         <ListHeading label="Subcategory" sort="subcategory" :list="list" />
                         <ListHeading label="Popularity" sort="popularity" :list="list" />
@@ -82,7 +93,7 @@ async function preparePreviews() {
                 </TableHeader>
                 <TableBody>
                     <TableRow v-for="bang in data.rows" :key="bang.trigger">
-                        <TableCell class="whitespace-normal"
+                        <TableCell class="min-w-32 whitespace-normal"
                             ><span class="flex flex-wrap gap-1"
                                 ><Badge
                                     v-for="trigger in [bang.trigger, ...bang.aliases]"
@@ -91,29 +102,51 @@ async function preparePreviews() {
                                     class="font-mono"
                                     ><MarkedText :text="trigger" :q="list.q.value" /></Badge></span
                         ></TableCell>
-                        <TableCell class="max-w-60 truncate"
+                        <TableCell class="max-w-0 min-w-36 truncate font-medium"
                             ><MarkedText :text="bang.name" :q="list.q.value"
                         /></TableCell>
-                        <TableCell class="max-w-60 truncate"
+                        <TableCell class="text-muted-foreground max-w-0 min-w-36 truncate"
                             ><UrlLink
                                 :url="`https://${bang.domain}`"
                                 :text="bang.domain"
                                 :q="list.q.value"
                         /></TableCell>
                         <TableCell
-                            class="text-muted-foreground max-w-72 truncate font-mono text-xs"
+                            class="text-muted-foreground max-w-0 min-w-36 truncate font-mono text-xs"
                             :title="bang.url"
                             ><MarkedText :text="bang.url" :q="list.q.value"
                         /></TableCell>
-                        <TableCell>{{ bang.category }}</TableCell>
-                        <TableCell>{{ bang.subcategory }}</TableCell>
-                        <TableCell class="tabular-nums">{{
+                        <TableCell class="text-muted-foreground">{{ bang.category }}</TableCell>
+                        <TableCell class="text-muted-foreground">{{ bang.subcategory }}</TableCell>
+                        <TableCell class="text-muted-foreground tabular-nums">{{
                             numberText(bang.popularity)
                         }}</TableCell>
                     </TableRow>
                 </TableBody>
             </Table>
         </div>
+        <template v-else>
+            <div class="mb-3 flex"><ListSort :list="list" :names="names" /></div>
+            <ul class="divide-y rounded-lg border text-sm">
+                <li
+                    v-for="bang in data.rows"
+                    :key="bang.trigger"
+                    class="grid grid-cols-1 gap-1 px-3 py-2"
+                >
+                    <span class="truncate font-medium"
+                        ><MarkedText :text="bang.name" :q="list.q.value"
+                    /></span>
+                    <span class="text-muted-foreground flex items-center gap-2"
+                        ><Badge variant="secondary" class="font-mono"
+                            ><MarkedText :text="bang.trigger" :q="list.q.value" /></Badge
+                        ><UrlLink
+                            :url="`https://${bang.domain}`"
+                            :text="bang.domain"
+                            :q="list.q.value"
+                    /></span>
+                </li>
+            </ul>
+        </template>
         <ListFooter
             :page="list.page.value"
             :pages="data.pages"

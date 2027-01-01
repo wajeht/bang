@@ -2,7 +2,7 @@
 import { Images } from '@lucide/vue';
 import { toast } from 'vue-sonner';
 import { api } from '@/api.ts';
-import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useSave } from '@/composables/useSave.ts';
 import { countText } from '@/format.ts';
 import type { PreviewSection } from '../../../contracts/previews.ts';
@@ -16,12 +16,7 @@ async function prepare() {
 }
 </script>
 <template>
-    <Button
-        variant="outline"
-        size="icon"
-        aria-label="Prepare all previews"
-        :disabled="busy"
-        @click="prepare"
-        ><Images
-    /></Button>
+    <DropdownMenuItem :disabled="busy" @select="prepare"
+        ><Images />Prepare all previews</DropdownMenuItem
+    >
 </template>

@@ -5,7 +5,7 @@ import { api } from '@/api.ts';
 import Checklist from '@/components/Checklist.vue';
 import FormDialog from '@/components/FormDialog.vue';
 import FormField from '@/components/FormField.vue';
-import { Button } from '@/components/ui/button';
+import IconButton from '@/components/IconButton.vue';
 import { Input } from '@/components/ui/input';
 import { useLogin } from '@/composables/useLogin.ts';
 import { useSave } from '@/composables/useSave.ts';
@@ -16,7 +16,7 @@ const { account } = useLogin();
 const { save, busy } = useSave();
 const open = ref(false);
 const shown = ref<readonly string[]>([]);
-const perPage = ref(10);
+const perPage = ref(25);
 
 function start() {
     const preferences = account.value?.preferences[props.section];
@@ -40,9 +40,7 @@ async function submit() {
 }
 </script>
 <template>
-    <Button variant="outline" size="icon" aria-label="Customize the list" @click="start"
-        ><Settings2
-    /></Button>
+    <IconButton label="Customize the list" @click="start"><Settings2 /></IconButton>
     <FormDialog
         v-model:open="open"
         title="Customize the list"

@@ -41,6 +41,8 @@ function edit(group?: TabGroup) {
         :list="list"
         :query="query"
         :labels="labels"
+        :widths="{ title: 'w-1/3', trigger: 'w-1/3', itemCount: 'w-1/3' }"
+        :brief="['trigger']"
         :name-of="(group) => group.title"
         :remove-rows="(ids) => api.tabs.$delete({ json: { ids } })"
         previews="tabs"
@@ -50,7 +52,14 @@ function edit(group?: TabGroup) {
         <template #empty
             >Create a group, add pages to it, then open all of them with its trigger.</template
         >
-        <template #cell-title="{ row, q }"><MarkedText :text="row.title" :q="q" /></template>
+        <template #cell-title="{ row, q }"
+            ><RouterLink
+                v-if="row.itemCount"
+                :to="`/tabs/${row.id}/launch`"
+                class="underline-offset-4 hover:underline"
+                ><MarkedText :text="row.title" :q="q" /></RouterLink
+            ><MarkedText v-else :text="row.title" :q="q"
+        /></template>
         <template #cell-trigger="{ row, q }"
             ><Badge variant="secondary" class="font-mono"
                 ><MarkedText :text="row.trigger" :q="q" /></Badge

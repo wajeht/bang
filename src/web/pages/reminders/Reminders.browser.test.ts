@@ -24,7 +24,8 @@ test('reminders are created, changed and turned into bookmarks', async ({ page }
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(row).toContainText('Weekly at 6:30 PM');
 
-    await page.getByRole('button', { name: 'Reschedule repeating reminders' }).click();
+    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: 'Reschedule repeating reminders' }).click();
     await page.getByRole('button', { name: 'Reschedule', exact: true }).click();
     await expect(page.getByText('Rescheduled 1 reminder')).toBeVisible();
     await expect(row).toContainText('Weekly at 9:00 AM');

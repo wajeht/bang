@@ -13,7 +13,7 @@ const sizes = computed(() =>
 </script>
 <template>
     <div
-        v-if="total > 10"
+        v-if="pages > 1 || total > 25"
         class="text-muted-foreground mt-4 flex flex-wrap items-center justify-between gap-3 text-sm"
     >
         <label class="flex items-center gap-2"

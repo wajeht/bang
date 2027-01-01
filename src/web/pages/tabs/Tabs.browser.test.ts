@@ -24,7 +24,7 @@ test('a tab group gets pages and opens them together', async ({ page, context })
     await expect(page).toHaveURL('/');
 
     await page.goto('/tabs?q=robots');
-    await expect(page.getByRole('link', { name: 'robots.txt' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'robots.txt', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'healthz' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Delete robots.txt' }).click();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
