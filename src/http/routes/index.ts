@@ -9,12 +9,20 @@ import { createBookmarksRoutes } from './bookmarks/index.ts';
 import { createCommandRoutes } from './command/index.ts';
 import { createDataRoutes } from './data/index.ts';
 import { createHealthRoutes } from './health/index.ts';
-import { apiErrorHandler, rejectApiKeys, requestLogger, requireUser } from './middleware.ts';
+import {
+    apiErrorHandler,
+    rejectApiKeys,
+    requestLogger,
+    requireAdmin,
+    requireUser,
+} from './middleware.ts';
 import { createNotesRoutes } from './notes/index.ts';
 import { createPreviewsRoutes } from './previews/index.ts';
 import { createRemindersRoutes } from './reminders/index.ts';
+import { createSearchRoutes } from './search/index.ts';
 import { createSiteRoutes } from './site/index.ts';
 import { createTabsRoutes } from './tabs/index.ts';
+import { createUsersRoutes } from './users/index.ts';
 
 export function createApi(context: AppContext) {
     const checkOrigin = csrf();
@@ -32,10 +40,13 @@ export function createApi(context: AppContext) {
         .route('/notes', createNotesRoutes(context))
         .route('/previews', createPreviewsRoutes(context))
         .route('/reminders', createRemindersRoutes(context))
+        .route('/search', createSearchRoutes(context))
         .route('/tabs', createTabsRoutes(context))
         .use('/account/*', rejectApiKeys)
         .use('/api-keys/*', rejectApiKeys)
+        .use('/users/*', rejectApiKeys, requireAdmin)
         .route('/account', createAccountRoutes(context))
         .route('/account', createDataRoutes(context))
-        .route('/api-keys', createApiKeysRoutes(context));
+        .route('/api-keys', createApiKeysRoutes(context))
+        .route('/users', createUsersRoutes(context));
 }

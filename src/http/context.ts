@@ -15,10 +15,11 @@ import { createHealthRepository, createHealthService } from './routes/health/ind
 import { createNotesRepository, createNotesService } from './routes/notes/index.ts';
 import { createPreviewsRepository, createPreviewsService } from './routes/previews/index.ts';
 import { createRemindersRepository, createRemindersService } from './routes/reminders/index.ts';
+import { createSearchRepository, createSearchService } from './routes/search/index.ts';
 import { createSiteRepository, createSiteService } from './routes/site/index.ts';
 import { createTabsRepository, createTabsService } from './routes/tabs/index.ts';
 import { createTriggers } from './routes/triggers.ts';
-import { createUsersRepository } from './routes/users/index.ts';
+import { createUsersRepository, createUsersService } from './routes/users/index.ts';
 
 interface ContextOptions {
     readonly databaseFile: string;
@@ -42,7 +43,7 @@ export function createContext({
     logger = createLogger(),
 }: ContextOptions) {
     const db = openDatabase(databaseFile);
-    const users = createUsersRepository(db);
+    const people = createUsersRepository(db);
     const triggers = createTriggers(db);
     const site = createSiteService({ repository: createSiteRepository(db), captcha, appUrl });
     const actions = createActionsService({
@@ -73,14 +74,14 @@ export function createContext({
         site,
         auth: createAuthService({
             repository: createAuthRepository(db),
-            users,
+            users: people,
             site,
             mailer,
             captcha,
             appUrl,
             adminEmail,
         }),
-        account: createAccountService({ repository: createAccountRepository(db), users }),
+        account: createAccountService({ repository: createAccountRepository(db), users: people }),
         actions,
         apiKeys: createApiKeysService({ repository: createApiKeysRepository(db) }),
         bookmarks,
@@ -89,7 +90,16 @@ export function createContext({
         notes,
         previews: createPreviewsService({ repository: createPreviewsRepository(db), previews }),
         reminders,
+        search: createSearchService({
+            repository: createSearchRepository(db),
+            actions,
+            bookmarks,
+            notes,
+            reminders,
+            tabs,
+        }),
         tabs,
+        users: createUsersService({ repository: people }),
         close: () => db.$client.close(),
     };
 }
