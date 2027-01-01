@@ -79,11 +79,14 @@ useEventListener('keydown', (event) => {
         </main>
         <footer
             v-if="site?.showFooter"
-            class="text-muted-foreground border-t text-sm"
+            class="text-muted-foreground text-sm"
             :class="{ 'max-md:hidden': account }"
         >
-            <nav aria-label="Footer" class="frame flex flex-wrap gap-x-6 gap-y-2 py-5">
-                <span class="mr-auto"
+            <nav
+                aria-label="Footer"
+                class="frame flex flex-wrap justify-center gap-x-6 gap-y-2 py-5"
+            >
+                <span
                     >Made by
                     <a href="https://github.com/wajeht" target="_blank" rel="noreferrer"
                         >@wajeht</a
