@@ -1,0 +1,28 @@
+{
+    "app": "apps/bang",
+    "service": "bang",
+    "check": ["check"],
+    "build": "build",
+    "browser": "test:browser",
+    "image": {
+        "base": "gcr.io/distroless/base-debian12@sha256:fabbf1c0c357a3d42550111351daed089b20a2c954df13ee2fcff60602515e84",
+        "binary": "dist/bang",
+        "dest": "/usr/local/bin/bang",
+        "dirs": ["/data"],
+        "user": "1000:1000",
+        "expose": [80],
+        "env": {
+            "NODE_ENV": "production",
+            "HOST": "0.0.0.0",
+            "DATABASE_FILE": "/data/db.sqlite"
+        },
+        "cmd": ["bang"],
+        "healthcheck": {
+            "cmd": ["CMD", "bang", "healthcheck"],
+            "interval": 30,
+            "timeout": 5,
+            "startPeriod": 10,
+            "retries": 3
+        }
+    }
+}
