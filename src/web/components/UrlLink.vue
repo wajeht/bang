@@ -35,7 +35,7 @@ const screenshot = computed(
                     alt=""
                     loading="lazy"
                     referrerpolicy="no-referrer"
-                    class="size-4 shrink-0 rounded-sm grayscale"
+                    class="size-4 shrink-0 rounded-sm"
                 />
                 <span :class="{ truncate: !plain }"><MarkedText :text="text ?? url" :q="q" /></span>
             </a>
@@ -45,7 +45,7 @@ const screenshot = computed(
                 :src="screenshot"
                 :alt="`Preview of ${url}`"
                 referrerpolicy="no-referrer"
-                class="bg-muted aspect-16/10 w-full object-cover object-top text-xs grayscale"
+                class="bg-muted aspect-16/10 w-full object-cover object-top text-xs"
             />
         </HoverCardContent>
     </HoverCard>
