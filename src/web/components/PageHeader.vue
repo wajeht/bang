@@ -10,8 +10,10 @@ const props = defineProps<{
     count?: number;
     /** The page this one belongs to. */
     back?: { label: string; to: RouteLocationRaw };
+    /** Heads a part of a page, which has its own title. */
+    isSection?: boolean;
 }>();
-usePageTitle(() => props.title);
+if (!props.isSection) usePageTitle(() => props.title);
 </script>
 <template>
     <header class="mb-5">
@@ -23,14 +25,18 @@ usePageTitle(() => props.title);
         >
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0">
-                <h1 class="text-2xl font-semibold tracking-tight wrap-break-word">
+                <component
+                    :is="isSection ? 'h2' : 'h1'"
+                    class="font-semibold tracking-tight wrap-break-word"
+                    :class="isSection ? 'text-base' : 'text-2xl'"
+                >
                     {{ title
                     }}<span
                         v-if="count !== undefined"
                         class="text-muted-foreground ml-2 font-normal"
                         >{{ numberText(count) }}</span
                     >
-                </h1>
+                </component>
                 <div v-if="$slots.default" class="text-muted-foreground mt-1 text-sm"><slot /></div>
             </div>
             <div v-if="$slots.actions" class="flex flex-wrap items-center gap-2">

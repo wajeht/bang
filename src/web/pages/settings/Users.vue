@@ -11,11 +11,11 @@ const labels = {
     username: 'Username',
     email: 'Email',
     isAdmin: 'Admin',
-    verifiedAt: 'Email confirmed',
+    verifiedAt: 'Confirmed',
     createdAt: 'Created',
 };
 
-const { dateTime } = useDates();
+const { date } = useDates();
 const list = useList('users', userSorts);
 const query = useQuery({
     queryKey: ['users', list.query],
@@ -25,8 +25,9 @@ const query = useQuery({
 </script>
 <template>
     <ListPage
+        is-section
         title="Users"
-        text="Everyone with an account. Deleting one also deletes what belongs to it."
+        text="Deleting one also deletes what belongs to it."
         noun="user"
         :list="list"
         :query="query"
@@ -41,8 +42,8 @@ const query = useQuery({
         <template #cell-email="{ row, q }"><MarkedText :text="row.email" :q="q" /></template>
         <template #cell-isAdmin="{ row }">{{ row.isAdmin ? 'Yes' : '' }}</template>
         <template #cell-verifiedAt="{ row }">{{
-            row.verifiedAt ? dateTime(row.verifiedAt) : 'No'
+            row.verifiedAt ? date(row.verifiedAt) : 'No'
         }}</template>
-        <template #cell-createdAt="{ row }">{{ dateTime(row.createdAt) }}</template>
+        <template #cell-createdAt="{ row }">{{ date(row.createdAt) }}</template>
     </ListPage>
 </template>

@@ -43,6 +43,8 @@ import PreviewsItem from './PreviewsItem.vue';
 
 const props = defineProps<{
     title: string;
+    /** Is a part of another page. */
+    isSection?: boolean;
     text: string;
     /** What one row is called. */
     noun: string;
@@ -166,7 +168,7 @@ watch(
 );
 </script>
 <template>
-    <PageHeader :title="title" :count="query.data.value?.total">
+    <PageHeader :title="title" :is-section="isSection" :count="query.data.value?.total">
         {{ text }} <UsageDialog />
         <template #actions>
             <Button v-if="chosen.length" variant="outline" :disabled="busy" @click="remove(chosen)"

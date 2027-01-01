@@ -60,7 +60,7 @@ test('@ opens pages and searches lists', async () => {
     expect(await open(client, '@n')).toBe('/notes');
     expect(await open(client, '@Notes a & b')).toBe('/notes?q=a%20%26%20b');
     expect(await open(client, '@s')).toBe('/settings');
-    expect(await open(client, '@u ana')).toBe('/admin/users?q=ana');
+    expect(await open(client, '@u ana')).toBe('/settings/users?q=ana');
     expect(await open(client, '@bgh')).toBe('https://github.com/wajeht/bang');
     expect(await open(client, '!find a & b')).toBe('/search?q=a%20%26%20b');
 });
