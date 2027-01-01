@@ -9,20 +9,20 @@ jobs:
     check:
         name: Test
         if: forgejo.event.ref != 'refs/heads/main'
-        uses: wajeht/workflows/.forgejo/workflows/bun.yml@09d6d8241d88abd3bfd16933cd2f06fca923cdac
+        uses: wajeht/workflows/.forgejo/workflows/bun.yml@19ef190504b6fd6f7c08a804545de0b653bc2358
         with:
-            scripts: check
+            scripts: typecheck lint format:check test
 
     browser:
         name: Browser
         if: forgejo.event.ref != 'refs/heads/main'
-        uses: wajeht/workflows/.forgejo/workflows/bun-playwright.yml@09d6d8241d88abd3bfd16933cd2f06fca923cdac
+        uses: wajeht/workflows/.forgejo/workflows/bun-playwright.yml@19ef190504b6fd6f7c08a804545de0b653bc2358
         with:
             scripts: test:browser
 
     image:
         if: forgejo.event.ref == 'refs/heads/main'
-        uses: wajeht/workflows/.forgejo/workflows/docker.yml@09d6d8241d88abd3bfd16933cd2f06fca923cdac
+        uses: wajeht/workflows/.forgejo/workflows/docker.yml@19ef190504b6fd6f7c08a804545de0b653bc2358
         with:
             publish: true
         secrets:
@@ -31,9 +31,9 @@ jobs:
     deploy:
         needs: image
         if: forgejo.event.ref == 'refs/heads/main'
-        uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/deploy.yml@19cd643386a272104b20340cb71d504732b94ce4
+        uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/deploy.yml@b17c2df6d68fb737bfd333dfaed939395b4c5005
         with:
-            scripts-ref: 19cd643386a272104b20340cb71d504732b94ce4
+            scripts-ref: b17c2df6d68fb737bfd333dfaed939395b4c5005
             app-path: apps/bang
             service-name: bang
             digest: ${{ needs.image.outputs.digest }}
