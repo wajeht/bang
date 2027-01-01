@@ -8,6 +8,7 @@ import { createActionsRepository, createActionsService } from './routes/actions/
 import { createAuthRepository, createAuthService } from './routes/auth/index.ts';
 import { createBookmarksRepository, createBookmarksService } from './routes/bookmarks/index.ts';
 import { createHealthRepository, createHealthService } from './routes/health/index.ts';
+import { createNotesRepository, createNotesService } from './routes/notes/index.ts';
 import { createPreviewsRepository, createPreviewsService } from './routes/previews/index.ts';
 import { createSiteRepository, createSiteService } from './routes/site/index.ts';
 import { createTabsRepository, createTabsService } from './routes/tabs/index.ts';
@@ -64,6 +65,7 @@ export function createContext({
             titles,
             previews,
         }),
+        notes: createNotesService({ repository: createNotesRepository(db) }),
         previews: createPreviewsService({ repository: createPreviewsRepository(db), previews }),
         tabs: createTabsService({ repository: createTabsRepository(db), triggers, previews }),
         close: () => db.$client.close(),
