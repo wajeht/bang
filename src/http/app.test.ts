@@ -26,6 +26,41 @@ test('unknown API paths answer with JSON', async () => {
     expect(await response.json()).toEqual({ error: 'Not found' });
 });
 
+test('an unexpected error is reported without details for the visitor', async () => {
+    const { signIn, context, alerts } = setupApp();
+    const client = await signIn();
+    context.notes.create = () => {
+        throw new TypeError('broken');
+    };
+    const note = { title: 'x', content: 'x' };
+    expect(await client.error('notes?a=1', 'POST', note)).toBe(
+        'Something went wrong. Please try again.',
+    );
+    expect(alerts.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+            path: '/api/notes',
+            user: 'ana@example.com',
+            query: { a: '1' },
+            body: note,
+            error: expect.any(TypeError),
+        }),
+    );
+});
+
+test('trying too many passwords stops', async () => {
+    const client = setupApp().createClient();
+    const confirm = () => client.status('auth/login/confirm', 'POST', { token: 'x' });
+    for (let attempt = 0; attempt < 30; attempt += 1) expect(await confirm()).toBe(400);
+    expect(await confirm()).toBe(429);
+    expect(await client.status('site')).toBe(200);
+});
+
+test('only admins see the metrics', async () => {
+    const { signIn } = setupApp();
+    expect(await (await signIn('admin')).get('metrics')).toMatchObject({ bun: Bun.version });
+    expect(await (await signIn()).status('metrics')).toBe(403);
+});
+
 test('pages get the app, and only hashed assets are cached', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'bang-'));
     onTestFinished(() => rmSync(directory, { recursive: true }));

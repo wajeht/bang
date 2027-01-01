@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
-export const previewRequest = z.strictObject({
-    section: z.enum(['actions', 'bookmarks', 'tabs', 'reminders']),
-});
+const sections = ['actions', 'bookmarks', 'tabs', 'reminders'] as const;
+export type PreviewSection = (typeof sections)[number];
+
+export const previewRequest = z.strictObject({ section: z.enum(sections) });

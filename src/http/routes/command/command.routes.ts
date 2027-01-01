@@ -1,18 +1,12 @@
-import { getConnInfo } from '@hono/bun';
 import { Hono, type Context } from 'hono';
 import { setCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import { commandRequest, noticeCookie, type Notice } from '../../../contracts/command.ts';
 import type { AppContext } from '../../context.ts';
+import { clientAddress } from '../address.ts';
 import { findViewer } from '../middleware.ts';
 import { jsonBody } from '../validate.ts';
 import { createVisitors } from './visitors.ts';
-
-/** The proxy in front adds the address it saw at the end. */
-function clientAddress(c: Context) {
-    const forwarded = c.req.header('X-Forwarded-For')?.split(',').at(-1)?.trim();
-    return forwarded || (c.env ? getConnInfo(c).remote.address : undefined) || 'unknown';
-}
 
 const goBack = '<!doctype html><title>Done</title><script src="/back.js"></script>';
 

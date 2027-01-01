@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'crypto';
 import type { Captcha } from '../../captcha.ts';
 import { rejectInvalid } from '../../errors.ts';
+import type { Logger } from '../../logger.ts';
 import type { Mailer } from '../../mailer.ts';
 import type { SiteService } from '../site/site.service.ts';
 import type { User, UsersRepository } from '../users/users.repository.ts';
@@ -24,6 +25,7 @@ interface Options {
     readonly site: SiteService;
     readonly mailer: Mailer;
     readonly captcha: Captcha;
+    readonly logger: Logger;
     readonly appUrl: string;
     readonly adminEmail: string;
 }
@@ -34,6 +36,7 @@ export function createAuthService({
     site,
     mailer,
     captcha,
+    logger,
     appUrl,
     adminEmail,
 }: Options) {
@@ -59,7 +62,32 @@ export function createAuthService({
     }
 
     return {
-        createLink,
+        /** Anyone who signed up a week ago and never opened a link gets another one. */
+        async remindUnverified() {
+            const { name, url } = site.get();
+            const people = users.unverifiedSince(Date.now() - 7 * 86_400_000);
+            for (const { id, email, username } of people) {
+                try {
+                    await mailer.send({
+                        fromName: name,
+                        to: email,
+                        subject: `Verify your ${name} account`,
+                        text: `Hello ${username},
+
+You haven’t verified your ${name} account yet. Open this link to do so:
+${createLink(id, '/actions')}
+
+It works once and expires in ${linkMinutes} minutes. If you didn’t create an account, ignore this email.
+
+--
+${name}
+${url}`,
+                    });
+                } catch (error) {
+                    logger.error('verification.failed', { userId: id, reason: String(error) });
+                }
+            }
+        },
         /** Signing in for the first time creates the account. */
         async sendLink({ email, next, captcha: answer }: LoginRequest) {
             if (!(await captcha.isValid(answer))) rejectInvalid('Solve the captcha again.');
