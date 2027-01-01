@@ -20,5 +20,5 @@ commit messages and a matching PR title, such as `feat: add snoozing for reminde
 Run `bun run check`, and `bun run test:browser` after changing the web app. Include relevant test
 results in the PR description.
 
-[Walker](https://walker.jaw.dev) runs these checks and the browser tests on every pull request.
-Merging into `main` runs them again, then builds and deploys the image.
+[CI](../.forgejo/workflows/ci.yml) runs these checks and the browser tests on every pull request.
+Merging into `main` builds and deploys the image.
