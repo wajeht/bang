@@ -1,10 +1,10 @@
-import type { Alerts } from './alerts.ts';
-import type { Captcha } from './captcha.ts';
+import type { Alerts } from './clients/alerts.ts';
+import type { Captcha } from './clients/captcha.ts';
 import { openDatabase } from './db/index.ts';
 import { createLogger, type Logger } from './logger.ts';
-import type { Mailer } from './mailer.ts';
-import type { PageTitles } from './page-titles.ts';
-import type { Previews } from './previews.ts';
+import type { Mailer } from './clients/mailer.ts';
+import type { PageTitles } from './clients/page-titles.ts';
+import type { Previews } from './clients/previews.ts';
 import { createAccountRepository, createAccountService } from './routes/account/index.ts';
 import { createActionsRepository, createActionsService } from './routes/actions/index.ts';
 import { createApiKeysRepository, createApiKeysService } from './routes/api-keys/index.ts';

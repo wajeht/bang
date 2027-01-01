@@ -1,4 +1,4 @@
-import { escapeHtml } from '../../html.ts';
+import { escapeHtml } from '../../utils/html.ts';
 
 interface Bookmark {
     readonly url: string;

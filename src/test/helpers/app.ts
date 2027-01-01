@@ -2,7 +2,7 @@ import { onTestFinished, vi } from 'bun:test';
 import { createApp } from '../../http/app.ts';
 import { createContext } from '../../http/context.ts';
 import { users } from '../../http/db/schema.ts';
-import type { Mail } from '../../http/mailer.ts';
+import type { Mail } from '../../http/clients/mailer.ts';
 
 export const adminEmail = 'admin@example.com';
 

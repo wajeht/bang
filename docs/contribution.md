@@ -5,6 +5,8 @@ Start with the [development guide](./development.md).
 ## Code organization
 
 - Keep each feature and its tests together.
+- In `src/http`, keep only what starts and connects the app. Code that talks to other services
+  goes into [clients](../src/http/clients), and small helpers go into [utils](../src/http/utils).
 - Pass dependencies into factory functions. Wire them in the
   [server context](../src/http/context.ts).
 - Share request and response types through [contracts](../src/contracts).

@@ -1,5 +1,5 @@
 import { createTransport, type SendMailOptions } from 'nodemailer';
-import type { Logger } from './logger.ts';
+import type { Logger } from '../logger.ts';
 
 interface Options {
     readonly host: string;

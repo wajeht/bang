@@ -1,7 +1,7 @@
 import type { PreviewSection } from '../../../contracts/previews.ts';
 import { bangPages } from '../../catalog/list.ts';
 import { rejectConflict, rejectInvalid } from '../../errors.ts';
-import type { Previews } from '../../previews.ts';
+import type { Previews } from '../../clients/previews.ts';
 import type { createPreviewsRepository } from './previews.repository.ts';
 
 const recentMs = 7 * 86_400_000;

@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from 'crypto';
-import type { Captcha } from '../../captcha.ts';
+import type { Captcha } from '../../clients/captcha.ts';
 import { rejectInvalid } from '../../errors.ts';
 import type { Logger } from '../../logger.ts';
-import type { Mailer } from '../../mailer.ts';
+import type { Mailer } from '../../clients/mailer.ts';
 import type { SiteService } from '../site/site.service.ts';
 import type { User, UsersRepository } from '../users/users.repository.ts';
 import type { createAuthRepository } from './auth.repository.ts';

@@ -7,10 +7,10 @@ import type {
     Schedule,
 } from '../../../contracts/reminders.ts';
 import { rejectInvalid, rejectMissing } from '../../errors.ts';
-import { escapeHtml } from '../../html.ts';
+import { escapeHtml } from '../../utils/html.ts';
 import type { Logger } from '../../logger.ts';
-import type { Mailer } from '../../mailer.ts';
-import type { PageTitles } from '../../page-titles.ts';
+import type { Mailer } from '../../clients/mailer.ts';
+import type { PageTitles } from '../../clients/page-titles.ts';
 import type { SiteService } from '../site/site.service.ts';
 import type { User } from '../users/users.repository.ts';
 import type { Reminder, RemindersRepository } from './reminders.repository.ts';

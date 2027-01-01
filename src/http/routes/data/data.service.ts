@@ -6,9 +6,9 @@ import type {
     RemovableSection,
 } from '../../../contracts/data.ts';
 import { dataSections } from '../../../contracts/data.ts';
-import type { Mailer } from '../../mailer.ts';
+import type { Mailer } from '../../clients/mailer.ts';
 import type { BookmarksService } from '../bookmarks/bookmarks.service.ts';
-import { fileName } from '../download.ts';
+import { fileName } from '../../utils/download.ts';
 import type { SiteService } from '../site/site.service.ts';
 import type { User } from '../users/users.repository.ts';
 import { requireHiddenPassword } from '../viewer.ts';

@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { apiKey } from '../../../contracts/account.ts';
 import type { AppContext } from '../../context.ts';
-import { idParam } from '../id.ts';
+import { idParam } from '../../utils/id.ts';
 import type { UserEnv } from '../middleware.ts';
 import { jsonBody } from '../validate.ts';
 
