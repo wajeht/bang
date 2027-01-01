@@ -5,6 +5,7 @@ import { ref } from 'vue';
 import { api, readResponse } from '@/api.ts';
 import ListPage from '@/components/list/ListPage.vue';
 import MarkedText from '@/components/MarkedText.vue';
+import RowMarks from '@/components/RowMarks.vue';
 import TabPicker from '@/components/TabPicker.vue';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -26,7 +27,6 @@ const labels = {
     usageCount: 'Used',
     lastUsedAt: 'Last used',
     createdAt: 'Created',
-    hidden: 'Hidden',
 };
 
 const { account } = useLogin();
@@ -62,6 +62,8 @@ function toggleHidden({ id, hidden }: Action) {
         :list="list"
         :query="query"
         :labels="labels"
+        :widths="{ name: 'w-2/5', url: 'w-3/5' }"
+        :brief="['trigger', 'url']"
         :name-of="(action) => action.name"
         :remove-rows="(ids) => api.actions.$delete({ json: { ids } })"
         has-hidden
@@ -72,7 +74,14 @@ function toggleHidden({ id, hidden }: Action) {
         <template #empty
             >Type <code>!add trigger https://example.com</code> in the search box, or</template
         >
-        <template #cell-name="{ row, q }"><MarkedText :text="row.name" :q="q" /></template>
+        <template #cell-name="{ row, q }"
+            ><RowMarks :row="row" /><UrlLink
+                v-if="row.type === 'redirect'"
+                :url="row.url"
+                :text="row.name"
+                :q="q"
+                plain /><MarkedText v-else :text="row.name" :q="q"
+        /></template>
         <template #cell-trigger="{ row, q }"
             ><Badge variant="secondary" class="font-mono"
                 ><MarkedText :text="row.trigger" :q="q" /></Badge
@@ -86,7 +95,6 @@ function toggleHidden({ id, hidden }: Action) {
             row.lastUsedAt ? dateTime(row.lastUsedAt) : 'Never'
         }}</template>
         <template #cell-createdAt="{ row }">{{ dateTime(row.createdAt) }}</template>
-        <template #cell-hidden="{ row }">{{ row.hidden ? 'Yes' : 'No' }}</template>
         <template #menu="{ row }">
             <DropdownMenuItem @select="edit(row)"><Pencil />Edit</DropdownMenuItem>
             <DropdownMenuItem @select="tabPage = { title: row.name, url: row.url }"

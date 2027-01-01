@@ -23,11 +23,12 @@ function toggle() {
 }
 </script>
 <template>
-    <TableHead :aria-sort="sort ? ariaSort : undefined">
+    <TableHead class="text-muted-foreground" :aria-sort="sort ? ariaSort : undefined">
         <button
             v-if="sort"
             type="button"
             class="hover:text-foreground group -mx-1 inline-flex cursor-pointer items-center gap-1 rounded-sm px-1"
+            :class="{ 'text-foreground': isSorted }"
             @click="toggle"
         >
             {{ label }}

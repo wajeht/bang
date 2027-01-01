@@ -3,7 +3,13 @@ import { computed } from 'vue';
 import MarkedText from './MarkedText.vue';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from './ui/hover-card';
 
-const props = defineProps<{ url: string; text?: string; q?: string }>();
+const props = defineProps<{
+    url: string;
+    text?: string;
+    q?: string;
+    /** Flows like text, without the icon of the page. */
+    plain?: boolean;
+}>();
 const favicon = computed(
     () => 'https://favicon.jaw.dev/?url=' + encodeURIComponent(new URL(props.url).hostname),
 );
@@ -18,16 +24,20 @@ const screenshot = computed(
                 :href="url"
                 target="_blank"
                 rel="noreferrer"
-                class="inline-flex max-w-full min-w-0 items-center gap-2 align-middle underline-offset-4 hover:underline"
+                class="underline-offset-4 hover:underline"
+                :class="{
+                    'inline-flex max-w-full min-w-0 items-center gap-2 align-middle': !plain,
+                }"
             >
                 <img
+                    v-if="!plain"
                     :src="favicon"
                     alt=""
                     loading="lazy"
                     referrerpolicy="no-referrer"
                     class="size-4 shrink-0 rounded-sm grayscale"
                 />
-                <span class="truncate"><MarkedText :text="text ?? url" :q="q" /></span>
+                <span :class="{ truncate: !plain }"><MarkedText :text="text ?? url" :q="q" /></span>
             </a>
         </HoverCardTrigger>
         <HoverCardContent class="w-80 overflow-hidden p-0" side="bottom" align="start">

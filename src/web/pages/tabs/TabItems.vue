@@ -2,7 +2,6 @@
 import { Pencil, Plus, Trash2 } from '@lucide/vue';
 import { ref } from 'vue';
 import { api } from '@/api.ts';
-import MarkedText from '@/components/MarkedText.vue';
 import { Button } from '@/components/ui/button';
 import UrlLink from '@/components/UrlLink.vue';
 import { useConfirm } from '@/composables/useConfirm.ts';
@@ -39,8 +38,12 @@ async function remove({ id, title }: TabItem) {
             :key="item.id"
             class="flex items-center gap-3 py-1 pr-1 pl-3"
         >
-            <span class="w-2/5 truncate font-medium"><MarkedText :text="item.title" :q="q" /></span>
-            <span class="min-w-0 flex-1"><UrlLink :url="item.url" :q="q" /></span>
+            <span class="w-2/5 truncate font-medium"
+                ><UrlLink :url="item.url" :text="item.title" :q="q" plain
+            /></span>
+            <span class="text-muted-foreground min-w-0 flex-1"
+                ><UrlLink :url="item.url" :q="q"
+            /></span>
             <Button
                 variant="ghost"
                 size="icon-sm"

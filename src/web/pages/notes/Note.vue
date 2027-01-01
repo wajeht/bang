@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { Copy, Pencil, Pin, Trash2 } from '@lucide/vue';
+import { Copy, Pencil, Pin } from '@lucide/vue';
 import { useRouter } from 'vue-router';
 import { api } from '@/api.ts';
 import ActionMenu from '@/components/ActionMenu.vue';
 import Markdown from '@/components/Markdown.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useConfirm } from '@/composables/useConfirm.ts';
 import { useDates } from '@/composables/useDates.ts';
 import { useSave } from '@/composables/useSave.ts';
@@ -54,10 +53,9 @@ async function remove({ id, title }: Note) {
                             ><Pencil />Edit</RouterLink
                         ></Button
                     >
-                    <ActionMenu label="More actions">
-                        <NoteItems :note="note" />
-                        <DropdownMenuItem @select="remove(note)"><Trash2 />Delete</DropdownMenuItem>
-                    </ActionMenu>
+                    <ActionMenu label="More actions" @remove="remove(note)"
+                        ><NoteItems :note="note"
+                    /></ActionMenu>
                 </template>
             </PageHeader>
             <Markdown :text="note.content" />

@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="T extends { id: number }, C extends string">
 import type { UseQueryReturnType } from '@tanstack/vue-query';
+import { useMediaQuery } from '@vueuse/core';
 import { ChevronDown, ChevronRight, Plus, Trash2 } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import type { readResponse } from '@/api.ts';
@@ -9,7 +10,6 @@ import PageHeader from '@/components/PageHeader.vue';
 import QueryState from '@/components/QueryState.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import {
     Empty,
     EmptyContent,
@@ -37,7 +37,9 @@ import ListFooter from './ListFooter.vue';
 import ListHeading from './ListHeading.vue';
 import ListSearch from './ListSearch.vue';
 import ListSettings from './ListSettings.vue';
-import PreviewsButton from './PreviewsButton.vue';
+import ListSort from './ListSort.vue';
+import MoreMenu from './MoreMenu.vue';
+import PreviewsItem from './PreviewsItem.vue';
 
 const props = defineProps<{
     title: string;
@@ -47,6 +49,10 @@ const props = defineProps<{
     list: List;
     query: UseQueryReturnType<Page<T>, Error>;
     labels: Record<C, string>;
+    /** Columns that share the room the others leave, such as `w-1/2`. */
+    widths: Partial<Record<NoInfer<C>, string>>;
+    /** What phones show below the first column. */
+    brief: NoInfer<C>[];
     /** What the server sorts by, where the column is called differently. */
     sorts?: Partial<Record<C, string | undefined>>;
     nameOf: (row: T) => string;
@@ -61,6 +67,8 @@ defineSlots<
     Record<`cell-${C}`, (props: { row: T; q: string }) => unknown> & {
         /** Buttons of this list only. */
         actions?: () => unknown;
+        /** What people rarely do with this list. */
+        more?: () => unknown;
         /** More about a row, which opens below it. */
         details?: (props: { row: T; q: string }) => unknown;
         /** What people can do with a row. */
@@ -80,9 +88,19 @@ const rows = computed<T[]>(() => props.query.data.value?.rows ?? []);
 const usesHidden = computed(() => !!props.hasHidden && !!account.value?.hasHiddenPassword);
 const columns = computed(() => {
     const shown: readonly string[] = account.value?.preferences[props.list.section].columns ?? [];
-    return shown.filter((name) => name !== 'hidden' || usesHidden.value) as C[];
+    return shown as readonly C[];
 });
+const brief = computed(() =>
+    columns.value.filter((column, i) => i > 0 && props.brief.includes(column)),
+);
+const isWide = useMediaQuery('(min-width: 768px)');
 const sortOf = (column: C) => (props.sorts && column in props.sorts ? props.sorts[column] : column);
+const sortNames = computed(() =>
+    (Object.keys(props.labels) as C[]).map((column): [string, string] => [
+        sortOf(column) ?? column,
+        props.labels[column],
+    ]),
+);
 
 const removable = computed(() =>
     rows.value.filter((row) => !props.isRemovable || props.isRemovable(row)),
@@ -100,6 +118,8 @@ function select(row: T, isOn: boolean | 'indeterminate') {
     else ids.delete(row.id);
     selected.value = ids;
 }
+const stateOf = (row: T) =>
+    selected.value.has(row.id) || props.list.id.value === row.id ? 'selected' : undefined;
 function selectAll(isOn: boolean | 'indeterminate') {
     selected.value = new Set(isOn ? removable.value.map((row) => row.id) : []);
 }
@@ -163,8 +183,11 @@ watch(
                 :hidden="list.hidden.value"
                 @show="list.show({ hidden: $event ? 'true' : undefined })"
             />
-            <PreviewsButton v-if="previews" :section="previews" />
             <ListSettings :section="list.section" :labels="labels" />
+            <MoreMenu v-if="$slots.more || previews">
+                <slot name="more" />
+                <PreviewsItem v-if="previews" :section="previews" />
+            </MoreMenu>
             <Button v-if="canCreate" @click="$emit('create')"><Plus />New {{ noun }}</Button>
         </template>
     </PageHeader>
@@ -192,12 +215,11 @@ watch(
             :q="q"
             :remove="(row: T) => remove([row])"
         />
-        <div v-else class="rounded-lg border">
-            <!-- Wide screens give every column the same room. -->
-            <Table class="2xl:table-fixed">
+        <div v-else-if="isWide" class="rounded-lg border">
+            <Table>
                 <TableHeader>
-                    <TableRow>
-                        <TableHead class="w-10 pl-3"
+                    <TableRow class="hover:bg-transparent">
+                        <TableHead class="min-w-11 pl-3"
                             ><Checkbox
                                 aria-label="Select all"
                                 :model-value="allChosen"
@@ -207,6 +229,7 @@ watch(
                         <ListHeading
                             v-for="column in columns"
                             :key="column"
+                            :class="widths[column]"
                             :label="labels[column]"
                             :sort="sortOf(column)"
                             :list="list"
@@ -216,14 +239,7 @@ watch(
                 </TableHeader>
                 <TableBody>
                     <template v-for="row in data.rows" :key="row.id">
-                        <TableRow
-                            :id="`row-${row.id}`"
-                            :data-state="
-                                selected.has(row.id) || list.id.value === row.id
-                                    ? 'selected'
-                                    : undefined
-                            "
-                        >
+                        <TableRow :id="`row-${row.id}`" :data-state="stateOf(row)">
                             <TableCell class="pl-3"
                                 ><Checkbox
                                     v-if="!isRemovable || isRemovable(row)"
@@ -242,25 +258,21 @@ watch(
                                         v-else /></Button
                             ></TableCell>
                             <TableCell
-                                v-for="column in columns"
+                                v-for="(column, i) in columns"
                                 :key="column"
-                                class="max-w-[65vw] truncate md:max-w-sm"
+                                :class="[
+                                    i === 0 ? 'font-medium' : 'text-muted-foreground',
+                                    widths[column] && 'max-w-0 min-w-40 truncate',
+                                ]"
                                 ><slot :name="`cell-${column}`" :row="row" :q="q"
                             /></TableCell>
-                            <TableCell
-                                class="max-md:bg-background py-1 text-right max-md:sticky max-md:right-0"
-                            >
+                            <TableCell class="py-1 text-right">
                                 <ActionMenu
                                     v-if="$slots.menu || !isRemovable || isRemovable(row)"
                                     :label="`Actions for ${nameOf(row)}`"
-                                >
-                                    <slot name="menu" :row="row" />
-                                    <DropdownMenuItem
-                                        v-if="!isRemovable || isRemovable(row)"
-                                        @select="remove([row])"
-                                        ><Trash2 />Delete</DropdownMenuItem
-                                    >
-                                </ActionMenu>
+                                    @remove="remove([row])"
+                                    ><slot name="menu" :row="row"
+                                /></ActionMenu>
                             </TableCell>
                         </TableRow>
                         <TableRow v-if="$slots.details && isOpen(row)" class="hover:bg-transparent">
@@ -274,6 +286,68 @@ watch(
                 </TableBody>
             </Table>
         </div>
+        <template v-else>
+            <div class="mb-3 flex items-center gap-3 pl-3">
+                <Checkbox
+                    aria-label="Select all"
+                    :model-value="allChosen"
+                    @update:model-value="selectAll"
+                />
+                <ListSort :list="list" :names="sortNames" />
+            </div>
+            <ul class="divide-y rounded-lg border text-sm">
+                <li
+                    v-for="row in data.rows"
+                    :id="`row-${row.id}`"
+                    :key="row.id"
+                    :data-state="stateOf(row)"
+                    class="data-[state=selected]:bg-muted"
+                >
+                    <div class="flex items-center gap-3 py-2 pr-1 pl-3">
+                        <Checkbox
+                            v-if="!isRemovable || isRemovable(row)"
+                            :aria-label="`Select ${nameOf(row)}`"
+                            :model-value="selected.has(row.id)"
+                            @update:model-value="select(row, $event)"
+                        />
+                        <div class="grid min-w-0 flex-1 grid-cols-1 gap-1">
+                            <div v-if="columns[0]" class="truncate font-medium">
+                                <slot :name="`cell-${columns[0]}`" :row="row" :q="q" />
+                            </div>
+                            <div
+                                v-if="brief.length"
+                                class="text-muted-foreground flex items-center gap-2"
+                            >
+                                <span
+                                    v-for="column in brief"
+                                    :key="column"
+                                    class="shrink-0 last:min-w-0 last:shrink last:truncate"
+                                    ><slot :name="`cell-${column}`" :row="row" :q="q"
+                                /></span>
+                            </div>
+                        </div>
+                        <Button
+                            v-if="$slots.details"
+                            variant="ghost"
+                            size="icon"
+                            :aria-label="`Details of ${nameOf(row)}`"
+                            :aria-expanded="isOpen(row)"
+                            @click="toggle(row)"
+                            ><ChevronDown v-if="isOpen(row)" /><ChevronRight v-else
+                        /></Button>
+                        <ActionMenu
+                            v-if="$slots.menu || !isRemovable || isRemovable(row)"
+                            :label="`Actions for ${nameOf(row)}`"
+                            @remove="remove([row])"
+                            ><slot name="menu" :row="row"
+                        /></ActionMenu>
+                    </div>
+                    <div v-if="$slots.details && isOpen(row)" class="bg-muted/40 border-t p-3">
+                        <slot name="details" :row="row" :q="q" />
+                    </div>
+                </li>
+            </ul>
+        </template>
         <ListFooter
             :page="list.page.value"
             :pages="data.pages"

@@ -6,6 +6,7 @@ test('everyone can look through the built-in bangs', async () => {
     const first = await visitor.get('bangs');
     expect(first.rows).toHaveLength(100);
     expect(first.total).toBeGreaterThan(10_000);
+    expect(first.rows[0]).toMatchObject({ trigger: '!w', name: 'Wikipedia' });
     expect((await visitor.get('bangs?page=2')).rows[0]).not.toEqual(first.rows[0]);
 
     const found = await visitor.get('bangs?q=BOX+office+mojo&sort=popularity&direction=desc');

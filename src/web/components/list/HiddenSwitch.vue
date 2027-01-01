@@ -2,7 +2,7 @@
 import { Eye, EyeOff } from '@lucide/vue';
 import { ref } from 'vue';
 import UnlockDialog from '@/components/UnlockDialog.vue';
-import { Button } from '@/components/ui/button';
+import IconButton from '@/components/IconButton.vue';
 import { useLogin } from '@/composables/useLogin.ts';
 
 const props = defineProps<{ hidden: boolean }>();
@@ -16,13 +16,11 @@ function toggle() {
 }
 </script>
 <template>
-    <Button
-        variant="outline"
-        size="icon"
-        :aria-label="hidden ? 'Leave out hidden items' : 'Show hidden items'"
+    <IconButton
+        :label="hidden ? 'Leave out hidden items' : 'Show hidden items'"
         :aria-pressed="hidden"
         @click="toggle"
         ><Eye v-if="hidden" /><EyeOff v-else
-    /></Button>
+    /></IconButton>
     <UnlockDialog v-model:open="asking" @unlocked="$emit('show', true)" />
 </template>

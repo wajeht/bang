@@ -8,6 +8,13 @@
       "when": 1798774015445,
       "tag": "0000_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798783477741,
+      "tag": "0001_pinned_and_hidden_columns",
+      "breakpoints": true
     }
   ]
 }

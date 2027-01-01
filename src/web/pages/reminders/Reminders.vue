@@ -8,7 +8,6 @@ import ListPage from '@/components/list/ListPage.vue';
 import MarkedText from '@/components/MarkedText.vue';
 import SwitchField from '@/components/SwitchField.vue';
 import TextOrLink from '@/components/TextOrLink.vue';
-import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useConfirm } from '@/composables/useConfirm.ts';
 import { useDates } from '@/composables/useDates.ts';
@@ -75,6 +74,8 @@ async function finishBookmark() {
         :list="list"
         :query="query"
         :labels="labels"
+        :widths="{ title: 'w-1/2', content: 'w-1/2' }"
+        :brief="['schedule', 'dueAt']"
         :sorts="{ schedule: 'frequency' }"
         :name-of="(reminder) => reminder.title"
         :remove-rows="(ids) => api.reminders.$delete({ json: { ids } })"
@@ -82,15 +83,10 @@ async function finishBookmark() {
         can-create
         @create="edit()"
     >
-        <template #actions>
-            <Button
-                variant="outline"
-                size="icon"
-                aria-label="Reschedule repeating reminders"
-                :disabled="busy"
-                @click="reschedule"
-                ><CalendarSync
-            /></Button>
+        <template #more>
+            <DropdownMenuItem :disabled="busy" @select="reschedule"
+                ><CalendarSync />Reschedule repeating reminders</DropdownMenuItem
+            >
         </template>
         <template #empty
             >Type <code>!remind tomorrow | take out the trash</code> in the search box, or</template

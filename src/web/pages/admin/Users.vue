@@ -31,13 +31,15 @@ const query = useQuery({
         :list="list"
         :query="query"
         :labels="labels"
+        :widths="{ username: 'w-1/2', email: 'w-1/2' }"
+        :brief="['email']"
         :name-of="(user) => user.username"
         :remove-rows="(ids) => api.users.$delete({ json: { ids } })"
         :is-removable="(user) => !user.isAdmin"
     >
         <template #cell-username="{ row, q }"><MarkedText :text="row.username" :q="q" /></template>
         <template #cell-email="{ row, q }"><MarkedText :text="row.email" :q="q" /></template>
-        <template #cell-isAdmin="{ row }">{{ row.isAdmin ? 'Yes' : 'No' }}</template>
+        <template #cell-isAdmin="{ row }">{{ row.isAdmin ? 'Yes' : '' }}</template>
         <template #cell-verifiedAt="{ row }">{{
             row.verifiedAt ? dateTime(row.verifiedAt) : 'No'
         }}</template>

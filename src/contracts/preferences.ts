@@ -25,9 +25,9 @@ export type Frequency = (typeof frequencies)[number];
 
 /** What each list can show, in order. */
 export const columns = {
-    actions: ['name', 'trigger', 'url', 'type', 'usageCount', 'lastUsedAt', 'createdAt', 'hidden'],
-    bookmarks: ['title', 'url', 'pinned', 'createdAt', 'hidden'],
-    notes: ['title', 'content', 'pinned', 'createdAt', 'hidden'],
+    actions: ['name', 'trigger', 'url', 'type', 'usageCount', 'lastUsedAt', 'createdAt'],
+    bookmarks: ['title', 'url', 'createdAt'],
+    notes: ['title', 'content', 'createdAt'],
     tabs: ['title', 'trigger', 'itemCount', 'createdAt'],
     reminders: ['title', 'content', 'schedule', 'dueAt', 'createdAt'],
     users: ['username', 'email', 'isAdmin', 'verifiedAt', 'createdAt'],
@@ -59,10 +59,10 @@ export const preferences = z.strictObject({
 export type Preferences = z.infer<typeof preferences>;
 
 export const defaultPreferences: Preferences = {
-    actions: { columns: [...columns.actions], perPage: 10 },
-    bookmarks: { columns: [...columns.bookmarks], perPage: 10 },
-    notes: { columns: [...columns.notes], perPage: 10, view: 'table' },
-    tabs: { columns: [...columns.tabs], perPage: 10 },
-    reminders: { columns: [...columns.reminders], perPage: 10, frequency: 'daily', time: '09:00' },
-    users: { columns: [...columns.users], perPage: 10 },
+    actions: { columns: [...columns.actions], perPage: 25 },
+    bookmarks: { columns: [...columns.bookmarks], perPage: 25 },
+    notes: { columns: [...columns.notes], perPage: 25, view: 'table' },
+    tabs: { columns: [...columns.tabs], perPage: 25 },
+    reminders: { columns: [...columns.reminders], perPage: 25, frequency: 'daily', time: '09:00' },
+    users: { columns: [...columns.users], perPage: 25 },
 };
