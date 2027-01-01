@@ -64,16 +64,21 @@ test('only admins see the metrics', async () => {
 test('pages get the app, and only hashed assets are cached', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'bang-'));
     onTestFinished(() => rmSync(directory, { recursive: true }));
-    await Bun.write(join(directory, 'index.html'), '<title>Bang</title>');
+    await Bun.write(join(directory, 'index.html'), '<title>Bang</title>PAGE_NONCE');
     await Bun.write(join(directory, 'assets/app-123.js'), 'bang()');
     const app = createApp(setupApp().context, directory);
     const open = (path: string) => app.request(path, { headers: { Accept: 'text/html' } });
 
+    const nonces = new Set<string>();
     for (const path of ['/', '/notes/1', '/search']) {
         const response = await open(path);
-        expect(await response.text()).toContain('Bang');
+        const [, nonce = ''] = (await response.text()).split('<title>Bang</title>');
+        expect(nonce).not.toBe('PAGE_NONCE');
+        expect(response.headers.get('content-security-policy')).toContain(`'nonce-${nonce}'`);
         expect(response.headers.get('cache-control')).toBe('no-cache');
+        nonces.add(nonce);
     }
+    expect(nonces.size).toBe(3);
     expect((await open('/assets/app-123.js')).headers.get('cache-control')).toContain('immutable');
     expect((await open('/assets/missing.js')).status).toBe(404);
 });

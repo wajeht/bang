@@ -18,6 +18,8 @@ export default defineConfig(({ mode }) => {
             tailwindcss(),
         ],
         publicDir: '../../public',
+        // The server replaces it on every request.
+        html: { cspNonce: 'PAGE_NONCE' },
         resolve: { alias: { '@': resolve('src/web') } },
         server: {
             host: config.HOST,
