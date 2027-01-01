@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
-import { clientAddress } from './address.ts';
+import { clientAddress } from '../utils/address.ts';
 
 const windowMs = 15 * 60_000;
 

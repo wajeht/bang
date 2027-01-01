@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { actionChange, actionInput, actionsQuery } from '../../../contracts/actions.ts';
 import { idList } from '../../../contracts/list.ts';
 import type { AppContext } from '../../context.ts';
-import { idParam } from '../id.ts';
+import { idParam } from '../../utils/id.ts';
 import type { UserEnv } from '../middleware.ts';
 import { jsonBody, queryInput } from '../validate.ts';
 

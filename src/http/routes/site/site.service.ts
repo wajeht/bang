@@ -1,5 +1,5 @@
 import type { SiteChange } from '../../../contracts/site.ts';
-import type { Captcha } from '../../captcha.ts';
+import type { Captcha } from '../../clients/captcha.ts';
 import type { createSiteRepository } from './site.repository.ts';
 
 export function createSiteService({

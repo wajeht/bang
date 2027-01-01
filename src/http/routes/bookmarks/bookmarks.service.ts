@@ -1,8 +1,8 @@
 import type { BookmarkChange, BookmarkInput, bookmarkSorts } from '../../../contracts/bookmarks.ts';
 import type { ListQuery } from '../../../contracts/list.ts';
 import { rejectConflict, rejectMissing } from '../../errors.ts';
-import { shortUrl, type PageTitles } from '../../page-titles.ts';
-import type { Previews } from '../../previews.ts';
+import { shortUrl, type PageTitles } from '../../clients/page-titles.ts';
+import type { Previews } from '../../clients/previews.ts';
 import { requireHiddenPassword, requireUnlocked, requireVisible, type Viewer } from '../viewer.ts';
 import type { Bookmark, BookmarksRepository } from './bookmarks.repository.ts';
 import { bookmarksHtml } from './netscape.ts';

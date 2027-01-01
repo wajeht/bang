@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { accountRemoval, dataFile, dataRemoval, exportQuery } from '../../../contracts/data.ts';
 import type { AppContext } from '../../context.ts';
-import { downloadHeaders } from '../download.ts';
+import { downloadHeaders } from '../../utils/download.ts';
 import type { UserEnv } from '../middleware.ts';
 import { jsonBody, queryInput } from '../validate.ts';
 

@@ -4,7 +4,7 @@ import { noteInput } from '../../../contracts/notes.ts';
 import type { SearchProvider } from '../../../contracts/preferences.ts';
 import { bangUrl, findBang } from '../../catalog/find.ts';
 import { rejectInvalid, rejectLocked } from '../../errors.ts';
-import { shortUrl } from '../../page-titles.ts';
+import { shortUrl } from '../../clients/page-titles.ts';
 import type { ActionsService } from '../actions/actions.service.ts';
 import type { BookmarksService } from '../bookmarks/bookmarks.service.ts';
 import type { NotesService } from '../notes/notes.service.ts';

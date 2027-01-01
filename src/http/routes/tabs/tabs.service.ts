@@ -1,7 +1,7 @@
 import type { ListQuery } from '../../../contracts/list.ts';
 import type { TabInput, TabItemInput, tabSorts } from '../../../contracts/tabs.ts';
 import { rejectMissing } from '../../errors.ts';
-import type { Previews } from '../../previews.ts';
+import type { Previews } from '../../clients/previews.ts';
 import type { Triggers } from '../triggers.ts';
 import type { TabsRepository } from './tabs.repository.ts';
 

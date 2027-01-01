@@ -3,7 +3,7 @@ import { setCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import { commandRequest, noticeCookie, type Notice } from '../../../contracts/command.ts';
 import type { AppContext } from '../../context.ts';
-import { clientAddress } from '../address.ts';
+import { clientAddress } from '../../utils/address.ts';
 import { findViewer } from '../middleware.ts';
 import { jsonBody } from '../validate.ts';
 import { createVisitors } from './visitors.ts';

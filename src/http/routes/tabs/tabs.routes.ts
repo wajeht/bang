@@ -8,7 +8,7 @@ import {
     tabsQuery,
 } from '../../../contracts/tabs.ts';
 import type { AppContext } from '../../context.ts';
-import { idParam, itemParam } from '../id.ts';
+import { idParam, itemParam } from '../../utils/id.ts';
 import type { UserEnv } from '../middleware.ts';
 import { jsonBody, queryInput } from '../validate.ts';
 

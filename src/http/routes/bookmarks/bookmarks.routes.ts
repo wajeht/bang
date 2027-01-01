@@ -2,8 +2,8 @@ import { Hono } from 'hono';
 import { bookmarkChange, bookmarkInput, bookmarksQuery } from '../../../contracts/bookmarks.ts';
 import { idList } from '../../../contracts/list.ts';
 import type { AppContext } from '../../context.ts';
-import { downloadHeaders } from '../download.ts';
-import { idParam } from '../id.ts';
+import { downloadHeaders } from '../../utils/download.ts';
+import { idParam } from '../../utils/id.ts';
 import type { UserEnv } from '../middleware.ts';
 import { jsonBody, queryInput } from '../validate.ts';
 

@@ -1,12 +1,12 @@
 import { join } from 'path';
-import { createAlerts } from './alerts.ts';
-import { createCaptcha } from './captcha.ts';
+import { createAlerts } from './clients/alerts.ts';
+import { createCaptcha } from './clients/captcha.ts';
 import { devApiPort, serverConfig } from './config.ts';
 import { createContext } from './context.ts';
 import { createLogger } from './logger.ts';
-import { createMailer } from './mailer.ts';
-import { createPageTitles } from './page-titles.ts';
-import { createPreviews } from './previews.ts';
+import { createMailer } from './clients/mailer.ts';
+import { createPageTitles } from './clients/page-titles.ts';
+import { createPreviews } from './clients/previews.ts';
 import { createHttpServer } from './server.ts';
 
 // The image has nothing else in it that could ask whether the server works.
