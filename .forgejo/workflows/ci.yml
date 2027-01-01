@@ -8,20 +8,20 @@ on:
 jobs:
     check:
         name: Test
-        if: forgejo.event_name == 'pull_request'
+        if: forgejo.event.ref != 'refs/heads/main'
         uses: wajeht/workflows/.forgejo/workflows/bun.yml@abaf303913fe196f57b578410a79c15143cc56a6
         with:
             scripts: check
 
     browser:
         name: Browser
-        if: forgejo.event_name == 'pull_request'
+        if: forgejo.event.ref != 'refs/heads/main'
         uses: wajeht/workflows/.forgejo/workflows/bun-playwright.yml@abaf303913fe196f57b578410a79c15143cc56a6
         with:
             scripts: test:browser
 
     image:
-        if: forgejo.event_name == 'push' && forgejo.ref == 'refs/heads/main'
+        if: forgejo.event.ref == 'refs/heads/main'
         uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/image.yml@b096e4dbb29a63bfb400ab7bda4e60e577754698
         with:
             publish: true
@@ -30,7 +30,7 @@ jobs:
 
     deploy:
         needs: image
-        if: forgejo.event_name == 'push' && forgejo.ref == 'refs/heads/main'
+        if: forgejo.event.ref == 'refs/heads/main'
         uses: wajeht/docker-cd-deploy-workflow/.forgejo/workflows/deploy.yml@b096e4dbb29a63bfb400ab7bda4e60e577754698
         with:
             scripts-ref: b096e4dbb29a63bfb400ab7bda4e60e577754698
