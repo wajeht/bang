@@ -10,6 +10,7 @@ import { createBookmarksRepository, createBookmarksService } from './routes/book
 import { createHealthRepository, createHealthService } from './routes/health/index.ts';
 import { createNotesRepository, createNotesService } from './routes/notes/index.ts';
 import { createPreviewsRepository, createPreviewsService } from './routes/previews/index.ts';
+import { createRemindersRepository, createRemindersService } from './routes/reminders/index.ts';
 import { createSiteRepository, createSiteService } from './routes/site/index.ts';
 import { createTabsRepository, createTabsService } from './routes/tabs/index.ts';
 import { createTriggers } from './routes/triggers.ts';
@@ -67,6 +68,12 @@ export function createContext({
         }),
         notes: createNotesService({ repository: createNotesRepository(db) }),
         previews: createPreviewsService({ repository: createPreviewsRepository(db), previews }),
+        reminders: createRemindersService({
+            repository: createRemindersRepository(db),
+            site,
+            mailer,
+            logger,
+        }),
         tabs: createTabsService({ repository: createTabsRepository(db), triggers, previews }),
         close: () => db.$client.close(),
     };

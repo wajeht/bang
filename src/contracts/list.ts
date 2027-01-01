@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 /** The first column is the one a list starts sorted by. */
-export function listQuery<const T extends readonly [string, ...string[]]>(sorts: T) {
+export function listQuery<const T extends readonly [string, ...string[]]>(
+    sorts: T,
+    direction: 'asc' | 'desc' = 'desc',
+) {
     return z.object({
         /** Every word has to appear somewhere. */
         q: z.string().trim().max(200).default(''),
@@ -9,7 +12,7 @@ export function listQuery<const T extends readonly [string, ...string[]]>(sorts:
         /** Without one, the person's own preference counts. */
         perPage: z.coerce.number().int().min(1).max(500).optional(),
         sort: z.enum(sorts).default(sorts[0]),
-        direction: z.enum(['asc', 'desc']).default('desc'),
+        direction: z.enum(['asc', 'desc']).default(direction),
         /** Hidden items are only included when asked for. */
         hidden: z.stringbool().default(false),
     });

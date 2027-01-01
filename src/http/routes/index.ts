@@ -8,6 +8,7 @@ import { createHealthRoutes } from './health/index.ts';
 import { apiErrorHandler, requestLogger, requireUser } from './middleware.ts';
 import { createNotesRoutes } from './notes/index.ts';
 import { createPreviewsRoutes } from './previews/index.ts';
+import { createRemindersRoutes } from './reminders/index.ts';
 import { createSiteRoutes } from './site/index.ts';
 import { createTabsRoutes } from './tabs/index.ts';
 
@@ -25,5 +26,6 @@ export function createApi(context: AppContext) {
         .route('/bookmarks', createBookmarksRoutes(context))
         .route('/notes', createNotesRoutes(context))
         .route('/previews', createPreviewsRoutes(context))
+        .route('/reminders', createRemindersRoutes(context))
         .route('/tabs', createTabsRoutes(context));
 }
