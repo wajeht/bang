@@ -13,7 +13,7 @@ test('a list can prepare all of its previews', async () => {
     const { promise, resolve } = Promise.withResolvers<void>();
     previews.prepareAll.mockReturnValueOnce(promise);
     expect(await client.post('previews', { section: 'tabs' })).toEqual({ count: 1 });
-    expect(previews.prepareAll).toHaveBeenCalledWith(['https://mail.test']);
+    expect(previews.prepareAll).toHaveBeenCalledWith(['https://mail.test'], 0);
     expect(await client.status('previews', 'POST', { section: 'tabs' })).toBe(409);
     resolve();
     await Bun.sleep(0);
