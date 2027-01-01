@@ -23,6 +23,20 @@ export const router = createRouter({
                 { path: '', component: () => import('./pages/home/Home.vue') },
                 { path: 'login', component: () => import('./pages/login/Login.vue') },
                 { path: 'command', component: () => import('./pages/command/Command.vue') },
+                {
+                    path: '',
+                    meta: { needsLogin: true },
+                    children: [
+                        {
+                            path: 'actions',
+                            component: () => import('./pages/actions/Actions.vue'),
+                        },
+                        {
+                            path: 'bookmarks',
+                            component: () => import('./pages/bookmarks/Bookmarks.vue'),
+                        },
+                    ],
+                },
                 { path: ':path(.*)*', component: () => import('./pages/NotFound.vue') },
             ],
         },

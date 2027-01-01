@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ChevronLeft } from '@lucide/vue';
 import type { RouteLocationRaw } from 'vue-router';
+import { numberText } from '@/format.ts';
 import { usePageTitle } from '@/composables/usePageTitle.ts';
 
 const props = defineProps<{
@@ -24,8 +25,10 @@ usePageTitle(() => props.title);
             <div class="min-w-0">
                 <h1 class="text-2xl font-semibold tracking-tight wrap-break-word">
                     {{ title
-                    }}<span v-if="count !== undefined" class="text-muted-foreground font-normal">
-                        {{ count }}</span
+                    }}<span
+                        v-if="count !== undefined"
+                        class="text-muted-foreground ml-2 font-normal"
+                        >{{ numberText(count) }}</span
                     >
                 </h1>
                 <div v-if="$slots.default" class="text-muted-foreground mt-1 text-sm"><slot /></div>
