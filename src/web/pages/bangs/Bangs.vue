@@ -43,7 +43,7 @@ async function preparePreviews() {
 </script>
 <template>
     <PageHeader title="Built-in bangs" :count="query.data.value?.total">
-        Type one before or after your search. Your own actions come first.
+        Type one before your search. Your own actions come first.
         <template #actions>
             <ListSearch
                 :q="list.q.value"

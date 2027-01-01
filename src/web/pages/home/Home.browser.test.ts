@@ -41,7 +41,7 @@ test('suggestions are chosen with the keyboard', async ({ page }) => {
     await field.press('ArrowDown');
     await field.press('Enter');
     await expect(page).toHaveURL('/about');
-    await expect(page.getByRole('link', { name: 'Actions' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Actions', exact: true })).toBeVisible();
     await page.keyboard.press('Control+k');
     await expect(page).toHaveURL('/');
 });

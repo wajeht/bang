@@ -154,6 +154,11 @@
     @apply mx-auto w-full max-w-7xl px-4 sm:px-6;
 }
 
+/* For pages that are mostly text, where the elements get their style from the page. */
+@utility text-page {
+    @apply prose prose-neutral dark:prose-invert prose-pre:bg-muted prose-pre:text-foreground prose-pre:border prose-code:before:content-none prose-code:after:content-none max-w-none min-w-0 wrap-break-word *:first:mt-0;
+}
+
 /* Sonner sets its own font. */
 [data-sonner-toaster] {
     font-family: inherit !important;
