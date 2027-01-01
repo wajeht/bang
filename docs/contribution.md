@@ -17,7 +17,8 @@ Start with the [development guide](./development.md).
 Use a focused branch such as `feat/reminder-snooze`. Write conventional
 commit messages and a matching PR title, such as `feat: add snoozing for reminders`.
 
-Run `bun run check` and include relevant test results in the PR description.
+Run `bun run check`, and `bun run test:browser` after changing the web app. Include relevant test
+results in the PR description.
 
 [Walker](https://walker.jaw.dev) runs these checks and the browser tests on every pull request.
 Merging into `main` runs them again, then builds and deploys the image.
