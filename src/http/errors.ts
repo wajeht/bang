@@ -13,3 +13,7 @@ export function rejectMissing(thing: string): never {
 export function rejectConflict(message: string): never {
     throw new HTTPException(409, { message });
 }
+
+export function rejectLocked(): never {
+    throw new HTTPException(403, { message: 'Enter your password for hidden items first.' });
+}

@@ -1,10 +1,12 @@
 import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
 import type { AppContext } from '../context.ts';
+import { createActionsRoutes } from './actions/index.ts';
 import { createAuthRoutes } from './auth/index.ts';
 import { createHealthRoutes } from './health/index.ts';
-import { apiErrorHandler, requestLogger } from './middleware.ts';
+import { apiErrorHandler, requestLogger, requireUser } from './middleware.ts';
 import { createSiteRoutes } from './site/index.ts';
+import { createTabsRoutes } from './tabs/index.ts';
 
 export function createApi(context: AppContext) {
     const checkOrigin = csrf();
@@ -14,5 +16,8 @@ export function createApi(context: AppContext) {
         .use((c, next) => (c.req.header('Authorization') ? next() : checkOrigin(c, next)))
         .route('/health', createHealthRoutes(context))
         .route('/site', createSiteRoutes(context))
-        .route('/auth', createAuthRoutes(context));
+        .route('/auth', createAuthRoutes(context))
+        .use(requireUser(context.auth, context.secureCookies))
+        .route('/actions', createActionsRoutes(context))
+        .route('/tabs', createTabsRoutes(context));
 }
