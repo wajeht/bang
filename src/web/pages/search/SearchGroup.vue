@@ -19,7 +19,7 @@ function place(row: T) {
 }
 </script>
 <template>
-    <section v-if="rows.length" class="grid gap-2">
+    <section v-if="rows.length" class="grid grid-cols-1 gap-2">
         <h2 class="font-semibold">
             {{ title }}
             <span class="text-muted-foreground ml-1 font-normal">{{ rows.length }}</span>
@@ -30,7 +30,7 @@ function place(row: T) {
                 :key="row.id"
                 class="flex items-center gap-3 py-1.5 pr-1.5 pl-4"
             >
-                <div class="grid min-w-0 flex-1 gap-0.5"><slot :row="row" /></div>
+                <div class="grid min-w-0 flex-1 grid-cols-1 gap-0.5"><slot :row="row" /></div>
                 <span class="text-muted-foreground text-xs whitespace-nowrap max-sm:hidden">{{
                     dateTime(row.createdAt)
                 }}</span>

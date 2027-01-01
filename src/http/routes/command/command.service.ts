@@ -216,8 +216,8 @@ export function createCommandService({
                 const bang = findBang(trigger.slice(1));
                 if (bang) return { to: bangUrl(bang, rest) };
             }
-            // An unknown trigger still says what someone is looking for.
-            const words = rest || trigger?.slice(1) || q;
+            // An unknown bang still says what someone is looking for, and @names are words.
+            const words = trigger?.startsWith('!') ? rest || trigger.slice(1) || q : q.trim();
             const provider = providers[viewer?.user.searchProvider ?? 'duckduckgo'];
             return { to: provider + encodeURIComponent(words) };
         },

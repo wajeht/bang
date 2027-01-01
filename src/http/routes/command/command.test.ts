@@ -40,7 +40,10 @@ test('searches go to the chosen provider', async () => {
         'https://duckduckgo.com/?q=two%20%20words%20%26%20more',
     );
     expect(await open(client, '!unknownbang')).toBe('https://duckduckgo.com/?q=unknownbang');
-    expect(await open(client, '@nobody cats')).toBe('https://duckduckgo.com/?q=cats');
+    expect(await open(client, '!unknownbang cats')).toBe('https://duckduckgo.com/?q=cats');
+    expect(await open(client, '@vueuse/core install')).toBe(
+        'https://duckduckgo.com/?q=%40vueuse%2Fcore%20install',
+    );
     context.db.update(users).set({ searchProvider: 'google' }).run();
     expect(await open(client, 'cats')).toBe('https://www.google.com/search?q=cats');
 });
@@ -246,7 +249,7 @@ test('visitors can only search, and not without limits', async () => {
     const visitor = createClient();
     expect(await open(visitor, '!g cats')).toBe('https://www.google.com/search?q=cats');
     expect(await open(visitor, '!bm https://a.test')).not.toBe('https://a.test');
-    expect(await open(visitor, '@notes')).toBe('https://duckduckgo.com/?q=notes');
+    expect(await open(visitor, '@notes')).toBe('https://duckduckgo.com/?q=%40notes');
     for (let count = 4; count < 10; count++) await open(visitor, 'cats');
     const { to, notice } = await type(visitor, 'cats');
     expect(to).toBe('/command?q=cats');
