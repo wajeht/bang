@@ -9,7 +9,7 @@ jobs:
     refresh:
         name: Update bangs
         if: forgejo.ref == 'refs/heads/main'
-        uses: wajeht/workflows/.forgejo/workflows/update-pr.yml@420e1c1a8dbab9ec63bfdadc79f3c398957fcb85
+        uses: wajeht/workflows/.forgejo/workflows/update-pr.yml@7cd53053d868565d6973c801e5cbbf862d7ae4bd
         with:
             image: node:26.15.1-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
             run: |
