@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { BookOpen, CircleUser, Crown, Info, List, LogOut, Moon, Settings, Sun } from '@lucide/vue';
 import { computed } from 'vue';
-import { useRouter } from 'vue-router';
+import { isNavigationFailure, NavigationFailureType, useRouter } from 'vue-router';
 import { toast } from 'vue-sonner';
 import { api, readResponse } from '@/api.ts';
 import { Button } from '@/components/ui/button';
@@ -30,8 +30,10 @@ const links = computed(() => [
 ]);
 
 async function logOut() {
+    // Someone with unsaved changes may want to stay.
+    const failure = await router.push('/');
+    if (isNavigationFailure(failure, NavigationFailureType.aborted)) return;
     await readResponse(api.auth.logout.$post());
-    await router.push('/');
     forgetLogin();
     toast.success('You’re logged out. See you soon!');
 }

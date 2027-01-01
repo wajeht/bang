@@ -37,7 +37,7 @@ async function remove({ id, title }: Note) {
 </script>
 <template>
     <NoteLoader :id="id" v-slot="{ note }">
-        <article>
+        <article class="mx-auto w-full max-w-3xl">
             <PageHeader :title="note.title" :back="{ label: 'Notes', to: '/notes' }">
                 <span class="flex flex-wrap items-center gap-x-3"
                     ><span v-if="note.pinned" class="inline-flex items-center gap-1"
