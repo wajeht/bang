@@ -9,5 +9,5 @@ const fields = z.strictObject({ title, url: webUrl, pinned: z.boolean(), hidden:
 /** Without a title the page is asked for its own. */
 export const bookmarkInput = fields.partial({ title: true, pinned: true, hidden: true });
 export type BookmarkInput = z.infer<typeof bookmarkInput>;
-export const bookmarkChange = fields.partial().refine(hasChange);
+export const bookmarkChange = fields.partial().refine(hasChange, 'Nothing changed.');
 export type BookmarkChange = z.infer<typeof bookmarkChange>;

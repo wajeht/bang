@@ -20,5 +20,5 @@ const fields = z.strictObject({
 });
 export const reminderInput = fields.partial({ content: true });
 export type ReminderInput = z.infer<typeof reminderInput>;
-export const reminderChange = fields.partial().refine(hasChange);
+export const reminderChange = fields.partial().refine(hasChange, 'Nothing changed.');
 export type ReminderChange = z.infer<typeof reminderChange>;

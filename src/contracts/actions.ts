@@ -26,5 +26,5 @@ const fields = z.strictObject({
 });
 export const actionInput = fields.partial({ hidden: true });
 export type ActionInput = z.infer<typeof actionInput>;
-export const actionChange = fields.partial().refine(hasChange);
+export const actionChange = fields.partial().refine(hasChange, 'Nothing changed.');
 export type ActionChange = z.infer<typeof actionChange>;
