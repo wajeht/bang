@@ -48,7 +48,7 @@ const total = computed(() =>
         </p>
         <QueryState v-else v-slot="{ data }" :query="query">
             <p v-if="total === 0" class="text-muted-foreground">Nothing found for “{{ q }}”.</p>
-            <div v-else class="grid gap-8">
+            <div v-else class="grid grid-cols-1 gap-8">
                 <SearchGroup
                     v-slot="{ row }"
                     title="Bookmarks"
