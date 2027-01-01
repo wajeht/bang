@@ -1,19 +1,11 @@
 import type { BookmarkChange, BookmarkInput, bookmarkSorts } from '../../../contracts/bookmarks.ts';
 import type { ListQuery } from '../../../contracts/list.ts';
 import { rejectConflict, rejectMissing } from '../../errors.ts';
-import type { PageTitles } from '../../page-titles.ts';
+import { shortUrl, type PageTitles } from '../../page-titles.ts';
 import type { Previews } from '../../previews.ts';
 import { requireHiddenPassword, requireUnlocked, requireVisible, type Viewer } from '../viewer.ts';
 import type { Bookmark, BookmarksRepository } from './bookmarks.repository.ts';
 import { bookmarksHtml } from './netscape.ts';
-
-/** Stands in for the title until the page answers. */
-function shortUrl(url: string) {
-    return url
-        .replace(/^https?:\/\/(www\.)?/i, '')
-        .replace(/\/$/, '')
-        .slice(0, 255);
-}
 
 export function createBookmarksService({
     repository,
@@ -65,3 +57,5 @@ export function createBookmarksService({
         exportHtml: (userId: number) => bookmarksHtml(repository.all(userId)),
     };
 }
+
+export type BookmarksService = ReturnType<typeof createBookmarksService>;

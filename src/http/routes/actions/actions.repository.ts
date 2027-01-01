@@ -1,4 +1,4 @@
-import { and, count, eq, inArray } from 'drizzle-orm';
+import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import type { actionSorts, ActionChange } from '../../../contracts/actions.ts';
 import { createPage, type ListQuery } from '../../../contracts/list.ts';
 import type { Database } from '../../db/index.ts';
@@ -35,6 +35,17 @@ export function createActionsRepository(db: Database) {
             db.insert(actions).values(value).returning().get(),
         update: (userId: number, id: number, value: ActionChange) =>
             db.update(actions).set(value).where(owned(userId, id)).returning().get(),
+        /** Using an action doesn't count as changing it. */
+        markUsed: (id: number) =>
+            db
+                .update(actions)
+                .set({
+                    usageCount: sql`${actions.usageCount} + 1`,
+                    lastUsedAt: Date.now(),
+                    updatedAt: sql`${actions.updatedAt}`,
+                })
+                .where(eq(actions.id, id))
+                .run(),
         remove: (userId: number, ids: number[]) =>
             db
                 .delete(actions)

@@ -3,6 +3,7 @@ import { serveStatic } from '@hono/bun';
 import { Hono } from 'hono';
 import { secureHeaders } from 'hono/secure-headers';
 import type { AppContext } from './context.ts';
+import { createSearchBox } from './routes/command/index.ts';
 import { createHealthRoutes } from './routes/health/index.ts';
 import { createApi } from './routes/index.ts';
 
@@ -12,6 +13,8 @@ export function createApp(context: AppContext, clientDirectory?: string) {
     app.route('/healthz', createHealthRoutes(context));
     app.route('/api', createApi(context));
     app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404));
+
+    app.route('/', createSearchBox(context));
 
     if (clientDirectory) {
         const index = serveStatic({ root: clientDirectory, path: 'index.html' });

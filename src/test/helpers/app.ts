@@ -40,7 +40,7 @@ function createClient(app: ReturnType<typeof createApp>) {
             'Cookie',
             Array.from(cookies, ([name, value]) => `${name}=${value}`).join('; '),
         );
-        headers.set('Sec-Fetch-Site', 'same-origin');
+        if (!headers.has('Sec-Fetch-Site')) headers.set('Sec-Fetch-Site', 'same-origin');
         const response = await app.request(path, { ...init, headers });
         for (const cookie of response.headers.getSetCookie()) {
             const [name = '', value = ''] = (cookie.split(';')[0] ?? '').split('=');

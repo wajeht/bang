@@ -1,4 +1,4 @@
-import type { ErrorHandler, MiddlewareHandler } from 'hono';
+import type { Context, ErrorHandler, MiddlewareHandler } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import { matchedRoutes, routePath } from 'hono/route';
@@ -55,23 +55,28 @@ export function apiErrorHandler(logger: Logger): ErrorHandler {
     };
 }
 
+/** Who is asking, by their API key or login. */
+export function findViewer(c: Context, auth: AuthService, secureCookies: boolean) {
+    const key = /^Bearer (.+)$/.exec(c.req.header('Authorization') ?? '')?.[1];
+    if (key) {
+        const user = auth.findKeyOwner(key);
+        return user && { user, unlocked: true, usesApiKey: true };
+    }
+    const login = auth.findLogin(getCookie(c, loginCookie, cookiePrefix(secureCookies)) ?? '');
+    return login && { ...login, usesApiKey: false };
+}
+
 export function requireUser(auth: AuthService, secureCookies: boolean): MiddlewareHandler<UserEnv> {
     return async (c, next) => {
-        const key = /^Bearer (.+)$/.exec(c.req.header('Authorization') ?? '')?.[1];
-        if (key) {
-            const user = auth.findKeyOwner(key);
-            if (!user) return c.json({ error: 'This API key doesn’t work.' }, 401);
-            c.set('user', user);
-            c.set('unlocked', true);
-        } else {
-            const login = auth.findLogin(
-                getCookie(c, loginCookie, cookiePrefix(secureCookies)) ?? '',
-            );
-            if (!login) return c.json({ error: 'Log in to continue.' }, 401);
-            c.set('user', login.user);
-            c.set('unlocked', login.unlocked);
+        const viewer = findViewer(c, auth, secureCookies);
+        if (!viewer) {
+            const usesKey = !!c.req.header('Authorization');
+            const error = usesKey ? 'This API key doesn’t work.' : 'Log in to continue.';
+            return c.json({ error }, 401);
         }
-        c.set('usesApiKey', !!key);
+        c.set('user', viewer.user);
+        c.set('unlocked', viewer.unlocked);
+        c.set('usesApiKey', viewer.usesApiKey);
         await next();
     };
 }

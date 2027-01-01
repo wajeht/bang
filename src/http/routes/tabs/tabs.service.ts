@@ -43,3 +43,5 @@ export function createTabsService({
             repository.removeItem(get(userId, id).id, itemId) ?? rejectMissing('tab'),
     };
 }
+
+export type TabsService = ReturnType<typeof createTabsService>;

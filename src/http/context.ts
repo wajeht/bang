@@ -7,6 +7,7 @@ import type { Previews } from './previews.ts';
 import { createActionsRepository, createActionsService } from './routes/actions/index.ts';
 import { createAuthRepository, createAuthService } from './routes/auth/index.ts';
 import { createBookmarksRepository, createBookmarksService } from './routes/bookmarks/index.ts';
+import { createCommandService } from './routes/command/index.ts';
 import { createHealthRepository, createHealthService } from './routes/health/index.ts';
 import { createNotesRepository, createNotesService } from './routes/notes/index.ts';
 import { createPreviewsRepository, createPreviewsService } from './routes/previews/index.ts';
@@ -41,6 +42,26 @@ export function createContext({
     const users = createUsersRepository(db);
     const triggers = createTriggers(db);
     const site = createSiteService({ repository: createSiteRepository(db), captcha, appUrl });
+    const actions = createActionsService({
+        repository: createActionsRepository(db),
+        triggers,
+        titles,
+        previews,
+    });
+    const bookmarks = createBookmarksService({
+        repository: createBookmarksRepository(db),
+        titles,
+        previews,
+    });
+    const notes = createNotesService({ repository: createNotesRepository(db) });
+    const reminders = createRemindersService({
+        repository: createRemindersRepository(db),
+        site,
+        mailer,
+        titles,
+        logger,
+    });
+    const tabs = createTabsService({ repository: createTabsRepository(db), triggers, previews });
     return {
         db,
         logger,
@@ -56,25 +77,13 @@ export function createContext({
             appUrl,
             adminEmail,
         }),
-        actions: createActionsService({
-            repository: createActionsRepository(db),
-            triggers,
-            previews,
-        }),
-        bookmarks: createBookmarksService({
-            repository: createBookmarksRepository(db),
-            titles,
-            previews,
-        }),
-        notes: createNotesService({ repository: createNotesRepository(db) }),
+        actions,
+        bookmarks,
+        command: createCommandService({ triggers, actions, bookmarks, notes, reminders, tabs }),
+        notes,
         previews: createPreviewsService({ repository: createPreviewsRepository(db), previews }),
-        reminders: createRemindersService({
-            repository: createRemindersRepository(db),
-            site,
-            mailer,
-            logger,
-        }),
-        tabs: createTabsService({ repository: createTabsRepository(db), triggers, previews }),
+        reminders,
+        tabs,
         close: () => db.$client.close(),
     };
 }
