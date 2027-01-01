@@ -14,5 +14,5 @@ const fields = z.strictObject({
 });
 export const noteInput = fields.partial({ pinned: true, hidden: true });
 export type NoteInput = z.infer<typeof noteInput>;
-export const noteChange = fields.partial().refine(hasChange);
+export const noteChange = fields.partial().refine(hasChange, 'Nothing changed.');
 export type NoteChange = z.infer<typeof noteChange>;

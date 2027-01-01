@@ -7,8 +7,8 @@ export const tabsQuery = listQuery(tabSorts);
 
 export const tabInput = z.strictObject({ title, trigger });
 export type TabInput = z.infer<typeof tabInput>;
-export const tabChange = tabInput.partial().refine(hasChange);
+export const tabChange = tabInput.partial().refine(hasChange, 'Nothing changed.');
 
 export const tabItemInput = z.strictObject({ title, url: webUrl });
 export type TabItemInput = z.infer<typeof tabItemInput>;
-export const tabItemChange = tabItemInput.partial().refine(hasChange);
+export const tabItemChange = tabItemInput.partial().refine(hasChange, 'Nothing changed.');

@@ -4,7 +4,9 @@ import { createLogger, type Logger } from './logger.ts';
 import type { Mailer } from './mailer.ts';
 import type { PageTitles } from './page-titles.ts';
 import type { Previews } from './previews.ts';
+import { createAccountRepository, createAccountService } from './routes/account/index.ts';
 import { createActionsRepository, createActionsService } from './routes/actions/index.ts';
+import { createApiKeysRepository, createApiKeysService } from './routes/api-keys/index.ts';
 import { createAuthRepository, createAuthService } from './routes/auth/index.ts';
 import { createBookmarksRepository, createBookmarksService } from './routes/bookmarks/index.ts';
 import { createCommandService } from './routes/command/index.ts';
@@ -77,7 +79,9 @@ export function createContext({
             appUrl,
             adminEmail,
         }),
+        account: createAccountService({ repository: createAccountRepository(db), users }),
         actions,
+        apiKeys: createApiKeysService({ repository: createApiKeysRepository(db) }),
         bookmarks,
         command: createCommandService({ triggers, actions, bookmarks, notes, reminders, tabs }),
         notes,

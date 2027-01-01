@@ -3,14 +3,10 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { loginRequest, loginToken, unlockRequest } from '../../../contracts/account.ts';
 import type { AppContext } from '../../context.ts';
 import { rejectApiKeys, requireUser, type UserEnv } from '../middleware.ts';
-import type { User } from '../users/users.repository.ts';
+import { toAccount } from '../users/account.ts';
 import { jsonBody } from '../validate.ts';
 import { loginDays } from './auth.service.ts';
 import { cookiePrefix, loginCookie } from './cookies.ts';
-
-export function account({ hiddenPasswordHash, ...user }: User) {
-    return { ...user, hasHiddenPassword: !!hiddenPasswordHash };
-}
 
 export function createAuthRoutes({ auth, secureCookies }: AppContext) {
     const prefix = cookiePrefix(secureCookies);
@@ -27,7 +23,7 @@ export function createAuthRoutes({ auth, secureCookies }: AppContext) {
         .get('/me', (c) => {
             const login = auth.findLogin(readToken(c));
             if (!login) return c.json({ user: null, unlocked: false });
-            return c.json({ user: account(login.user), unlocked: login.unlocked });
+            return c.json({ user: toAccount(login.user), unlocked: login.unlocked });
         })
         .post('/login', jsonBody(loginRequest), async (c) => {
             const { email, next, captcha } = c.req.valid('json');
