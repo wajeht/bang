@@ -13,7 +13,7 @@
         "zod": "4.6.7",
       },
       "devDependencies": {
-        "@cap.js/widget": "0.1.61",
+        "@cap.js/widget": "0.1.69",
         "@fontsource-variable/inter": "6.0.2",
         "@lucide/vue": "1.98.0",
         "@playwright/test": "1.66.1",
@@ -61,7 +61,7 @@
 
     "@blazediff/core": ["@blazediff/core@1.10.0", "", {}, "sha512-AOQff0zgR7cGsZL+4E7hVkmujoPUpm0J9xzWGWZj5wCjd3gmxESXAPfKyuzs93VdpQNFhHlBhfOjrcZ+XTERtQ=="],
 
-    "@cap.js/widget": ["@cap.js/widget@0.1.61", "", {}, "sha512-O9zRjTjpIYNf9YI4PbJYieywIbtEbbADnL5ZvJOLAR0QfNgdB8K7JdAzlt3TsBbbS8fSfZbRAzTgHeTCNOoEdw=="],
+    "@cap.js/widget": ["@cap.js/widget@0.1.69", "", {}, "sha512-W5diKA1UdMwNc6x3ssdU4d2JT2kC6csU2WsHzf5CUZxOkOrIfXlSH/HciNOQZuUxQ1zaX1nwNgdTWVlgWzYvKA=="],
 
     "@drizzle-team/brocli": ["@drizzle-team/brocli@0.10.2", "", {}, "sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w=="],
 
